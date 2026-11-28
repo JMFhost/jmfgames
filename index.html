@@ -25044,7 +25044,6 @@ var BZAudio = (function () {
   var _musicTimer = null;
   var _musicBar = 0; // bar within the current song; resets at its cycle
   var _songIndex = 0; // current song; song 1 always plays first
-  var _gestureDone = false;
   var _eventsBound = false;
 
   // --- environment access (never throws) ---
@@ -26974,7 +26973,16 @@ var BZAudio = (function () {
       if (!ctx) return;
       // Never schedule while suspended: currentTime is frozen, so notes
       // would pile up and burst out on resume. The timer retries.
-      if (ctx.state && ctx.state !== 'running') return;
+      // NOV 28, 2026 — MUSIC BUG FIX: ask for a resume before giving
+      // up, so the timer self-heals whenever resume becomes possible
+      // again (e.g. the OS released audio focus). resume() without a
+      // user gesture is a no-op in Chrome, so this costs nothing and
+      // can never start music the setting has off — scheduling below
+      // still requires the running state.
+      if (ctx.state && ctx.state !== 'running') {
+        _resume();
+        return;
+      }
       var bar = _musicBar;
       var chord = song.progression[bar % song.progression.length];
       var vel = song.velocity[bar % song.velocity.length];
@@ -27675,18 +27683,21 @@ var BZAudio = (function () {
     }
   }
 
+  // NOV 28, 2026 — MUSIC BUG FIX (Jesse: music showed ON but stayed
+  // silent until the toggle was cycled). This handler used to be
+  // one-shot: it set a done-flag and removed both listeners after the
+  // FIRST gesture. That left no recovery path when the OS/browser
+  // suspended the AudioContext LATER (audio interruption, tab switch,
+  // phone lock, bfcache restore): the 4s music timer kept firing
+  // _scheduleBar, which returns early while suspended, and no tap
+  // anywhere ever called resume() again — only toggling OFF/ON did
+  // (setMusic -> startMusic -> _resume inside the click handler).
+  // The handler is now PERSISTENT: every pointerdown/keydown calls
+  // unlock(). That call is already idempotent and cheap — _resume()
+  // no-ops when the context is running and startMusic() no-ops when
+  // the timer is alive — so keeping the listeners costs nothing and
+  // any tap anywhere resumes the music whenever it is suspended.
   function _onGesture() {
-    if (_gestureDone) return;
-    _gestureDone = true;
-    try {
-      var w = _win();
-      if (w && typeof w.removeEventListener === 'function') {
-        w.removeEventListener('pointerdown', _onGesture);
-        w.removeEventListener('keydown', _onGesture);
-      }
-    } catch (e) {
-      /* ignore */
-    }
     unlock();
   }
 
@@ -27696,6 +27707,22 @@ var BZAudio = (function () {
       if (!w || typeof w.addEventListener !== 'function') return;
       w.addEventListener('pointerdown', _onGesture);
       w.addEventListener('keydown', _onGesture);
+      // NOV 28, 2026 — MUSIC BUG FIX: returning to the tab (after a
+      // switch, a lock, or an interruption) re-attempts the unlock, so
+      // a context the OS suspended while we were away resumes without
+      // needing a tap first. unlock() is a no-op when already running
+      // and looping; resume() without a gesture is a no-op in Chrome,
+      // so this is safe to attempt on every return.
+      try {
+        var d = (w.document !== undefined) ? w.document : null;
+        if (d && typeof d.addEventListener === 'function') {
+          d.addEventListener('visibilitychange', function () {
+            try {
+              if (d.visibilityState === 'visible') unlock();
+            } catch (e) { /* never throw */ }
+          });
+        }
+      } catch (e) { /* never throw */ }
     } catch (e) {
       /* never throw */
     }
