@@ -17226,7 +17226,11 @@ button.mr-setup-preview:focus-visible {
   background: rgba(255, 255, 255, 0.7);
   border-radius: 999px;
   padding: 1px 10px;
-  margin-bottom: 2px;
+  /* margin-top MUST be 0: the UA <p> default (1em) left a
+     12px gap here that pushed the room column 18px over the
+     374px room at 360x568 and clipped the name chip under
+     the header. */
+  margin: 0 0 2px;
 }
 .tp-mood {
   font-size: 13px;
@@ -17239,12 +17243,31 @@ button.mr-setup-preview:focus-visible {
 }
 .tp-pet-stage-area {
   position: relative;
-  width: 200px;
+  width: min(300px, 92%);
   height: 200px;
-  margin: 6px 0 2px;
+  /* No vertical margins: at 360x568 the room column is
+     exactly at capacity, and these 8px were part of the
+     18px overflow that clipped the name chip. */
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Petting drags must reach the game, not the browser: no
+     native drag, no scroll take-over (a native image drag
+     fires pointercancel mid-petting and kills the session —
+     proven by the v3 smoke probes). */
+  touch-action: none;
+}
+
+@media (max-height: 600px) {
+  /* Short screens: the room column (name + stage + mood +
+     affection + stage area + meters + health) runs ~18px
+     taller than the room at 568px, and the centered column
+     clips the name chip up under the header. Capping the
+     stage area at 160px frees 40px — the 150px pet still
+     fits, and v2 already flex-shrinks the area to 140px at
+     this height, so this is roomier than the old behavior. */
+  .tp-pet-stage-area { height: 160px; }
 }
 /* Wander wrapper: the scheduler moves THIS (translate + flip) so
    the idle/dance animations on the <img> underneath never fight it.
@@ -17265,6 +17288,8 @@ button.mr-setup-preview:focus-visible {
   object-fit: contain;
   display: block;
   animation: tp-bob 2.4s ease-in-out infinite;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 .tp-pet-img.tp-hidden { display: none; }
 .tp-pet-fallback {
@@ -18242,6 +18267,579 @@ button.mr-setup-preview:focus-visible {
 .tp-pet-stage-area.tp-evolved .tp-pet-fallback {
   filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.9)) drop-shadow(0 0 30px rgba(251, 191, 36, 0.45));
 }
+
+/* --- v3: MOTION CORE + EMOTIONS (Nov 28, 2026) ---
+   The pet must MOVE and FEEL, not stand. All motion is
+   transform/opacity only, capped at 6 live FX nodes, paused
+   when the tab is hidden (.tp-paused) or the pet sleeps.
+   The stage area is now min(300px, 92%) wide (was 200px), so
+   the pet can really traverse the room: wander bounds are
+   ±70px x (measured live in _wanderBounds). Every traversal
+   carries a gait cycle on the <img> — hop ARCS with a squash
+   landing, flutter, waddle sway, fly sine, dash bob — driven
+   by the gait table in tp-data.js via CSS vars --tp-hop /
+   --tp-tilt / --tp-sway / --tp-travel-ms. A flat picture
+   sliding sideways is a failure; if a motion cannot read
+   honestly with transforms it is cut, not shipped.
+   Emotions are body language first: the area class tp-emo-*
+   drives posture/speed/tremble on the <img>; the mood bubble
+   only accompanies it. Emotion animation is (0,2,0), so the
+   sleep/dance state rules (0,3,0) still win, and the travel
+   classes below win over emotion while the pet is moving. */
+
+/* Petting counter hint: always visible, so the every-5th-petting
+   question is never a surprise. It OVERLAYS the bottom of the
+   stage area (absolute, pointer-events none) instead of taking
+   flow height: as an in-flow line it added 18px to the room
+   column and pushed the pet's name chip up under the header at
+   360x568 (measured: name top 25px vs screen top 44px). It must
+   never intercept a petting drag (the pointerdown hit test only
+   accepts the pet img/mover/fallback as its target). */
+.tp-pet-hint {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  padding: 1px 10px;
+  min-height: 18px;
+}
+
+/* Butterfly: crosses the room on its own; the pet watches it,
+   then chases it. An emoji prop with a real flight path — the
+   pet's turn + chase is what sells it. */
+.tp-butterfly {
+  position: absolute;
+  left: 6%;
+  top: 22%;
+  font-size: 26px;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+}
+.tp-butterfly[hidden] { display: none; }
+.tp-butterfly.tp-flying { animation: tp-fly-across 2.6s ease-in-out forwards; }
+@keyframes tp-fly-across {
+  0% { transform: translate(0, 0) rotate(-8deg); }
+  25% { transform: translate(52px, -26px) rotate(6deg); }
+  50% { transform: translate(110px, -6px) rotate(-6deg); }
+  75% { transform: translate(168px, -30px) rotate(8deg); }
+  100% { transform: translate(216px, -10px) rotate(0deg); }
+}
+
+/* --- gait travel: one class per gait style, duration + hop +
+   tilt + sway from the gait table (inline CSS vars). The
+   keyframes arc up and squash on landing; the mover handles
+   the x-traversal, the <img> handles the up-and-down. --- */
+.tp-pet-stage-area .tp-pet-img.tp-travel-hop, .tp-pet-stage-area .tp-pet-fallback.tp-travel-hop { animation: tp-travel-hop var(--tp-travel-ms, 1900ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-fly-hop, .tp-pet-stage-area .tp-pet-fallback.tp-travel-fly-hop { animation: tp-travel-fly-hop var(--tp-travel-ms, 1700ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-flutter, .tp-pet-stage-area .tp-pet-fallback.tp-travel-flutter { animation: tp-travel-flutter var(--tp-travel-ms, 1600ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-waddle, .tp-pet-stage-area .tp-pet-fallback.tp-travel-waddle { animation: tp-travel-waddle var(--tp-travel-ms, 2800ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-fly, .tp-pet-stage-area .tp-pet-fallback.tp-travel-fly { animation: tp-travel-fly var(--tp-travel-ms, 1500ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-dash, .tp-pet-stage-area .tp-pet-fallback.tp-travel-dash { animation: tp-travel-dash var(--tp-travel-ms, 1200ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-prowl, .tp-pet-stage-area .tp-pet-fallback.tp-travel-prowl { animation: tp-travel-prowl var(--tp-travel-ms, 2600ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-prance, .tp-pet-stage-area .tp-pet-fallback.tp-travel-prance { animation: tp-travel-prance var(--tp-travel-ms, 1900ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-swoop, .tp-pet-stage-area .tp-pet-fallback.tp-travel-swoop { animation: tp-travel-swoop var(--tp-travel-ms, 1800ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-swim, .tp-pet-stage-area .tp-pet-fallback.tp-travel-swim { animation: tp-travel-swim var(--tp-travel-ms, 2400ms) ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-travel-glide, .tp-pet-stage-area .tp-pet-fallback.tp-travel-glide { animation: tp-travel-glide var(--tp-travel-ms, 2200ms) ease-in-out; }
+@keyframes tp-travel-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(calc(var(--tp-hop, 14px) * -1)) scale(1.02, 1.02); }
+  40% { transform: translateY(0) scale(1.07, 0.93); }
+  60% { transform: translateY(calc(var(--tp-hop, 14px) * -0.8)) scale(1.02, 1.02); }
+  80% { transform: translateY(0) scale(1.06, 0.94); }
+}
+@keyframes tp-travel-fly-hop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(calc(var(--tp-hop, 12px) * -1)) rotate(calc(var(--tp-tilt, 8deg) * -0.5)); }
+  50% { transform: translateY(0) scale(1.06, 0.94); }
+  75% { transform: translateY(calc(var(--tp-hop, 12px) * -0.7)) rotate(calc(var(--tp-tilt, 8deg) * 0.5)); }
+}
+@keyframes tp-travel-flutter {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  15% { transform: translateY(calc(var(--tp-hop, 8px) * -0.7)) rotate(calc(var(--tp-sway, 7deg) * -1)); }
+  30% { transform: translateY(0) rotate(calc(var(--tp-sway, 7deg) * 0.7)); }
+  45% { transform: translateY(calc(var(--tp-hop, 8px) * -0.7)) rotate(calc(var(--tp-sway, 7deg) * -1)); }
+  60% { transform: translateY(0) rotate(calc(var(--tp-sway, 7deg) * 0.7)); }
+  75% { transform: translateY(calc(var(--tp-hop, 8px) * -0.5)) rotate(0deg); }
+  90% { transform: translateY(0) scale(1.05, 0.95); }
+}
+@keyframes tp-travel-waddle {
+  0%, 100% { transform: translateY(0) rotate(calc(var(--tp-sway, 9deg) * -1)); }
+  25% { transform: translateY(-3px) rotate(var(--tp-sway, 9deg)); }
+  50% { transform: translateY(0) rotate(calc(var(--tp-sway, 9deg) * -1)); }
+  75% { transform: translateY(-3px) rotate(var(--tp-sway, 9deg)); }
+}
+@keyframes tp-travel-fly {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(calc(var(--tp-hop, 16px) * -1)) rotate(calc(var(--tp-tilt, 6deg) * -0.5)); }
+  50% { transform: translateY(calc(var(--tp-hop, 16px) * -0.4)) rotate(0deg); }
+  75% { transform: translateY(calc(var(--tp-hop, 16px) * -1)) rotate(calc(var(--tp-tilt, 6deg) * 0.5)); }
+}
+@keyframes tp-travel-dash {
+  0%, 100% { transform: translateY(0) rotate(var(--tp-tilt, 10deg)); }
+  20% { transform: translateY(calc(var(--tp-hop, 10px) * -1)) rotate(var(--tp-tilt, 10deg)); }
+  40% { transform: translateY(0) scale(1.06, 0.94) rotate(var(--tp-tilt, 10deg)); }
+  60% { transform: translateY(calc(var(--tp-hop, 10px) * -1)) rotate(var(--tp-tilt, 10deg)); }
+  80% { transform: translateY(0) scale(1.05, 0.95) rotate(var(--tp-tilt, 10deg)); }
+}
+@keyframes tp-travel-prowl {
+  0%, 100% { transform: translateY(2px) rotate(0deg) scale(1, 0.99); }
+  50% { transform: translateY(0) rotate(-2deg) scale(1, 1); }
+}
+@keyframes tp-travel-prance {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(calc(var(--tp-hop, 12px) * -1)) rotate(-4deg); }
+  60% { transform: translateY(0) scale(1.05, 0.95); }
+  80% { transform: translateY(calc(var(--tp-hop, 12px) * -0.6)) rotate(4deg); }
+}
+@keyframes tp-travel-swoop {
+  0% { transform: translateY(calc(var(--tp-hop, 15px) * -0.7)) rotate(calc(var(--tp-tilt, 12deg) * -0.5)); }
+  50% { transform: translateY(6px) scale(1.02, 1) rotate(calc(var(--tp-tilt, 12deg) * 0.5)); }
+  100% { transform: translateY(calc(var(--tp-hop, 15px) * -0.7)) rotate(calc(var(--tp-tilt, 12deg) * -0.5)); }
+}
+@keyframes tp-travel-swim {
+  0%, 100% { transform: translateY(0) rotate(calc(var(--tp-sway, 8deg) * -0.4)); }
+  25% { transform: translateY(-6px) rotate(calc(var(--tp-sway, 8deg) * 0.3)); }
+  50% { transform: translateY(2px) rotate(calc(var(--tp-sway, 8deg) * -0.3)); }
+  75% { transform: translateY(-6px) rotate(calc(var(--tp-sway, 8deg) * 0.4)); }
+}
+@keyframes tp-travel-glide {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
+}
+
+/* --- v3 pulse moves (brief classes on the <img>) --- */
+.tp-pet-img.tp-spin, .tp-pet-fallback.tp-spin { animation: tp-spin 0.9s ease-in-out; }
+.tp-pet-img.tp-sit, .tp-pet-fallback.tp-sit { animation: tp-sit 1.6s ease-in-out; }
+.tp-pet-img.tp-lie, .tp-pet-fallback.tp-lie { animation: tp-lie 2.2s ease-in-out; }
+.tp-pet-img.tp-sniff, .tp-pet-fallback.tp-sniff { animation: tp-sniff 1s ease-in-out; }
+.tp-pet-img.tp-hide, .tp-pet-fallback.tp-hide { animation: tp-hide 2s ease-in-out; }
+.tp-pet-img.tp-peek, .tp-pet-fallback.tp-peek { animation: tp-peek 0.8s ease-in-out; }
+.tp-pet-img.tp-strut, .tp-pet-fallback.tp-strut { animation: tp-strut 1.2s ease-in-out; }
+.tp-pet-img.tp-stomp, .tp-pet-fallback.tp-stomp { animation: tp-stomp 0.7s ease-in-out; }
+.tp-pet-img.tp-flop, .tp-pet-fallback.tp-flop { animation: tp-flop 1.2s ease-in-out; }
+.tp-pet-img.tp-chew, .tp-pet-fallback.tp-chew { animation: tp-chew 0.9s ease-in-out; }
+.tp-pet-img.tp-flinch, .tp-pet-fallback.tp-flinch { animation: tp-flinch 0.5s ease-in-out; }
+.tp-pet-img.tp-shiver, .tp-pet-fallback.tp-shiver { animation: tp-shiver 0.9s ease-in-out; }
+.tp-pet-img.tp-lie-down, .tp-pet-fallback.tp-lie-down { animation: tp-lie-down 1.4s ease-in-out; }
+.tp-pet-img.tp-curl, .tp-pet-fallback.tp-curl { animation: tp-curl 2s ease-in-out; }
+.tp-pet-img.tp-petted, .tp-pet-fallback.tp-petted { animation: tp-petted 0.8s ease-in-out infinite; }
+@keyframes tp-spin {
+  0% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(-10px); }
+  100% { transform: rotate(360deg) translateY(0); }
+}
+@keyframes tp-sit {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30%, 70% { transform: translateY(8px) scale(1.06, 0.9); }
+}
+@keyframes tp-lie {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  40%, 70% { transform: translateY(10px) scale(1.08, 0.86) rotate(-2deg); }
+}
+@keyframes tp-sniff {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(2px) rotate(-5deg) scale(1.02); }
+  70% { transform: translateY(1px) rotate(3deg); }
+}
+@keyframes tp-hide {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30%, 70% { transform: translateY(6px) scale(0.72, 0.9); }
+}
+@keyframes tp-peek {
+  0%, 100% { transform: scale(0.85); }
+  50% { transform: scale(0.95) rotate(-4deg) translateY(-2px); }
+}
+@keyframes tp-strut {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-4px) scale(1.04, 1.06); }
+}
+@keyframes tp-stomp {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-3px); }
+  45% { transform: translateY(2px) scale(1.04, 0.96); }
+  65% { transform: translateY(-2px); }
+  80% { transform: translateY(2px) scale(1.03, 0.97); }
+}
+@keyframes tp-flop {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  50% { transform: translateY(6px) rotate(7deg) scale(1.03, 0.94); }
+}
+@keyframes tp-chew {
+  0%, 100% { transform: scale(1, 1); }
+  20% { transform: scale(1.03, 0.96); }
+  40% { transform: scale(0.99, 1.04); }
+  60% { transform: scale(1.03, 0.96); }
+  80% { transform: scale(0.99, 1.03); }
+}
+@keyframes tp-flinch {
+  0%, 100% { transform: translateX(0) scale(1); }
+  30% { transform: translateX(-6px) scale(0.96, 1.02); }
+  60% { transform: translateX(4px) scale(0.98); }
+}
+@keyframes tp-shiver {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+@keyframes tp-lie-down {
+  0% { transform: translateY(0) scale(1, 1); }
+  100% { transform: translateY(10px) scale(1.08, 0.84); }
+}
+@keyframes tp-curl {
+  0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+  50% { transform: translateY(5px) scale(0.92, 0.96) rotate(-3deg); }
+}
+@keyframes tp-petted {
+  0%, 100% { transform: scale(1.02, 0.98) rotate(-1deg); }
+  50% { transform: scale(1.05, 0.95) rotate(1deg) translateY(1px); }
+}
+
+/* --- emotions: body language on the <img> via the area class.
+   The bubble only accompanies; posture/speed/tremble IS the
+   emotion. Sleeping/dance (0,3,0) still win over these. --- */
+.tp-emo-scared .tp-pet-img, .tp-emo-scared .tp-pet-fallback { animation: tp-tremble 0.28s linear infinite; }
+.tp-emo-hurt .tp-pet-img, .tp-emo-hurt .tp-pet-fallback { animation: tp-hurt-bob 0.6s ease-in-out infinite; }
+.tp-emo-weak .tp-pet-img, .tp-emo-weak .tp-pet-fallback { animation: tp-weak-bob 2.6s ease-in-out infinite; }
+.tp-emo-sad .tp-pet-img, .tp-emo-sad .tp-pet-fallback { animation: tp-droop 3s ease-in-out infinite; }
+.tp-emo-lonely .tp-pet-img, .tp-emo-lonely .tp-pet-fallback { animation: tp-droop 3.4s ease-in-out infinite; }
+.tp-emo-joyful .tp-pet-img, .tp-emo-joyful .tp-pet-fallback { animation: tp-joy-bob 0.9s ease-in-out infinite; }
+.tp-emo-proud .tp-pet-img, .tp-emo-proud .tp-pet-fallback { animation: tp-proud-bob 1.6s ease-in-out infinite; }
+.tp-emo-frustrated .tp-pet-img, .tp-emo-frustrated .tp-pet-fallback { animation: tp-stomp 0.7s ease-in-out infinite; }
+.tp-emo-determined .tp-pet-img, .tp-emo-determined .tp-pet-fallback { animation: tp-lean-forward 1.1s ease-in-out infinite; }
+.tp-emo-curious .tp-pet-img, .tp-emo-curious .tp-pet-fallback { animation: tp-sniff 1s ease-in-out infinite; }
+.tp-emo-bored .tp-pet-img, .tp-emo-bored .tp-pet-fallback { animation: tp-yawn 1.1s ease-in-out infinite; }
+.tp-emo-shy .tp-pet-img, .tp-emo-shy .tp-pet-fallback { animation: tp-peek 0.8s ease-in-out infinite; }
+.tp-emo-love .tp-pet-img, .tp-emo-love .tp-pet-fallback { animation: tp-petted 0.8s ease-in-out infinite; }
+@keyframes tp-tremble {
+  0%, 100% { transform: translateX(-2px) scale(0.98, 1.01); }
+  50% { transform: translateX(2px) scale(0.98, 1.01); }
+}
+@keyframes tp-hurt-bob {
+  0%, 100% { transform: translateY(2px) scale(0.97, 1); }
+  50% { transform: translateY(4px) scale(0.96, 1.01) rotate(-2deg); }
+}
+@keyframes tp-weak-bob {
+  0%, 100% { transform: translateY(3px) scale(0.97); }
+  50% { transform: translateY(5px) scale(0.96, 1.01); }
+}
+@keyframes tp-joy-bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-10px) scale(1.03, 1.03); }
+}
+@keyframes tp-proud-bob {
+  0%, 100% { transform: translateY(0) scale(1.02, 1.04); }
+  50% { transform: translateY(-4px) scale(1.04, 1.06); }
+}
+@keyframes tp-lean-forward {
+  0%, 100% { transform: translateY(0) rotate(2deg); }
+  50% { transform: translateY(-3px) rotate(4deg) scale(1.02); }
+}
+
+/* Favorite room: the pet is happier here — sparkles drift for
+   any pet in its favorite room (not just happy mythicals). */
+.tp-pet-stage-area.tp-fav-room .tp-spark { animation: tp-twinkle 1.8s ease-in-out infinite; }
+
+/* Short screens keep the wider area: the 140px cap still applies. */
+
+/* --- v3 fix: pulses beat emotions ---
+   The emotion rules above are (0,2,0) and later in the file
+   than the original pulse rules, so a shy peek / joyful bob
+   was swallowing feed bounces, tap jumps and the petting
+   squash (proven by the v3 smoke: the hop cycle never showed
+   while the pet was shy). These (0,3,0) re-assertions come
+   LAST, so a brief pulse always owns the <img> for its
+   duration, then hands the body back to the emotion. Sleep /
+   dance stay (0,3,0) but earlier, so they still win over a
+   pulse when the pet is asleep or dancing. */
+.tp-pet-stage-area .tp-pet-img.tp-blink, .tp-pet-stage-area .tp-pet-fallback.tp-blink { animation: tp-blink 0.24s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-flick, .tp-pet-stage-area .tp-pet-fallback.tp-flick { animation: tp-flick 0.5s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-tilt, .tp-pet-stage-area .tp-pet-fallback.tp-tilt { animation: tp-tilt 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-yawn, .tp-pet-stage-area .tp-pet-fallback.tp-yawn { animation: tp-yawn 1.1s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-wobble, .tp-pet-stage-area .tp-pet-fallback.tp-wobble { animation: tp-wobble 0.7s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-bounce, .tp-pet-stage-area .tp-pet-fallback.tp-bounce { animation: tp-bounce 0.7s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-jump, .tp-pet-stage-area .tp-pet-fallback.tp-jump { animation: tp-jump 0.6s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-hug, .tp-pet-stage-area .tp-pet-fallback.tp-hug { animation: tp-hug 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-shake, .tp-pet-stage-area .tp-pet-fallback.tp-shake { animation: tp-shake 0.5s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-cough, .tp-pet-stage-area .tp-pet-fallback.tp-cough { animation: tp-cough 0.45s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-stretch, .tp-pet-stage-area .tp-pet-fallback.tp-stretch { animation: tp-stretch 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-look, .tp-pet-stage-area .tp-pet-fallback.tp-look { animation: tp-look 0.7s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-rollover, .tp-pet-stage-area .tp-pet-fallback.tp-rollover { animation: tp-rollover 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-groom, .tp-pet-stage-area .tp-pet-fallback.tp-groom { animation: tp-groom 1s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-nap, .tp-pet-stage-area .tp-pet-fallback.tp-nap { animation: tp-nap 2.2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-spin, .tp-pet-stage-area .tp-pet-fallback.tp-spin { animation: tp-spin 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-sit, .tp-pet-stage-area .tp-pet-fallback.tp-sit { animation: tp-sit 1.6s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-lie, .tp-pet-stage-area .tp-pet-fallback.tp-lie { animation: tp-lie 2.2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-sniff, .tp-pet-stage-area .tp-pet-fallback.tp-sniff { animation: tp-sniff 1s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-hide, .tp-pet-stage-area .tp-pet-fallback.tp-hide { animation: tp-hide 2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-peek, .tp-pet-stage-area .tp-pet-fallback.tp-peek { animation: tp-peek 0.8s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-strut, .tp-pet-stage-area .tp-pet-fallback.tp-strut { animation: tp-strut 1.2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-stomp, .tp-pet-stage-area .tp-pet-fallback.tp-stomp { animation: tp-stomp 0.7s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-flop, .tp-pet-stage-area .tp-pet-fallback.tp-flop { animation: tp-flop 1.2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-chew, .tp-pet-stage-area .tp-pet-fallback.tp-chew { animation: tp-chew 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-flinch, .tp-pet-stage-area .tp-pet-fallback.tp-flinch { animation: tp-flinch 0.5s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-shiver, .tp-pet-stage-area .tp-pet-fallback.tp-shiver { animation: tp-shiver 0.9s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-lie-down, .tp-pet-stage-area .tp-pet-fallback.tp-lie-down { animation: tp-lie-down 1.4s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-curl, .tp-pet-stage-area .tp-pet-fallback.tp-curl { animation: tp-curl 2s ease-in-out; }
+.tp-pet-stage-area .tp-pet-img.tp-petted, .tp-pet-stage-area .tp-pet-fallback.tp-petted { animation: tp-petted 0.8s ease-in-out infinite; }
+
+/* --- v3 (Worker 2, Nov 28, 2026): races / games / trading motion ---
+   The room's playMotion/_doWander gate refuses while a game is
+   open (mg/cg) and only moves #tpPetImg — so the games reuse the
+   SAME gait table and the SAME tp-travel-* keyframes on their own
+   pet imgs, via the tp-mg-travel-<style> classes below. Every
+   lane traversal has a hop/bob cycle (duration = that pet's
+   cadence, vars from the gait table); no flat x-slide anywhere.
+   All motion here is transform/opacity only, FX nodes are capped
+   in JS (_mgFx: 3 per area), and everything pauses with the game
+   itself (timers cleared on quit/pause — the animations live on
+   elements the game destroys or hides). The room's pulse-override
+   block above is (0,3,0) for the ROOM pet only; these rules are
+   scoped to the minigame/trade elements and never touch it. */
+
+/* Race lanes: the img runs its own gait cycle, infinitely, while
+   the wrapper's left% (set by the 100ms tick) carries it down
+   the track. --tp-travel-ms is the gait cadence, so a Zephyr
+   (320ms) flutters visibly faster than a Bibi (900ms) prowl.
+   The three subtlest travel keyframes (waddle -3px, prowl 2px,
+   glide -4px) get race versions that use the gait's own hop as
+   the amplitude, so the y-variation still reads at 36px. */
+.tp-race-pet img.tp-mg-travel-hop { animation: tp-travel-hop var(--tp-travel-ms, 420ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-fly-hop { animation: tp-travel-fly-hop var(--tp-travel-ms, 380ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-flutter { animation: tp-travel-flutter var(--tp-travel-ms, 220ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-waddle { animation: tp-race-waddle var(--tp-travel-ms, 650ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-fly { animation: tp-travel-fly var(--tp-travel-ms, 320ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-dash { animation: tp-travel-dash var(--tp-travel-ms, 300ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-prowl { animation: tp-race-prowl var(--tp-travel-ms, 900ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-prance { animation: tp-travel-prance var(--tp-travel-ms, 480ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-swoop { animation: tp-travel-swoop var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-swim { animation: tp-travel-swim var(--tp-travel-ms, 800ms) ease-in-out infinite; }
+.tp-race-pet img.tp-mg-travel-glide { animation: tp-race-glide var(--tp-travel-ms, 750ms) ease-in-out infinite; }
+@keyframes tp-race-waddle {
+  0%, 100% { transform: translateY(0) rotate(calc(var(--tp-sway, 9deg) * -1)); }
+  25% { transform: translateY(calc(var(--tp-hop, 5px) * -1)) rotate(var(--tp-sway, 9deg)); }
+  50% { transform: translateY(0) rotate(calc(var(--tp-sway, 9deg) * -1)); }
+  75% { transform: translateY(calc(var(--tp-hop, 5px) * -1)) rotate(var(--tp-sway, 9deg)); }
+}
+@keyframes tp-race-prowl {
+  0%, 100% { transform: translateY(2px) scale(1, 0.99); }
+  50% { transform: translateY(calc(var(--tp-hop, 4px) * -1)) scale(1.02, 1) rotate(-2deg); }
+}
+@keyframes tp-race-glide {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(calc(var(--tp-hop, 6px) * -1)) rotate(2deg); }
+}
+/* Dust puff on every landing + speed lines while running: both
+   ride inside the moving lane wrapper, so they trail the pet
+   for free. One puff node per lane (4 total), ::before streaks
+   need no DOM at all. Both pulse once per gait cycle. */
+.tp-race-pet::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 16px;
+  height: 3px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(100, 116, 139, 0.9));
+  border-radius: 999px;
+  opacity: 0;
+  animation: tp-race-speed var(--tp-travel-ms, 420ms) ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes tp-race-speed {
+  0%, 100% { opacity: 0; transform: translateX(4px); }
+  50% { opacity: 0.9; transform: translateX(-2px); }
+}
+.tp-race-dust {
+  position: absolute;
+  left: -8px;
+  bottom: -2px;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  animation: tp-race-dust var(--tp-travel-ms, 420ms) ease-in-out infinite;
+}
+@keyframes tp-race-dust {
+  0%, 100% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  30% { opacity: 0.95; transform: translate(-5px, -2px) scale(1); }
+  60% { opacity: 0.5; transform: translate(-9px, -4px) scale(1.15); }
+}
+/* Dash: a timed jump is one big ARC with a squash landing; a
+   missed hurdle is a STUMBLE (shake + tilt + squash, never a
+   teleport). These rules come AFTER the run-cycle rules at the
+   same specificity, so they own the img for their 0.55s and the
+   gait cycle resumes when the class is removed. */
+.tp-race-pet img.tp-mg-jump-arc { animation: tp-mg-jump-arc 0.55s ease-in-out; }
+@keyframes tp-mg-jump-arc {
+  0% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-26px) scale(1.03, 1.03); }
+  75% { transform: translateY(0) scale(1.08, 0.92); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.tp-race-pet img.tp-mg-stumble { animation: tp-mg-stumble 0.55s ease-in-out; }
+@keyframes tp-mg-stumble {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-4px) rotate(-10deg); }
+  50% { transform: translateY(2px) scale(1.05, 0.94) rotate(6deg); }
+  75% { transform: translateY(-2px) rotate(-4deg); }
+}
+/* Results stage: the four pets stand on the results card. The
+   winner struts PROUD (proud bob + gold glow + twinkling
+   sparkles, infinite); the losers stomp twice and then settle
+   into a determined lean-forward ready stance (forwards fill
+   holds the stance after the 2.4s arc). */
+.tp-results-stage { display: flex; justify-content: space-around; gap: 6px; margin: 10px 0 2px; }
+.tp-result-pet { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; text-align: center; min-width: 0; }
+.tp-result-pet img { width: 44px; height: 44px; object-fit: contain; display: block; }
+.tp-result-pet img.tp-hidden { display: none; }
+.tp-result-pet .tp-result-spark { font-size: 14px; line-height: 1; opacity: 0; }
+.tp-result-pet.tp-result-winner img { animation: tp-proud-bob 1.6s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.9)); }
+.tp-result-pet.tp-result-winner .tp-result-spark { opacity: 1; animation: tp-twinkle 1.2s ease-in-out infinite; }
+.tp-result-pet.tp-result-loser img { animation: tp-result-loser 2.4s ease-in-out forwards; }
+@keyframes tp-result-loser {
+  0%, 35% { transform: translateY(0) rotate(0deg); }
+  10% { transform: translateY(-3px); }
+  18% { transform: translateY(2px) scale(1.04, 0.96); }
+  26% { transform: translateY(-2px); }
+  45%, 100% { transform: translateY(-2px) rotate(3deg) scale(1.02); }
+}
+
+/* Tug-of-war: both pets strain — lean-back posture with rapid
+   small pull oscillations (0.18s alternate), dust puffs at the
+   feet. When one side is 50+ ahead the pull goes HARD (0.12s).
+   The strain animates the whole pet span, so it works for art
+   and for the emoji fallback alike. Winner / loser end poses
+   replace the strain (the strain class is removed first). */
+.tp-tug-pet { position: relative; }
+.tp-tug-img { width: 44px; height: 44px; object-fit: contain; display: block; }
+.tp-tug-pet img.tp-hidden { display: none; }
+.tp-tug-dust {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  animation: tp-tug-dust 0.5s ease-in-out infinite;
+}
+@keyframes tp-tug-dust {
+  0%, 100% { opacity: 0; transform: translateX(-50%) translateY(0) scale(0.7); }
+  50% { opacity: 0.9; transform: translateX(-50%) translateY(-3px) scale(1.1); }
+}
+.tp-tug-spark { position: absolute; top: -8px; right: -2px; font-size: 16px; line-height: 1; display: none; pointer-events: none; }
+.tp-tug-straining .tp-tug-left { animation: tp-tug-strain-l 0.18s ease-in-out infinite alternate; }
+.tp-tug-straining .tp-tug-right { animation: tp-tug-strain-r 0.18s ease-in-out infinite alternate; }
+.tp-tug-straining.tp-tug-hard .tp-tug-left, .tp-tug-straining.tp-tug-hard .tp-tug-right { animation-duration: 0.12s; }
+@keyframes tp-tug-strain-l {
+  from { transform: rotate(-8deg) translateX(-2px); }
+  to { transform: rotate(-13deg) translateX(3px) translateY(1px); }
+}
+@keyframes tp-tug-strain-r {
+  from { transform: rotate(8deg) translateX(2px); }
+  to { transform: rotate(13deg) translateX(-3px) translateY(1px); }
+}
+.tp-tug-pet.tp-tug-winner { animation: tp-bounce 0.7s ease-in-out 2; }
+.tp-tug-pet.tp-tug-winner .tp-tug-spark { display: block; animation: tp-twinkle 1.2s ease-in-out infinite; }
+.tp-tug-pet.tp-tug-loser { animation: tp-mg-stumble 0.55s ease-in-out 2; }
+
+/* Minigame pets (Fetch / Hide-and-Seek / Bubble Pop): the same
+   gait travel cycle as the race lanes, for the chase / run-to-
+   hide / jump-to-bubble. Duration is the traversal time for a
+   chase (set inline by JS), cadence for an idle. The three
+   amplified race keyframes are reused for waddle/prowl/glide. */
+.tp-mg-pet.tp-mg-travel-hop { animation: tp-travel-hop var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-fly-hop { animation: tp-travel-fly-hop var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-flutter { animation: tp-travel-flutter var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-waddle { animation: tp-race-waddle var(--tp-travel-ms, 650ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-fly { animation: tp-travel-fly var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-dash { animation: tp-travel-dash var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-prowl { animation: tp-race-prowl var(--tp-travel-ms, 900ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-prance { animation: tp-travel-prance var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-swoop { animation: tp-travel-swoop var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-swim { animation: tp-travel-swim var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-mg-pet.tp-mg-travel-glide { animation: tp-race-glide var(--tp-travel-ms, 750ms) ease-in-out infinite; }
+/* The pet's left/top/transform/opacity transitions must cover
+   the crouch + fade of Hide-and-Seek (the base rule only
+   transitions left/top). Same specificity, later in file. */
+.tp-mg-pet { transition: left 0.6s ease-in-out, top 0.6s ease-in-out, transform 0.4s ease, opacity 0.4s ease; }
+/* Fetch: the ball flies in an arc first — the pet chases it
+   only once it has landed. */
+.tp-mg-ball.tp-mg-ball-fly { animation: tp-mg-ball-fly 0.5s ease-in-out; }
+@keyframes tp-mg-ball-fly {
+  0% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-26px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* Hide-and-Seek: the pet crouches down behind its spot before
+   it fades (the fade itself is tp-mg-hidden-pet's opacity). */
+.tp-mg-pet.tp-mg-crouch { transform: scale(0.72, 0.85); }
+/* A wrong spot is a gentle miss: the spot shakes once, the pet
+   stays hidden (nothing about the pet is revealed). */
+.tp-mg-spot.tp-mg-missed { animation: tp-mg-spot-shake 0.4s ease-in-out; }
+@keyframes tp-mg-spot-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+/* Capped floating FX inside a minigame area (dust puffs on
+   landing, hearts when found): transform/opacity only, removed
+   by JS after 0.9s, at most 3 live per area. */
+.tp-mg-fx { position: absolute; font-size: 18px; line-height: 1; pointer-events: none; z-index: 3; animation: tp-mg-fx-float 0.9s ease-out forwards; }
+@keyframes tp-mg-fx-float {
+  0% { opacity: 0; transform: translateY(4px) scale(0.7); }
+  25% { opacity: 1; transform: translateY(-4px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-16px) scale(1); }
+}
+
+/* Trade compare / confirm: BOTH pets idle-animate with their
+   own gait cycle in place (duration = that pet's cadence) —
+   never static portraits. The emoji shows only if the art
+   fails to load (adjacent-sibling fallback, same pattern as
+   the race lanes' img+emoji pair). */
+.tp-trade-art { display: block; position: relative; }
+.tp-trade-pet-img { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto; }
+.tp-trade-pet-img.tp-hidden { display: none; }
+.tp-trade-art .tp-trade-emoji { display: none; }
+.tp-trade-art img.tp-hidden + .tp-trade-emoji { display: block; }
+.tp-trade-pet-img.tp-mg-travel-hop { animation: tp-travel-hop var(--tp-travel-ms, 420ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-fly-hop { animation: tp-travel-fly-hop var(--tp-travel-ms, 380ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-flutter { animation: tp-travel-flutter var(--tp-travel-ms, 220ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-waddle { animation: tp-travel-waddle var(--tp-travel-ms, 650ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-fly { animation: tp-travel-fly var(--tp-travel-ms, 320ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-dash { animation: tp-travel-dash var(--tp-travel-ms, 300ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-prowl { animation: tp-travel-prowl var(--tp-travel-ms, 900ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-prance { animation: tp-travel-prance var(--tp-travel-ms, 480ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-swoop { animation: tp-travel-swoop var(--tp-travel-ms, 600ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-swim { animation: tp-travel-swim var(--tp-travel-ms, 800ms) ease-in-out infinite; }
+.tp-trade-pet-img.tp-mg-travel-glide { animation: tp-travel-glide var(--tp-travel-ms, 750ms) ease-in-out infinite; }
+/* Confirm screen: the pet you give away is SAD — it droops and
+   slowly walks toward the rival side (one-way drift, forwards
+   fill holds it there) with a tear; the pet you receive is
+   CURIOUS first — it sniffs toward you. The swap itself is
+   instant on Confirm (no delay — the goodbye is already on
+   screen), and after the swap the room pet is curious, then
+   warms up with the welcome run (existing trade-arrive hook). */
+.tp-trade-tear { display: none; font-size: 16px; line-height: 1; }
+.tp-trade-pet.tp-trade-give .tp-trade-tear { display: block; }
+.tp-trade-pet.tp-trade-give .tp-trade-pet-img { animation: tp-trade-sad 2.4s ease-in-out forwards; }
+@keyframes tp-trade-sad {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateX(10px) translateY(4px) scale(0.97, 1) rotate(2deg); }
+}
+.tp-trade-pet.tp-trade-get .tp-trade-pet-img { animation: tp-sniff 1s ease-in-out infinite; }
 </style>
 </head>
 <body>
@@ -156784,6 +157382,7 @@ var TPData = (function () {
       colors: ['#ffd94d', '#fff3b0', '#f59e0b'],
       desc: 'A sunny yellow chick — cheerful, and always hungry.',
       personality: 'Cheerful, always hungry',
+      favoriteRoom: 'meadow',
       favoriteFood: 'food-berry', favoriteToy: 'toy-ball',
       emoji: '\uD83D\uDC24',
       hp: { start: 20, max: 500 },
@@ -156798,6 +157397,7 @@ var TPData = (function () {
       colors: ['#f9a8d4', '#fce7f3', '#ec4899'],
       desc: 'A sweet pink bunny — loves toys more than anything.',
       personality: 'Sweet, loves toys',
+      favoriteRoom: 'candy',
       favoriteFood: 'food-carrot', favoriteToy: 'toy-plush',
       emoji: '\uD83D\uDC30',
       hp: { start: 22, max: 650 },
@@ -156812,6 +157412,7 @@ var TPData = (function () {
       colors: ['#2dd4bf', '#ccfbf1', '#0d9488'],
       desc: 'A playful teal dragon — grows fastest when you play.',
       personality: 'Playful, grows fastest when you play',
+      favoriteRoom: 'ocean',
       favoriteFood: 'food-berry', favoriteToy: 'toy-ball',
       emoji: '\uD83D\uDC32',
       hp: { start: 18, max: 520 },
@@ -156827,6 +157428,7 @@ var TPData = (function () {
       colors: ['#a78bfa', '#ede9fe', '#7c3aed'],
       desc: 'A sleepy purple cat — a picky eater, but worth it.',
       personality: 'Sleepy, picky eater',
+      favoriteRoom: 'sunset',
       favoriteFood: 'food-fish', favoriteToy: 'toy-wand',
       emoji: '\uD83D\uDC31',
       hp: { start: 24, max: 450 },
@@ -156842,6 +157444,7 @@ var TPData = (function () {
       colors: ['#fb923c', '#ffedd5', '#ea580c'],
       desc: 'A mischievous orange fox — loves mini-games.',
       personality: 'Mischievous, loves mini-games',
+      favoriteRoom: 'forest',
       favoriteFood: 'food-berry', favoriteToy: 'toy-ball',
       emoji: '\uD83E\uDD8A',
       hp: { start: 19, max: 700 },
@@ -156857,6 +157460,7 @@ var TPData = (function () {
       colors: ['#60a5fa', '#dbeafe', '#2563eb'],
       desc: 'A calm blue penguin — easy to keep happy.',
       personality: 'Calm, easy to keep happy',
+      favoriteRoom: 'winter',
       favoriteFood: 'food-fish', favoriteToy: 'toy-plush',
       emoji: '\uD83D\uDC27',
       hp: { start: 26, max: 400 },
@@ -156872,6 +157476,7 @@ var TPData = (function () {
       colors: ['#ef4444', '#fbbf24', '#b45309'],
       desc: 'A crimson-and-gold phoenix — bursts into flame and is reborn brighter when neglected instead of getting scruffy. Loves spicy food.',
       personality: 'Fiery, reborn brighter',
+      favoriteRoom: 'sunset',
       favoriteFood: 'food-spicy', favoriteToy: 'toy-wand',
       emoji: '\uD83D\uDD25',
       hp: { start: 21, max: 800 },
@@ -156887,6 +157492,7 @@ var TPData = (function () {
       colors: ['#ffffff', '#f0abfc', '#a78bfa'],
       desc: 'A white unicorn with a rainbow mane — heals its own meters a little each day, and sparkles when happy. Loves stargazing at night.',
       personality: 'Gentle, self-healing',
+      favoriteRoom: 'space',
       favoriteFood: 'food-star', favoriteToy: 'toy-plush',
       emoji: '\uD83E\uDD84',
       hp: { start: 28, max: 600 },
@@ -156902,6 +157508,7 @@ var TPData = (function () {
       colors: ['#7dd3fc', '#ffffff', '#0369a1'],
       desc: 'A sky-blue pegasus with white wings — flies around the room when excited, and earns coins fastest in mini-games.',
       personality: 'Breezy, fastest coin earner',
+      favoriteRoom: 'meadow',
       favoriteFood: 'food-berry', favoriteToy: 'toy-ball',
       emoji: '\uD83D\uDC34',
       hp: { start: 17, max: 750 },
@@ -156917,6 +157524,7 @@ var TPData = (function () {
       colors: ['#fbbf24', '#fef3c7', '#b45309'],
       desc: 'A golden nine-tailed fox — a trickster who hides treats around the room for you to find. Her tails glow as she grows.',
       personality: 'Trickster, hides treats',
+      favoriteRoom: 'forest',
       favoriteFood: 'food-cake', favoriteToy: 'toy-wand',
       emoji: '\uD83E\uDD8A',
       hp: { start: 23, max: 580 },
@@ -156932,6 +157540,7 @@ var TPData = (function () {
       colors: ['#d97706', '#fef3c7', '#92400e'],
       desc: 'A proud bronze-and-cream griffin — guards the room, and loves big meals.',
       personality: 'Proud and brave, loves big meals',
+      favoriteRoom: 'beach',
       favoriteFood: 'food-feast', favoriteToy: 'toy-ball',
       emoji: '\uD83E\uDD85',
       hp: { start: 30, max: 1000 },
@@ -156947,6 +157556,7 @@ var TPData = (function () {
       colors: ['#2dd4bf', '#c4b5fd', '#7c3aed'],
       desc: 'A tiny aqua-and-violet fairy dragon with butterfly wings — leaves glitter trails, and loves sweet food.',
       personality: 'Tiny and magical, loves sweet food',
+      favoriteRoom: 'ocean',
       favoriteFood: 'food-cake', favoriteToy: 'toy-wand',
       emoji: '\uD83E\uDD8B',
       hp: { start: 16, max: 480 },
@@ -157018,6 +157628,86 @@ var TPData = (function () {
     if (stage === 'adult' && form === 'bright') return evolutionById(petId);
     return null;
   }
+
+  /* GAITS (v3, Nov 28, 2026) — how each pet MOVES. The art is
+     static WebP, so all motion is CSS/JS transform; the gait
+     table is what makes a hop read as a hop and a waddle read
+     as a waddle instead of a flat slide. Fields:
+       style: the travel keyframe family (hop / fly-hop / prowl /
+         dash / waddle / fly / prance / swoop / flutter / swim /
+         glide) — tp-game.css has one tp-travel-<style> keyframe
+         set per style, driven by the numbers below.
+       hop: px the body rises at the peak of one hop/bob cycle
+         (CSS var --tp-hop; the keyframes arc up and squash on
+         landing, never a flat x-slide).
+       cadence: ms per hop/bob cycle inside one traversal.
+       travel: ms for one room crossing (mover transition
+         duration — faster pets cross faster).
+       tilt: degrees the body leans into the motion (CSS var).
+       sway: degrees of side-to-side sway (waddle/flutter/swim).
+       label: the gait in plain words.
+     Every pet has a DIFFERENT profile (no two JSON-identical —
+     node-tested), and every EVOLVED form has its OWN gait:
+     Solara flies where Pip hopped, Tidecaller swims through the
+     air where Koko did short flying hops, Frostine glides where
+     Lulu waddled. The scheduler and the mover read the gait via
+     gaitFor(); the races worker reuses it for race gaits. */
+  var GAITS = {
+    pip: { style: 'hop', hop: 14, cadence: 420, travel: 1900, tilt: 4, sway: 3, label: 'Hops and flutters' },
+    momo: { style: 'hop', hop: 18, cadence: 520, travel: 2100, tilt: 6, sway: 2, label: 'Hops in big arcs' },
+    koko: { style: 'fly-hop', hop: 12, cadence: 380, travel: 1700, tilt: 8, sway: 4, label: 'Short flying hops' },
+    bibi: { style: 'prowl', hop: 4, cadence: 900, travel: 2600, tilt: 3, sway: 2, label: 'Prowls low and slow' },
+    roro: { style: 'dash', hop: 10, cadence: 300, travel: 1200, tilt: 10, sway: 2, label: 'Dashes and pounces' },
+    lulu: { style: 'waddle', hop: 5, cadence: 650, travel: 2800, tilt: 7, sway: 9, label: 'Waddles and slides' },
+    ember: { style: 'fly', hop: 16, cadence: 340, travel: 1500, tilt: 6, sway: 5, label: 'Flies on flame wings' },
+    astra: { style: 'prance', hop: 12, cadence: 480, travel: 1900, tilt: 5, sway: 4, label: 'Prances, high-stepping' },
+    zephyr: { style: 'fly', hop: 20, cadence: 320, travel: 1300, tilt: 8, sway: 5, label: 'Flies fast and high' },
+    suki: { style: 'dash', hop: 9, cadence: 290, travel: 1150, tilt: 9, sway: 6, label: 'Dashes with tail flourishes' },
+    orion: { style: 'swoop', hop: 15, cadence: 600, travel: 1800, tilt: 12, sway: 3, label: 'Swoops down low' },
+    nixie: { style: 'flutter', hop: 8, cadence: 220, travel: 1600, tilt: 5, sway: 7, label: 'Flutters on butterfly wings' }
+  };
+  var EVOLVED_GAITS = {
+    pip: { style: 'fly', hop: 18, cadence: 330, travel: 1400, tilt: 7, sway: 5, label: 'Solara flies on lightning wings' },
+    momo: { style: 'hop', hop: 16, cadence: 700, travel: 2300, tilt: 5, sway: 2, label: 'Tsuki hops gracefully' },
+    koko: { style: 'swim', hop: 10, cadence: 800, travel: 2400, tilt: 6, sway: 8, label: 'Tidecaller swims through the air' },
+    bibi: { style: 'prowl', hop: 5, cadence: 1000, travel: 2800, tilt: 4, sway: 3, label: 'Umbra prowls, starlit and silent' },
+    roro: { style: 'dash', hop: 11, cadence: 280, travel: 1100, tilt: 11, sway: 3, label: 'Blaze dashes, tail aflame' },
+    lulu: { style: 'glide', hop: 6, cadence: 750, travel: 2200, tilt: 4, sway: 4, label: 'Frostine glides on ice' }
+  };
+  function gaitFor(petId, stage, form) {
+    if (stage === 'adult' && form === 'bright' && EVOLVED_GAITS[petId]) return EVOLVED_GAITS[petId];
+    if (petId && GAITS[petId]) return GAITS[petId];
+    return GAITS.pip;
+  }
+
+  /* PETTING (v3, Nov 28, 2026) — the comfort mechanic. Petting
+     (one drag across the pet) soothes sadness, fear and
+     loneliness and gives a small lift, but it is NOT healing:
+     it never restores HP (only medication shots do). Every 5th
+     petting asks ONE math question (+/- to 100, 3 choices, one
+     tap — the same quiz as every other action); the first 4 are
+     free. Correct = the comfort applies and the streak
+     continues; wrong = no comfort, HP is lost exactly like any
+     other wrong answer, and the counter resets to 0. Correct
+     petting answers count toward medication shots (5 correct =
+     1 shot) like all correct answers. The counter lives in its
+     own localStorage key (the save layer rebuilds the profile
+     from a whitelist, so it cannot carry it) and resets when
+     the game closes only if never saved — it IS saved on every
+     petting. COMFORT_HAPPINESS / COMFORT_AFFECTION is the lift
+     per comforted petting (happiness +3, affection +1, both
+     capped at 100 and only while below the cap); the lift
+     applies at most once per COMFORT_COOLDOWN_MS (60 s) so
+     petting cannot be spammed into max happiness/affection —
+     the visible comfort (lean, closed eyes, hearts) always
+     applies, the numbers do not. */
+  var PETTING = {
+    QUESTION_EVERY: 5,
+    COMFORT_HAPPINESS: 3,
+    COMFORT_AFFECTION: 1,
+    COMFORT_COOLDOWN_MS: 60000,
+    STORE_KEY: 'jmf-phone-virtualpet-petting-v1'
+  };
 
   var PET_IDS = ['pip', 'momo', 'koko', 'bibi', 'roro', 'lulu',
     'ember', 'astra', 'zephyr', 'suki', 'orion', 'nixie'];
@@ -157321,7 +158011,11 @@ var TPData = (function () {
     EVOLUTIONS: EVOLUTIONS,
     EVOLUTION_IDS: EVOLUTION_IDS,
     evolutionById: evolutionById,
-    evolvedForm: evolvedForm
+    evolvedForm: evolvedForm,
+    GAITS: GAITS,
+    EVOLVED_GAITS: EVOLVED_GAITS,
+    gaitFor: gaitFor,
+    PETTING: PETTING
   };
   return api;
 })();
@@ -159417,6 +160111,21 @@ var TomodachiPetGame = (function () {
   var quizPass = null; /* one-shot pass consumed by the gated action */
   var idleTicks = 0; /* consecutive quiet behavior ticks (for the brief nap) */
   var lastTapAt = 0;
+  /* --- v3 motion + emotion state (presentation only) --- */
+  var lastBehavior = null; /* last scheduler action id — never twice in a row */
+  var currentEmotion = 'content'; /* derived each render/tick by _applyEmotion */
+  var emo = { /* transient emotional memory (timestamps, ms) */
+    hurtAt: 0, cheerAt: 0, winAt: 0, lossAt: 0, evolveAt: 0, healAt: 0,
+    comfortedUntil: 0, tradeAwayAt: 0, tradeArriveAt: 0, curiosityAt: 0,
+    adoptedAt: 0, lastInteractAt: 0
+  };
+  var travelTimer = null;
+  var travelToken = 0;
+  var butterflyTimer = null;
+  var petSession = null; /* active petting drag { startAt, moved, lastX, lastY, counted } */
+  var petHeartAt = 0;
+  var lastPetEndAt = 0; /* a travelled petting drag just ended — the trailing click is not a tap */
+  var bubbleTimer = null;
 
   function _petDef(id) {
     if (D && typeof D.petById === 'function') return D.petById(id);
@@ -159505,10 +160214,12 @@ var TomodachiPetGame = (function () {
             '<span class="tp-zzz" aria-hidden="true">Z z z</span>' +
             '<span class="tp-tear" aria-hidden="true">\uD83D\uDCA7</span>' +
             '<span class="tp-pet-mover" id="tpPetMover">' +
-            '<img class="tp-pet-img" id="tpPetImg" src="" alt="Your pet">' +
+            '<img class="tp-pet-img" id="tpPetImg" src="" alt="Your pet" draggable="false">' +
             '<span class="tp-pet-fallback" id="tpPetFallback" aria-hidden="true"></span>' +
             '</span>' +
             '<span class="tp-toy-prop" id="tpToyProp" aria-hidden="true" hidden></span>' +
+            '<span class="tp-butterfly" id="tpButterfly" aria-hidden="true" hidden>\uD83E\uDD8B</span>' +
+            '<p class="tp-pet-hint" id="tpPetHint" title="Petting soothes feelings. Every 5th petting asks one quick math question."></p>' +
             '<div class="tp-fx" id="tpFx" aria-hidden="true"></div>' +
           '</div>' +
           '<div class="tp-meters" id="tpMeters">' +
@@ -159700,6 +160411,9 @@ var TomodachiPetGame = (function () {
         area.classList.toggle('tp-sad', bstate.sad && !pet.sick && !pet.sleeping);
         /* Mythical sparkles only when happy and healthy. */
         area.classList.toggle('tp-sparkle', _behaviorAllowed(bstate, 'sparkle'));
+        /* Favorite room (v3): the pet is happier here — sparkles
+           drift for ANY pet in its favorite room. */
+        area.classList.toggle('tp-fav-room', !!(def.favoriteRoom && profile && profile.roomTheme === def.favoriteRoom));
       }
       var root = _el('tpRoot');
       if (root) root.classList.toggle('tp-ambient-off', !!pet.sleeping);
@@ -159764,6 +160478,11 @@ var TomodachiPetGame = (function () {
       var washBtn = _el('tpWashBtn');
       if (washBtn) washBtn.disabled = asleep;
     } catch (e) { _log(e); }
+    /* v3: the pet's current emotion is always visible (body
+       language on the area class + the bubble), and so is the
+       petting counter — the question is never a surprise. */
+    try { _applyEmotion(pet); } catch (e) { /* best-effort */ }
+    try { _renderPetHint(); } catch (e) { /* best-effort */ }
     _renderWallet();
   }
 
@@ -159820,12 +160539,334 @@ var TomodachiPetGame = (function () {
     if (kind === 'toy') return !state.sleeping && !state.egg;
     if (kind === 'autoplay') return !state.sleeping && !state.egg;
     if (kind === 'blink' || kind === 'flick' || kind === 'tilt' || kind === 'yawn' ||
-        kind === 'look' || kind === 'stretch' || kind === 'roll' || kind === 'groom' || kind === 'nap') {
+        kind === 'look' || kind === 'stretch' || kind === 'roll' || kind === 'groom' || kind === 'nap' ||
+        kind === 'run' || kind === 'spin' || kind === 'sit' || kind === 'lie' ||
+        kind === 'sniff' || kind === 'hide' || kind === 'peek' || kind === 'strut' ||
+        kind === 'stomp' || kind === 'flop' || kind === 'chew' || kind === 'eat' ||
+        kind === 'butterfly' || kind === 'seek' || kind === 'tremble' || kind === 'comfort' ||
+        kind === 'wakeup') {
       return !state.sleeping && !state.egg;
     }
+    /* Petting: free and always allowed while awake — a sad,
+       scared or lonely pet still accepts petting (it is the
+       comfort that brings it back). Sleeping pets are left
+       alone; an egg wobbles instead of being petted. */
+    if (kind === 'pet') return !state.sleeping;
+    /* Falling asleep is a transition, not an idle action: it is
+       allowed whenever the pet is not already asleep. */
+    if (kind === 'sleepdown') return !state.sleeping;
     return false;
   }
   function _toyEmoji(itemId) { return TOY_EMOJI[itemId] || '\uD83E\uDDB8'; }
+
+  /* --- v3: gaits (motion core) ---
+     _gaitFor(pet) reads the gait table in tp-data.js (one entry
+     per pet id, plus an evolved-form override for bright Adults).
+     The gait drives the scheduler and the mover: hop height,
+     cadence, traversal speed and lean are all per-pet, so a Pip
+     hop, a Lulu waddle and a Zephyr flight read differently at
+     a glance. The races worker reuses gaitFor for race gaits. */
+  function _gaitFor(pet) {
+    try {
+      if (D && typeof D.gaitFor === 'function') return D.gaitFor(pet.petId, pet.stage, pet.form);
+    } catch (e) { /* fall through */ }
+    return { style: 'hop', hop: 14, cadence: 420, travel: 1900, tilt: 4, sway: 3, label: 'Hops' };
+  }
+
+  /* --- v3: emotions (the pet FEELS, not just moves) ---
+     _emotionFor(input) is PURE and node-tested: it derives the
+     pet's current emotion from its state + its emotional memory
+     (how long ago the last hurt / win / loss / evolution / heal
+     / trade / cuddle was). Priority is fixed — sleeping, sick
+     and low HP always win, because the player must SEE danger;
+     then the freshest memory (hurt, proud, frustrated), then
+     the slow feelings (sad, lonely, bored), then the good ones
+     (joyful, content). Affection shapes recovery: a high-
+     affection pet trusts you more, so the hurt window shrinks
+     (8s at New Friend -> ~4s at Soulmate) and it misses you
+     sooner (lonely after ~8 min at New Friend, ~3 min at
+     Soulmate). Nothing here touches meters, growth, unlocks or
+     saves — the ONLY number change in v3 is the petting
+     comfort lift (see _applyComfort), which Jesse ordered.
+     Emotions are BODY language first: _applyEmotion puts a
+     tp-emo-* class on the stage area (posture, speed, tremble,
+     bounce — see tp-game.css) and the mood bubble only
+     accompanies it, never replaces it. */
+  var EMOTION_BUBBLE = {
+    joyful: '\uD83D\uDC96', excited: '\uD83E\uDD29', content: '\uD83D\uDE0C',
+    sad: '\uD83D\uDE22', lonely: '\uD83E\uDD7A', scared: '\uD83D\uDE28',
+    hurt: '\uD83D\uDC94', weak: '\uD83E\uDD7A', sick: '\uD83D\uDCA7',
+    sleeping: '\uD83D\uDCA4', proud: '\uD83D\uDE0E', frustrated: '\uD83D\uDE24',
+    determined: '\uD83D\uDCAA', curious: '\uD83E\uDD14', bored: '\uD83E\uDD71',
+    shy: '\uD83D\uDE48', love: '\uD83D\uDC95'
+  };
+  function _emotionFor(input) {
+    var inp = input || {};
+    var aff = (typeof inp.affection === 'number' && isFinite(inp.affection)) ? inp.affection : 0;
+    if (aff < 0) aff = 0;
+    if (aff > 100) aff = 100;
+    function ago(v) { return (typeof v === 'number' && isFinite(v) && v >= 0) ? v : null; }
+    var hurtAgo = ago(inp.hurtAgo), cheerAgo = ago(inp.cheerAgo), winAgo = ago(inp.winAgo),
+      lossAgo = ago(inp.lossAgo), evolveAgo = ago(inp.evolveAgo), healAgo = ago(inp.healAgo),
+      tradeAwayAgo = ago(inp.tradeAwayAgo), tradeArriveAgo = ago(inp.tradeArriveAgo),
+      curiosityAgo = ago(inp.curiosityAgo), adoptedAgo = ago(inp.adoptedAgo);
+    if (inp.sleeping) return 'sleeping';
+    if (inp.sick) return 'sick';
+    if (typeof inp.hpFrac === 'number' && isFinite(inp.hpFrac) && inp.hpFrac <= 0.25) return 'weak';
+    if (typeof inp.hpFrac === 'number' && isFinite(inp.hpFrac) && inp.hpFrac <= 0.4) return 'scared';
+    /* The hurt window shrinks with affection: a trusting pet
+       recovers from a scare faster (8s -> ~4s). A MORE RECENT
+       heal outranks the hurt — healing lights the pet up even
+       while the scare is still fading (the heal returns 'love'
+       at its own check below); an older heal does not. */
+    var hurtWindow = 4 + 4 * (1 - aff / 100);
+    var hurtFresh = hurtAgo !== null && hurtAgo < hurtWindow;
+    var healFresh = healAgo !== null && healAgo < 8;
+    if (hurtFresh && (!healFresh || hurtAgo <= healAgo)) return 'hurt';
+    if (tradeAwayAgo !== null && tradeAwayAgo < 8) return 'sad';
+    if (tradeArriveAgo !== null && tradeArriveAgo < 10) return 'curious';
+    if (evolveAgo !== null && evolveAgo < 12) return 'proud';
+    if (winAgo !== null && winAgo < 10) return 'proud';
+    if (lossAgo !== null && lossAgo < 6) return 'frustrated';
+    if (lossAgo !== null && lossAgo < 20) return 'determined';
+    if (healAgo !== null && healAgo < 8) return 'love';
+    if (inp.comforted) return 'love';
+    if (adoptedAgo !== null && adoptedAgo < 20) return 'shy';
+    /* Persistent states outrank a fleeting curiosity: a sad or
+       lonely pet that notices a butterfly is still sad/lonely
+       — the curiosity shows once the state lifts. */
+    if (inp.sad) return 'sad';
+    /* Loneliness arrives sooner for a trusting pet: it misses
+       you more (8 min at New Friend, ~3 min at Soulmate). */
+    var lonelyAfter = 480 - aff * 3;
+    if (typeof inp.secsSinceInteract === 'number' && inp.secsSinceInteract > lonelyAfter) return 'lonely';
+    if (curiosityAgo !== null && curiosityAgo < 8) return 'curious';
+    if (inp.mood === 'excited') return 'excited';
+    if (typeof inp.idleTicks === 'number' && inp.idleTicks >= 4) return 'bored';
+    if (cheerAgo !== null && cheerAgo < 6) return 'joyful';
+    if (typeof inp.happiness === 'number' && inp.happiness >= 85 && aff >= 50) return 'joyful';
+    return 'content';
+  }
+  function _currentEmotion(pet, nowMs) {
+    var now = (typeof nowMs === 'number' && nowMs > 0) ? nowMs : Date.now();
+    var state = _behaviorState(pet);
+    var maxHp = 0, hp = 0;
+    try {
+      if (E && typeof E.currentMaxHp === 'function') maxHp = E.currentMaxHp(pet) || 0;
+      hp = (typeof pet.hp === 'number' && isFinite(pet.hp)) ? pet.hp : maxHp;
+    } catch (e) { /* defaults stand */ }
+    var mood = 'happy';
+    try { if (E && typeof E.moodOf === 'function') mood = E.moodOf(pet); } catch (e) { /* default */ }
+    var lastTouch = emo.lastInteractAt || 0;
+    try {
+      if (!lastTouch && profile && typeof profile.lastSeenAt === 'number') lastTouch = profile.lastSeenAt;
+    } catch (e) { /* ignore */ }
+    function agoSec(t) { return (t > 0) ? (now - t) / 1000 : null; }
+    return _emotionFor({
+      sleeping: state.sleeping, sick: state.sick, sad: state.sad,
+      hpFrac: maxHp > 0 ? hp / maxHp : null,
+      happiness: (pet.meters && pet.meters.happiness) || 0,
+      affection: (typeof pet.affection === 'number') ? pet.affection : 0,
+      idleTicks: idleTicks,
+      secsSinceInteract: lastTouch > 0 ? (now - lastTouch) / 1000 : 0,
+      mood: mood,
+      hurtAgo: agoSec(emo.hurtAt), cheerAgo: agoSec(emo.cheerAt),
+      winAgo: agoSec(emo.winAt), lossAgo: agoSec(emo.lossAt),
+      evolveAgo: agoSec(emo.evolveAt), healAgo: agoSec(emo.healAt),
+      tradeAwayAgo: agoSec(emo.tradeAwayAt), tradeArriveAgo: agoSec(emo.tradeArriveAt),
+      curiosityAgo: agoSec(emo.curiosityAt), adoptedAgo: agoSec(emo.adoptedAt),
+      comforted: emo.comfortedUntil > now
+    });
+  }
+  function _applyEmotion(pet) {
+    if (!pet) return;
+    var emotion = _currentEmotion(pet);
+    currentEmotion = emotion;
+    try {
+      var area = _el('tpPetArea');
+      if (!area || !area.classList) return;
+      var cls = area.className.split(' ');
+      var kept = [];
+      for (var i = 0; i < cls.length; i++) {
+        if (cls[i] && cls[i].indexOf('tp-emo-') !== 0) kept.push(cls[i]);
+      }
+      kept.push('tp-emo-' + emotion);
+      area.className = kept.join(' ');
+      var bubble = _el('tpMoodBubble');
+      if (bubble) {
+        var mood = 'happy';
+        try { if (E && typeof E.moodOf === 'function') mood = E.moodOf(pet); } catch (e) { /* default */ }
+        bubble.textContent = (emotion === 'content' || emotion === 'joyful')
+          ? (MOOD_BUBBLE[mood] || MOOD_BUBBLE.happy)
+          : (EMOTION_BUBBLE[emotion] || MOOD_BUBBLE[mood] || MOOD_BUBBLE.happy);
+      }
+    } catch (e) { /* best-effort */ }
+  }
+  /* Emotional memory: one call per real event. The next worker
+     (races/games/trading) calls emotionEvent('win' / 'loss' /
+     'trade-away' / 'trade-arrive') for its moments; the motion
+     API exposes the same hook. */
+  function _emotionEvent(kind, nowMs) {
+    var now = (typeof nowMs === 'number' && nowMs > 0) ? nowMs : Date.now();
+    if (kind === 'hurt') emo.hurtAt = now;
+    else if (kind === 'correct' || kind === 'cheer') emo.cheerAt = now;
+    else if (kind === 'win') emo.winAt = now;
+    else if (kind === 'loss') emo.lossAt = now;
+    else if (kind === 'evolve') emo.evolveAt = now;
+    else if (kind === 'heal') emo.healAt = now;
+    else if (kind === 'comfort') emo.comfortedUntil = now + 15000;
+    else if (kind === 'trade-away') emo.tradeAwayAt = now;
+    else if (kind === 'trade-arrive') emo.tradeArriveAt = now;
+    else if (kind === 'curious') emo.curiosityAt = now;
+    else if (kind === 'adopted') emo.adoptedAt = now;
+    else return;
+    try { _applyEmotion(_activePet()); } catch (e) { /* best-effort */ }
+  }
+  function _tempBubble(emoji, ms) {
+    try {
+      var bubble = _el('tpMoodBubble');
+      if (!bubble) return;
+      bubble.textContent = emoji;
+      if (bubbleTimer) { try { clearTimeout(bubbleTimer); } catch (e) { /* ignore */ } }
+      bubbleTimer = setTimeout(function () {
+        try { _applyEmotion(_activePet()); } catch (e) { /* ignore */ }
+      }, ms || 2500);
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* --- v3: petting counter + comfort (Jesse, Nov 28 ~10:31 AM) ---
+     Pure pieces (node-tested): _pettingStep counts one petting
+     and says whether the 5th asks a question; _pettingResolve
+     resets the counter after the question (comfort only when
+     the answer was right); _comfortGain is the capped lift —
+     at most once per 60 s, +3 happiness / +1 affection, both
+     capped at 100, and nothing when already full. The counter
+     lives in its own localStorage key (the save layer rebuilds
+     the profile from a whitelist, so it cannot carry it).
+     Comfort soothes FEELINGS — it never restores HP. Only
+     medication shots restore HP. */
+  function _pettingStep(count) {
+    var c = (typeof count === 'number' && isFinite(count)) ? Math.floor(count) : 0;
+    if (c < 0) c = 0;
+    var every = (D && D.PETTING) ? D.PETTING.QUESTION_EVERY : 5;
+    var next = c + 1;
+    if (next >= every) return { count: every, ask: true };
+    return { count: next, ask: false };
+  }
+  function _pettingResolve(correct) { return { count: 0, comfort: !!correct }; }
+  function _comfortGain(happiness, affection, lastComfortAt, now) {
+    var P = (D && D.PETTING) ? D.PETTING
+      : { COMFORT_HAPPINESS: 3, COMFORT_AFFECTION: 1, COMFORT_COOLDOWN_MS: 60000 };
+    if (typeof lastComfortAt === 'number' && isFinite(lastComfortAt) &&
+        now - lastComfortAt < P.COMFORT_COOLDOWN_MS) return null;
+    var h = (typeof happiness === 'number' && isFinite(happiness)) ? happiness : 100;
+    var a = (typeof affection === 'number' && isFinite(affection)) ? affection : 100;
+    if (h >= 100 && a >= 100) return null;
+    return {
+      happiness: Math.max(0, Math.min(P.COMFORT_HAPPINESS, 100 - h)),
+      affection: Math.max(0, Math.min(P.COMFORT_AFFECTION, 100 - a))
+    };
+  }
+  function _petStoreLoad() {
+    try {
+      var key = (D && D.PETTING) ? D.PETTING.STORE_KEY : 'jmf-phone-virtualpet-petting-v1';
+      if (typeof localStorage === 'undefined' || !localStorage) return { count: 0, lastComfortAt: 0 };
+      var raw = localStorage.getItem(key);
+      if (!raw) return { count: 0, lastComfortAt: 0 };
+      var o = JSON.parse(raw);
+      return {
+        count: (typeof o.count === 'number' && o.count >= 0) ? Math.floor(o.count) : 0,
+        lastComfortAt: (typeof o.lastComfortAt === 'number' && isFinite(o.lastComfortAt)) ? o.lastComfortAt : 0
+      };
+    } catch (e) { return { count: 0, lastComfortAt: 0 }; }
+  }
+  function _petStoreSave(count, lastComfortAt) {
+    try {
+      var key = (D && D.PETTING) ? D.PETTING.STORE_KEY : 'jmf-phone-virtualpet-petting-v1';
+      if (typeof localStorage === 'undefined' || !localStorage) return;
+      localStorage.setItem(key, JSON.stringify({ count: count, lastComfortAt: lastComfortAt }));
+    } catch (e) { /* best-effort */ }
+  }
+  function _renderPetHint() {
+    try {
+      var hint = _el('tpPetHint');
+      if (!hint) return;
+      if (_quizOpen()) { hint.textContent = '\uD83D\uDC95 Answer to keep cuddling!'; return; }
+      var store = _petStoreLoad();
+      var every = (D && D.PETTING) ? D.PETTING.QUESTION_EVERY : 5;
+      var remaining = Math.max(0, every - store.count);
+      if (remaining === 0) hint.textContent = '\uD83D\uDC95 Next pet asks a question!';
+      else if (remaining === 1) hint.textContent = '\uD83D\uDC95 Pet me! 1 more pet before a question';
+      else hint.textContent = '\uD83D\uDC95 Pet me! ' + remaining + ' more pets before a question';
+    } catch (e) { /* best-effort */ }
+  }
+  /* The comfort itself: the visible relax (lean, closed eyes,
+     hearts) ALWAYS applies; the number lift applies at most
+     once a minute and never heals HP. */
+  function _applyComfort() {
+    var pet = _activePet();
+    if (!pet) return;
+    _burstFx(['\u2764\uFE0F', '\uD83D\uDC96', '\u2764\uFE0F']);
+    _emotionEvent('comfort');
+    var store = _petStoreLoad();
+    var gain = _comfortGain(
+      (pet.meters && pet.meters.happiness) || 0,
+      (typeof pet.affection === 'number') ? pet.affection : 0,
+      store.lastComfortAt, Date.now());
+    if (gain && (gain.happiness > 0 || gain.affection > 0)) {
+      pet.meters.happiness = Math.min(100, (pet.meters.happiness || 0) + gain.happiness);
+      pet.affection = Math.min(100, (pet.affection || 0) + gain.affection);
+      _petStoreSave(store.count, Date.now());
+      _save();
+      _renderRoom();
+    }
+  }
+  /* One completed petting (one drag across the pet). The first
+     4 are free; the 5th asks one quick question. Correct =
+     comfort applies and the streak continues; wrong = no
+     comfort, HP lost like any wrong answer, counter resets;
+     "Maybe later" = no comfort, counter resets. */
+  function _registerPetting() {
+    var pet = _activePet();
+    if (!pet || screen !== 'room') return;
+    var state = _behaviorState(pet);
+    if (!_behaviorAllowed(state, 'pet') || _quizOpen() || _sheetOpen() || mg || cg) return;
+    emo.lastInteractAt = Date.now();
+    var store = _petStoreLoad();
+    var step = _pettingStep(store.count);
+    var def = _petDef(pet.petId) || {};
+    if (state.egg) _pulseAnim('tp-wobble', 700);
+    else { _pulseAnim('tp-petted', 800); _burstFx(['\u2764\uFE0F']); }
+    if (!step.ask) {
+      _petStoreSave(step.count, store.lastComfortAt);
+      _applyComfort();
+      _renderPetHint();
+      return;
+    }
+    /* 5th petting: the comfort waits on ONE quick question —
+       the same quiz as every other action (HP shown on the
+       card, correct counts toward the next shot). */
+    _petStoreSave(step.count, store.lastComfortAt);
+    _renderPetHint();
+    _askQuiz('One quick question to keep cuddling ' + (def.name || 'your pet') + '!', function () {
+      var s = _petStoreLoad();
+      _petStoreSave(_pettingResolve(true).count, s.lastComfortAt);
+      _applyComfort();
+      _toast((def.name || 'Your pet') + ' feels so loved! \uD83D\uDC95');
+      _renderPetHint();
+    }, function () {
+      var s2 = _petStoreLoad();
+      _petStoreSave(_pettingResolve(false).count, s2.lastComfortAt);
+      _emotionEvent('hurt');
+      _react('hurt');
+      _renderPetHint();
+    }, { onCancel: function () {
+      var s3 = _petStoreLoad();
+      _petStoreSave(_pettingResolve(false).count, s3.lastComfortAt);
+      _toast('No worries — the cuddles can wait!');
+      _renderPetHint();
+    } });
+  }
 
   /* --- math quiz gate (v2, health Nov 27, 2026) ---
      _askQuiz(label, onCorrect, onWrong): shows ONE quick question
@@ -159923,6 +160964,7 @@ var TomodachiPetGame = (function () {
                 }
                 _save();
                 _react('quiz-correct');
+                _emotionEvent('correct');
                 _sfx('chirp');
                 if (cr && cr.shotEarned) _toast('Correct! 5 right answers — you earned a medicine shot! \uD83D\uDCA6');
                 if (cb) cb();
@@ -159961,6 +161003,9 @@ var TomodachiPetGame = (function () {
                     _toast('Ouch, that was wrong — ' + (pname ? pname + ' lost ' : 'your pet lost ') + r.damage +
                       ' HP (' + r.hp + '/' + r.maxHp + ').');
                   }
+                  /* The pet FEELS it: it flinches and looks hurt,
+                     not just a number dropping. */
+                  if (r && !r.died) { _emotionEvent('hurt'); _react('hurt'); }
                 }
                 if (ow) ow(r);
               }
@@ -160027,6 +161072,7 @@ var TomodachiPetGame = (function () {
     }, 1400));
     hatchTimers.push(setTimeout(function () {
       try { box.hidden = true; } catch (e) { /* ignore */ }
+      _emotionEvent('adopted'); /* a new pet is shy at first — it peeks out */
       if (done) done();
     }, 2100));
   }
@@ -160054,6 +161100,7 @@ var TomodachiPetGame = (function () {
     _save();
     _renderRoom();
     _react('medicine');
+    _emotionEvent('heal'); /* healed pets light up and trust you more */
   }
 
   /* --- death (health, Nov 27, 2026) ---
@@ -160120,9 +161167,11 @@ var TomodachiPetGame = (function () {
 
   /* Wander bounds from the live layout: the pet may move only as
      far as the stage area is bigger than the pet image (capped at
-     24px x / 12px y), so it can never leave the area or overlap the
-     name/mood pills, the meters, or the action buttons. Read once
-     per wander step — never per frame. */
+     70px x / 12px y — v3 widened the area from 200px to
+     min(300px, 92%), so the pet can really traverse the room),
+     so it can never leave the area or overlap the name/mood
+     pills, the meters, or the action buttons. Read once per
+     wander step — never per frame. */
   function _wanderBounds() {
     try {
       var area = _el('tpPetArea');
@@ -160130,12 +161179,12 @@ var TomodachiPetGame = (function () {
       if (area && img && area.clientWidth > 0) {
         var pw = img.clientWidth || 150;
         var ph = img.clientHeight || 150;
-        var mx = Math.max(0, Math.min(24, (area.clientWidth - pw) / 2 - 2));
+        var mx = Math.max(0, Math.min(70, (area.clientWidth - pw) / 2 - 2));
         var my = Math.max(0, Math.min(12, (area.clientHeight - ph) / 2 - 2));
         return { minX: -mx, maxX: mx, minY: -my, maxY: my };
       }
     } catch (e) { /* fall through to the safe default */ }
-    return { minX: -24, maxX: 24, minY: -12, maxY: 12 };
+    return { minX: -70, maxX: 70, minY: -12, maxY: 12 };
   }
   /* Pure wander target: r1/r2 in [0,1). Mirrors the pick when it
      would land too close to the current spot, so the pet visibly
@@ -160160,17 +161209,173 @@ var TomodachiPetGame = (function () {
     var face = (x > cur.x) ? 1 : (x < cur.x) ? -1 : (cur.face || 1);
     return { x: x, y: y, face: face };
   }
-  function _applyMover() {
+  function _applyMover(durationMs) {
     try {
       var mover = _el('tpPetMover');
-      if (mover) mover.style.transform = 'translate(' + wanderPos.x + 'px,' + wanderPos.y + 'px) scaleX(' + wanderPos.face + ')';
+      if (!mover) return;
+      if (typeof durationMs === 'number' && durationMs > 0) {
+        mover.style.transitionDuration = durationMs + 'ms';
+      }
+      mover.style.transform = 'translate(' + wanderPos.x + 'px,' + wanderPos.y + 'px) scaleX(' + wanderPos.face + ')';
     } catch (e) { /* best-effort */ }
   }
-  function _doWander(state, targetOverride) {
+  /* Gait travel animation on the <img>: the mover carries the
+     x-traversal, the <img> carries the up-and-down — hop arcs
+     with a squash landing, flutter, waddle sway, fly sine —
+     driven by the gait's numbers via CSS vars. A run reads as
+     a dash (fast bob + lean + a dust puff on landing). */
+  var TRAVEL_CLASSES = ['tp-travel-hop', 'tp-travel-fly-hop', 'tp-travel-flutter',
+    'tp-travel-waddle', 'tp-travel-fly', 'tp-travel-dash', 'tp-travel-prowl',
+    'tp-travel-prance', 'tp-travel-swoop', 'tp-travel-swim', 'tp-travel-glide'];
+  function _travelAnim(gait, ms, isRun) {
+    try {
+      var img = _el('tpPetImg');
+      var fb = _el('tpPetFallback');
+      var style = (gait && gait.style) || 'hop';
+      if (isRun && style !== 'dash' && style !== 'fly') style = 'dash';
+      var cls = 'tp-travel-' + style;
+      var token = ++travelToken;
+      [img, fb].forEach(function (el) {
+        if (!el || !el.classList) return;
+        for (var i = 0; i < TRAVEL_CLASSES.length; i++) el.classList.remove(TRAVEL_CLASSES[i]);
+        try {
+          el.style.setProperty('--tp-hop', ((gait && gait.hop) || 12) + 'px');
+          el.style.setProperty('--tp-tilt', ((gait && gait.tilt) || 4) + 'deg');
+          el.style.setProperty('--tp-sway', ((gait && gait.sway) || 3) + 'deg');
+          el.style.setProperty('--tp-travel-ms', ms + 'ms');
+        } catch (e) { /* ignore */ }
+        try { void el.offsetWidth; } catch (e) { /* ignore */ }
+        el.classList.add(cls);
+      });
+      if (travelTimer) { try { clearTimeout(travelTimer); } catch (e) { /* ignore */ } }
+      travelTimer = setTimeout(function () {
+        if (token !== travelToken) return;
+        try {
+          [img, fb].forEach(function (el) {
+            if (!el || !el.classList) return;
+            for (var j = 0; j < TRAVEL_CLASSES.length; j++) el.classList.remove(TRAVEL_CLASSES[j]);
+          });
+          if (isRun) _spawnFx('\uD83D\uDCA8'); /* dust puff on landing */
+        } catch (e) { /* ignore */ }
+      }, ms);
+    } catch (e) { /* best-effort */ }
+  }
+  /* --- v3 (Worker 2): minigame + trade motion helpers ---
+     The room's playMotion/_doWander gate refuses while a game is
+     open (mg/cg) and only moves #tpPetImg — so the games use
+     these local helpers instead. They read the SAME gait table
+     (via _mgGait) and the SAME tp-travel-* keyframes, so a Pip
+     hop in a race is the same hop as in the room. Nothing here
+     touches engine numbers: lane positions, times, verdicts,
+     rewards and HP are computed exactly as before; only the
+     pictures move. _mgTravelMs is pure and node-tested. */
+  var MG_TRAVEL_CLASSES = ['tp-mg-travel-hop', 'tp-mg-travel-fly-hop', 'tp-mg-travel-flutter',
+    'tp-mg-travel-waddle', 'tp-mg-travel-fly', 'tp-mg-travel-dash', 'tp-mg-travel-prowl',
+    'tp-mg-travel-prance', 'tp-mg-travel-swoop', 'tp-mg-travel-swim', 'tp-mg-travel-glide'];
+  function _mgGait(petId, stage, form) {
+    var g = null;
+    try {
+      if (D && typeof D.gaitFor === 'function') g = D.gaitFor(petId, stage, form);
+    } catch (e) { /* fall through to the Pip default */ }
+    return g || { style: 'hop', hop: 14, cadence: 420, travel: 1900, tilt: 4, sway: 3 };
+  }
+  /* Minigame traversal time: the gait's room-crossing time
+     scaled down for the small game area, clamped so a slow
+     waddle still reads and a fast dash never teleports. */
+  function _mgTravelMs(gait, scale) {
+    var t = (gait && typeof gait.travel === 'number' && isFinite(gait.travel)) ? gait.travel : 1900;
+    var s = (typeof scale === 'number' && isFinite(scale) && scale > 0) ? scale : 0.45;
+    var ms = Math.round(t * s);
+    if (ms < 400) ms = 400;
+    if (ms > 1200) ms = 1200;
+    return ms;
+  }
+  /* Inline CSS-var string for a gait: hop/tilt/sway + the cycle
+     time (cadence for an idle/run cycle, a traversal time for a
+     chase — the caller picks which). */
+  function _mgGaitVars(gait, ms) {
+    var g = gait || { hop: 14, tilt: 4, sway: 3 };
+    var m = (typeof ms === 'number' && isFinite(ms) && ms > 0) ? Math.round(ms) : 420;
+    return '--tp-hop:' + (g.hop || 12) + 'px;--tp-tilt:' + (g.tilt || 4) + 'deg;--tp-sway:' +
+      (g.sway || 3) + 'deg;--tp-travel-ms:' + m + 'ms';
+  }
+  /* Put a gait travel cycle on a minigame/trade img: sets the
+     gait's CSS vars, swaps in tp-mg-travel-<style> (duration =
+     the gait's cadence for an idle/race, the traversal time for
+     a chase). */
+  function _mgTravelAnim(el, gait, durationMs) {
+    try {
+      if (!el || !el.classList) return;
+      for (var i = 0; i < MG_TRAVEL_CLASSES.length; i++) el.classList.remove(MG_TRAVEL_CLASSES[i]);
+      try {
+        el.style.setProperty('--tp-hop', ((gait && gait.hop) || 12) + 'px');
+        el.style.setProperty('--tp-tilt', ((gait && gait.tilt) || 4) + 'deg');
+        el.style.setProperty('--tp-sway', ((gait && gait.sway) || 3) + 'deg');
+        el.style.setProperty('--tp-travel-ms', (durationMs || 600) + 'ms');
+      } catch (e) { /* ignore */ }
+      try { void el.offsetWidth; } catch (e) { /* ignore */ }
+      el.classList.add('tp-mg-travel-' + ((gait && gait.style) || 'hop'));
+    } catch (e) { /* best-effort */ }
+  }
+  function _mgClearTravel(el) {
+    try {
+      if (!el || !el.classList) return;
+      for (var i = 0; i < MG_TRAVEL_CLASSES.length; i++) el.classList.remove(MG_TRAVEL_CLASSES[i]);
+    } catch (e) { /* best-effort */ }
+  }
+  /* One-shot arc/stumble on a race-lane img: adds the class,
+     removes it after the animation so the gait cycle resumes.
+     Re-triggerable (a second tap restarts the arc). */
+  function _mgOneShot(el, cls, ms) {
+    try {
+      if (!el || !el.classList) return;
+      if (el._tpShotTimer) { try { clearTimeout(el._tpShotTimer); } catch (e) { /* ignore */ } }
+      el.classList.remove(cls);
+      try { void el.offsetWidth; } catch (e) { /* ignore */ }
+      el.classList.add(cls);
+      el._tpShotTimer = setTimeout(function () {
+        try { el.classList.remove(cls); } catch (e) { /* ignore */ }
+      }, ms || 550);
+    } catch (e) { /* best-effort */ }
+  }
+  /* Capped floating FX inside a minigame area (dust puffs on
+     landing, hearts when found): at most 3 live nodes per area,
+     transform/opacity only, removed after 0.9s. */
+  function _mgFx(area, symbol, leftPct, topPct) {
+    try {
+      if (!area || typeof document === 'undefined' || !document.createElement) return;
+      var live = area.querySelectorAll ? area.querySelectorAll('.tp-mg-fx') : [];
+      while (live.length >= 3) {
+        try { live[0].parentNode.removeChild(live[0]); } catch (e) { break; }
+        live = area.querySelectorAll('.tp-mg-fx');
+      }
+      var s = document.createElement('span');
+      s.className = 'tp-mg-fx';
+      s.textContent = symbol;
+      s.style.left = (typeof leftPct === 'number' ? leftPct : 40) + '%';
+      s.style.top = (typeof topPct === 'number' ? topPct : 50) + '%';
+      area.appendChild(s);
+      setTimeout(function () {
+        try { if (s.parentNode) s.parentNode.removeChild(s); } catch (e) { /* ignore */ }
+      }, 950);
+    } catch (e) { /* best-effort */ }
+  }
+  function _doWander(state, targetOverride, opts) {
     if (!_behaviorAllowed(state, 'wander')) return false;
     var t = targetOverride || _wanderTarget(wanderPos, _wanderBounds(), Math.random(), Math.random());
+    /* Direct targets (seek, sniff, chase) are clamped to the
+       live bounds — a pet never walks out of its room. */
+    var b = _wanderBounds();
+    t = { x: Math.max(b.minX, Math.min(b.maxX, t.x)),
+      y: Math.max(b.minY, Math.min(b.maxY, t.y)),
+      face: (t.x > wanderPos.x) ? 1 : (t.x < wanderPos.x) ? -1 : (t.face || wanderPos.face || 1) };
     wanderPos = { x: t.x, y: t.y, face: t.face };
-    _applyMover();
+    var pet = _activePet();
+    var gait = pet ? _gaitFor(pet) : null;
+    var isRun = !!(opts && opts.run);
+    var duration = gait ? gait.travel * (isRun ? 0.55 : 1) : 1800;
+    _applyMover(duration);
+    _travelAnim(gait, duration, isRun);
     return true;
   }
   function _sheetOpen() {
@@ -160183,6 +161388,10 @@ var TomodachiPetGame = (function () {
      bounce/jump/hug/shake/cough/stretch/wobble). The class replaces
      the idle bob for its short duration, then the bob resumes. */
   function _pulseAnim(cls, ms) {
+    /* A pulse briefly owns the <img> animation — the CSS
+       specificity ((0,3,0) pulse rules, last in the file) makes
+       it win over the emotion animation while it runs; when it
+       ends, the body hands back to the emotion. */
     try {
       var img = _el('tpPetImg');
       var fb = _el('tpPetFallback');
@@ -160196,6 +161405,7 @@ var TomodachiPetGame = (function () {
         try {
           if (img) img.classList.remove(cls);
           if (fb) fb.classList.remove(cls);
+          _applyEmotion(_activePet());
         } catch (e) { /* ignore */ }
       }, ms || 600);
     } catch (e) { /* best-effort */ }
@@ -160223,15 +161433,22 @@ var TomodachiPetGame = (function () {
       })(symbols[i], i * 130);
     }
   }
-  /* Reactions — each wired to a REAL care action, never a fake timer. */
+  /* Reactions — each wired to a REAL care action, never a fake timer.
+     v3: transitions are ANIMATED, no teleporting between states —
+     eating starts with a happy hop to the food + a visible chew,
+     falling asleep is a slow lie-down, waking is a stretch + yawn
+     + blink, a welcome-back is a RUN to the player side, getting
+     sick is a droop + shiver, getting better is a shake + bounce. */
   function _react(kind) {
     var pet = _activePet();
     if (!pet) return;
     var state = _behaviorState(pet);
     if (kind === 'fed') {
       if (state.sleeping) return;
-      _pulseAnim('tp-bounce', 700);
-      _burstFx(['\u2764\uFE0F', '\u2764\uFE0F', '\uD83D\uDC96']);
+      /* Happy hop to the food, then a visible chew + crumbs. */
+      _doWander(state, { x: 0, y: 10, face: wanderPos.face || 1 });
+      _pulseAnim('tp-chew', 900);
+      _burstFx(['\u2764\uFE0F', '\u2728', '\u2764\uFE0F']);
     } else if (kind === 'win') {
       if (state.sleeping) return;
       _pulseAnim('tp-bounce', 700);
@@ -160243,20 +161460,40 @@ var TomodachiPetGame = (function () {
     } else if (kind === 'medicine') {
       _pulseAnim('tp-bounce', 700);
       _burstFx(['\uD83D\uDC9A', '\u2764\uFE0F']);
+    } else if (kind === 'recover') {
+      /* Cured: a shake to throw the sickness off, then a bounce. */
+      _pulseAnim('tp-shake', 500);
+      setTimeout(function () { _pulseAnim('tp-bounce', 700); }, 450);
+      _burstFx(['\uD83D\uDC9A', '\u2764\uFE0F', '\u2728']);
+    } else if (kind === 'sick') {
+      _pulseAnim('tp-shiver', 900);
+    } else if (kind === 'hurt') {
+      _pulseAnim('tp-flinch', 500);
+      _burstFx(['\uD83D\uDC94']);
+    } else if (kind === 'sleep') {
+      /* Falling asleep: a slow lie-down, not an instant swap. */
+      _pulseAnim('tp-lie-down', 1400);
     } else if (kind === 'wake') {
+      /* Waking up: a stretch, then a yawn, then a blink. */
       _pulseAnim('tp-stretch', 900);
+      setTimeout(function () { _pulseAnim('tp-yawn', 1100); }, 800);
+      setTimeout(function () { _pulseAnim('tp-blink', 240); }, 1800);
     } else if (kind === 'quiz-correct') {
       /* The pet watches the quiz and cheers a right answer. */
       if (state.sleeping) return;
       _pulseAnim('tp-bounce', 700);
       _burstFx(['\u2764\uFE0F', '\u2728']);
     } else if (kind === 'room') {
-      /* Reacting to a new room: a happy bounce. */
+      /* Reacting to a new room: a happy bounce + a look around. */
       if (state.sleeping) return;
       _pulseAnim('tp-bounce', 700);
+      setTimeout(function () { _pulseAnim('tp-tilt', 900); }, 600);
       _burstFx(['\u2764\uFE0F', '\u2728', '\u2764\uFE0F']);
     } else if (kind === 'welcome' || kind === 'greet') {
       if (state.sleeping) return;
+      /* Welcome-back is a RUN to the player side, not just a bounce. */
+      var b = _wanderBounds();
+      _doWander(state, { x: 0, y: b.maxY, face: wanderPos.face || 1 }, { run: true });
       _pulseAnim('tp-jump', 600);
       _burstFx(['\u2764\uFE0F', '\u2764\uFE0F', '\uD83D\uDC96', '\u2728']);
     }
@@ -160328,7 +161565,11 @@ var TomodachiPetGame = (function () {
   function _onPetTap(ev) {
     var pet = _activePet();
     if (!pet || screen !== 'room') return;
+    /* The trailing click after a travelled petting drag is not
+       a tap — the drag already counted as a petting. */
+    if (Date.now() - lastPetEndAt < 800) return;
     lastTapAt = Date.now();
+    emo.lastInteractAt = Date.now(); /* a tap is attention — resets loneliness */
     var state = _behaviorState(pet);
     if (state.sleeping) return;
     try {
@@ -160342,10 +161583,10 @@ var TomodachiPetGame = (function () {
       }
       var base = { x: wanderPos.x, y: wanderPos.y, face: wanderPos.face };
       wanderPos = { x: base.x + Math.round(dx), y: base.y + Math.round(dy), face: dx < 0 ? -1 : (dx > 0 ? 1 : base.face) };
-      _applyMover();
+      _applyMover(350);
       setTimeout(function () {
         wanderPos = base;
-        _applyMover();
+        _applyMover(350);
       }, 650);
     } catch (e) { /* best-effort */ }
     _pulseAnim('tp-jump', 600);
@@ -160353,64 +161594,330 @@ var TomodachiPetGame = (function () {
     else _burstFx(['\u2728', '\uD83D\uDC96', '\u2728']);
     _sfx('chirp');
   }
-  /* Idle scheduler: picks one idle action on a varying timer
-     (2.5–5.5s, never metronomic) and wanders on ~55% of ticks.
-     Pauses when the room isn't showing, a sheet/mini-game/quiz
-     is open, or the tab is hidden. A sleeping pet only breathes
+  /* Petting drag handlers (v3). pointerdown ON the pet starts
+     a session; moving the pointer drags the pet's lean with
+     it (it leans INTO the touch); pointerup ends the session
+     and counts one petting if the finger actually travelled
+     (or lingered) — a plain tap stays a tap (_onPetTap), not
+     a petting, and the trailing click after a travelled drag
+     is suppressed via lastPetEndAt. */
+  function _onPetPointerDown(ev) {
+    var pet = _activePet();
+    if (!pet || screen !== 'room') return;
+    if (_quizOpen() || _sheetOpen() || mg || cg) return;
+    var state = _behaviorState(pet);
+    if (!_behaviorAllowed(state, 'pet')) return;
+    var t = ev && ev.target;
+    var onPet = false;
+    try {
+      if (t) {
+        if (t.id === 'tpPetImg' || t.id === 'tpPetMover' || t.id === 'tpPetFallback') onPet = true;
+        else if (t.parentNode && t.parentNode.id === 'tpPetMover') onPet = true;
+      }
+    } catch (e) { /* ignore */ }
+    if (!onPet) return;
+    petSession = { startAt: Date.now(), moved: 0, lastX: ev.clientX, lastY: ev.clientY };
+    var img = _el('tpPetImg');
+    var fb = _el('tpPetFallback');
+    [img, fb].forEach(function (el) { if (el && el.classList) el.classList.add('tp-petted'); });
+  }
+  function _onPetPointerMove(ev) {
+    if (!petSession) return;
+    if (_quizOpen() || _sheetOpen() || mg || cg) { _endPettingSession(false); return; }
+    var pet = _activePet();
+    if (!pet) { _endPettingSession(false); return; }
+    var state = _behaviorState(pet);
+    if (state.sleeping) { _endPettingSession(false); return; }
+    var dx = ev.clientX - petSession.lastX, dy = ev.clientY - petSession.lastY;
+    petSession.moved += Math.abs(dx) + Math.abs(dy);
+    petSession.lastX = ev.clientX; petSession.lastY = ev.clientY;
+    /* Lean INTO the touch: the mover follows the finger a
+       little, clamped so the pet never leaves its room. */
+    try {
+      var img = _el('tpPetImg');
+      if (img && img.getBoundingClientRect) {
+        var r = img.getBoundingClientRect();
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        var lx = Math.max(-12, Math.min(12, (ev.clientX - cx) / 4));
+        var ly = Math.max(-8, Math.min(8, (ev.clientY - cy) / 4));
+        var mover = _el('tpPetMover');
+        if (mover) {
+          mover.style.transitionDuration = '120ms';
+          mover.style.transform = 'translate(' + (wanderPos.x + Math.round(lx)) + 'px,' + (wanderPos.y + Math.round(ly)) + 'px) scaleX(' + (lx < 0 ? -1 : (lx > 0 ? 1 : wanderPos.face)) + ')';
+        }
+      }
+    } catch (e) { /* best-effort */ }
+    if (Date.now() - petHeartAt > 700) {
+      petHeartAt = Date.now();
+      _spawnFx('\u2764\uFE0F');
+    }
+  }
+  function _onPetPointerUp() {
+    if (!petSession) return;
+    var session = petSession;
+    var travelled = session.moved >= 30 || (Date.now() - session.startAt) >= 700;
+    if (travelled) lastPetEndAt = Date.now();
+    _endPettingSession(true);
+    if (travelled) _registerPetting();
+  }
+  function _endPettingSession(restore) {
+    petSession = null;
+    try {
+      var img = _el('tpPetImg');
+      var fb = _el('tpPetFallback');
+      [img, fb].forEach(function (el) { if (el && el.classList) el.classList.remove('tp-petted'); });
+      if (restore) _applyMover(350);
+    } catch (e) { /* best-effort */ }
+  }
+  /* Idle scheduler (v3): picks one visible action from a
+     ROTATING menu on a varying timer (2.5–5.5s, never
+     metronomic) — never the same action twice in a row, so the
+     pet is rarely still. The menu is emotion-driven: a lonely
+     pet seeks you, a scared pet hides, a proud pet struts, a
+     bored pet finds a toy, a joyful pet spins and runs. Pauses
+     when the room isn't showing, a sheet/mini-game/quiz is
+     open, or the tab is hidden. A sleeping pet only breathes
      (CSS); a sick pet occasionally coughs; an egg only wobbles
      (CSS). v2: idle variety grows with affection (up to ~2x as
-     often at Soulmate) — look at you, stretch, roll over, groom,
-     a brief nap after a long quiet stretch — plus autonomous
-     play, room-ambient drift, and exploring the room. */
+     often at Soulmate). */
   function _scheduleBehavior(ms) {
     try {
       if (behaviorTimer) { clearTimeout(behaviorTimer); behaviorTimer = null; }
       behaviorTimer = setTimeout(_behaviorTick, ms);
     } catch (e) { /* best-effort */ }
   }
+  function _behaviorActions(state, emotion, pet) {
+    var acts = [];
+    function add(id, w, kind) {
+      if (!kind || _behaviorAllowed(state, kind)) acts.push({ id: id, w: w });
+    }
+    var aff = (pet && typeof pet.affection === 'number' && isFinite(pet.affection)) ? pet.affection : 0;
+    var boost = 1 + aff / 100; /* 1x at New Friend, ~2x at Soulmate */
+    var fav = false;
+    try {
+      var def = pet ? _petDef(pet.petId) : null;
+      fav = !!(def && def.favoriteRoom && profile && profile.roomTheme === def.favoriteRoom);
+    } catch (e) { /* ignore */ }
+    /* Quiet micro-moves — always available. */
+    add('blink', 0.35, 'blink');
+    add('flick', 0.20, 'flick');
+    add('tilt', 0.15, 'tilt');
+    add('yawn', 0.15, 'yawn');
+    add('look', 0.10 * boost, 'look');
+    add('stretch', 0.08 * boost, 'stretch');
+    add('roll', 0.07 * boost, 'roll');
+    add('groom', 0.07 * boost, 'groom');
+    add('sniff', 0.08 * boost, 'sniff');
+    /* Traversals — the pet is rarely still. */
+    add('wander', 0.55, 'wander');
+    add('run', 0.12, 'run');
+    add('sit', 0.08, 'sit');
+    add('lie', 0.06, 'lie');
+    add('butterfly', 0.10, 'butterfly');
+    add('spin', fav ? 0.14 : 0.07, 'spin');
+    /* Emotions drive the menu. */
+    if (emotion === 'lonely' || emotion === 'sad') add('seek', 0.35, 'seek');
+    if (emotion === 'hurt' || emotion === 'scared' || emotion === 'weak') add('hide', 0.30, 'hide');
+    if (emotion === 'proud') add('strut', 0.30, 'strut');
+    if (emotion === 'frustrated') add('stomp', 0.25, 'stomp');
+    if (emotion === 'joyful' || emotion === 'excited') { add('spin', 0.20, 'spin'); add('run', 0.15, 'run'); }
+    if (emotion === 'bored') add('autoplay', 0.25, 'autoplay');
+    if (emotion === 'content') add('flop', 0.10, 'flop');
+    if (emotion === 'curious') add('sniff', 0.15, 'sniff');
+    if (emotion === 'shy') add('peek', 0.20, 'peek');
+    return acts;
+  }
+  function _doBehaviorAction(id, state, pet) {
+    if (id === 'blink') _pulseAnim('tp-blink', 240);
+    else if (id === 'flick') _pulseAnim('tp-flick', 500);
+    else if (id === 'tilt') _pulseAnim('tp-tilt', 900);
+    else if (id === 'yawn') _pulseAnim('tp-yawn', 1100);
+    else if (id === 'look') _pulseAnim('tp-look', 700);
+    else if (id === 'stretch') _pulseAnim('tp-stretch', 900);
+    else if (id === 'roll') _pulseAnim('tp-rollover', 900);
+    else if (id === 'groom') _pulseAnim('tp-groom', 1000);
+    else if (id === 'sniff') {
+      _doWander(state, { x: wanderPos.x + (wanderPos.face >= 0 ? 12 : -12), y: wanderPos.y, face: wanderPos.face });
+      _pulseAnim('tp-sniff', 1000);
+    }
+    else if (id === 'wander') _doWander(state);
+    else if (id === 'run') _doWander(state, null, { run: true });
+    else if (id === 'sit') _pulseAnim('tp-sit', 1600);
+    else if (id === 'lie') _pulseAnim('tp-lie', 2200);
+    else if (id === 'spin') _pulseAnim('tp-spin', 900);
+    else if (id === 'butterfly') _butterflyChase(state);
+    else if (id === 'seek') {
+      var b = _wanderBounds();
+      _doWander(state, { x: 0, y: b.maxY, face: wanderPos.face || 1 });
+      _tempBubble('\uD83E\uDD7A', 2500);
+    }
+    else if (id === 'hide') {
+      var b2 = _wanderBounds();
+      _doWander(state, { x: b2.minX, y: 0, face: -1 });
+      _pulseAnim('tp-hide', 2000);
+      setTimeout(function () { _pulseAnim('tp-peek', 800); }, 2100);
+    }
+    else if (id === 'strut') { _doWander(state); _pulseAnim('tp-strut', 1200); }
+    else if (id === 'stomp') _pulseAnim('tp-stomp', 700);
+    else if (id === 'flop') _pulseAnim('tp-flop', 1200);
+    else if (id === 'peek') _pulseAnim('tp-peek', 800);
+    else if (id === 'autoplay') _autoPlay(state);
+    else if (id === 'nap') { _pulseAnim('tp-nap', 2200); _spawnFx('\uD83D\uDCA4'); }
+  }
+  /* A butterfly crosses the room: the pet notices it (turns
+     to watch, curiosity), then chases it. The butterfly is an
+     emoji prop with a real flight path; the pet's turn + chase
+     is what sells it. */
+  function _butterflyChase(state) {
+    if (!_behaviorAllowed(state, 'butterfly')) return false;
+    var bf = _el('tpButterfly');
+    if (!bf) return false;
+    _emotionEvent('curious');
+    bf.hidden = false;
+    bf.classList.remove('tp-flying');
+    try { void bf.offsetWidth; } catch (e) { /* ignore */ }
+    bf.classList.add('tp-flying');
+    wanderPos = { x: wanderPos.x, y: wanderPos.y, face: 1 };
+    _applyMover(400);
+    setTimeout(function () {
+      var b = _wanderBounds();
+      _doWander(state, { x: b.maxX, y: -6, face: 1 });
+      _pulseAnim('tp-jump', 600);
+    }, 1200);
+    if (butterflyTimer) { try { clearTimeout(butterflyTimer); } catch (e) { /* ignore */ } }
+    butterflyTimer = setTimeout(function () {
+      try { bf.hidden = true; bf.classList.remove('tp-flying'); } catch (e) { /* ignore */ }
+    }, 2600);
+    return true;
+  }
+  /* --- v3 motion + emotion API (for the races/games/trading
+     worker and the gates) ---
+     playMotion(kind, opts): one reusable entry point for any
+     visible motion. kind: 'hop'|'flutter'|'waddle'|'prowl'|
+     'fly' (a traversal in that gait — the races worker uses
+     these for race gaits), 'wander'|'run'|'spin'|'sit'|'lie'|
+     'stretch'|'roll'|'groom'|'sniff'|'hide'|'peek'|'strut'|
+     'stomp'|'flop'|'chew'|'jump'|'bounce'|'cough'|'yawn'|
+     'tilt'|'look'|'nap'|'flinch'|'shiver'|'curl'|'dance'|
+     'seek'|'butterfly'|'eat'|'sleep-down'|'wake-up'.
+     opts: {x, y, run}. Returns true when the motion played,
+     false when the gate refused it (sleeping, egg, quiz/sheet/
+     game open). 'eat' is the feed reaction, 'sleep-down' /
+     'wake-up' are the sleep transitions, 'dance' is a spin +
+     sparkles (the excited dance itself is the area class in
+     _renderRoom).
+     playEmotion(kind): sets the emotional memory AND plays
+     the matching motion — 'proud'/'win' strut, 'loss' stomps
+     (then recovers to determined), 'hurt' flinches, 'heal'
+     lights up, 'trade-away' hides, 'trade-arrive' sniffs
+     curiously, 'evolve' spins, 'comfort' flops, 'correct'
+     bounces. emotionEvent(kind) only sets the memory. */
+  function _playMotion(kind, opts) {
+    var pet = _activePet();
+    if (!pet || screen !== 'room') return false;
+    var state = _behaviorState(pet);
+    if (_quizOpen() || _sheetOpen() || mg || cg) return false;
+    opts = opts || {};
+    var gaitKinds = { hop: 1, flutter: 1, waddle: 1, prowl: 1, fly: 1 };
+    if (gaitKinds[kind]) {
+      if (!_behaviorAllowed(state, 'wander')) return false;
+      var t = (typeof opts.x === 'number' && typeof opts.y === 'number')
+        ? { x: opts.x, y: opts.y,
+            face: (opts.x > wanderPos.x) ? 1 : (opts.x < wanderPos.x) ? -1 : wanderPos.face }
+        : null;
+      return _doWander(state, t, { run: !!opts.run });
+    }
+    if (kind === 'wander' || kind === 'run') {
+      var t2 = (typeof opts.x === 'number' && typeof opts.y === 'number')
+        ? { x: opts.x, y: opts.y,
+            face: (opts.x > wanderPos.x) ? 1 : (opts.x < wanderPos.x) ? -1 : wanderPos.face }
+        : null;
+      return _doWander(state, t2, { run: kind === 'run' });
+    }
+    if (kind === 'seek') {
+      if (!_behaviorAllowed(state, 'seek')) return false;
+      _doBehaviorAction('seek', state, pet);
+      return true;
+    }
+    if (kind === 'butterfly') return _butterflyChase(state);
+    if (kind === 'eat') { if (!_behaviorAllowed(state, 'eat')) return false; _react('fed'); return true; }
+    if (kind === 'sleep-down') { if (!_behaviorAllowed(state, 'sleepdown')) return false; _react('sleep'); return true; }
+    if (kind === 'wake-up') { if (!_behaviorAllowed(state, 'wakeup')) return false; _react('wake'); return true; }
+    if (kind === 'dance') {
+      if (!_behaviorAllowed(state, 'dance')) return false;
+      _pulseAnim('tp-spin', 900);
+      _burstFx(['\u2728', '\u2764\uFE0F', '\u2728']);
+      return true;
+    }
+    var pulseMap = { jump: 'tp-jump', bounce: 'tp-bounce', spin: 'tp-spin',
+      sit: 'tp-sit', lie: 'tp-lie', stretch: 'tp-stretch', roll: 'tp-rollover', groom: 'tp-groom',
+      sniff: 'tp-sniff', hide: 'tp-hide', peek: 'tp-peek', strut: 'tp-strut', stomp: 'tp-stomp',
+      flop: 'tp-flop', chew: 'tp-chew', cough: 'tp-cough', yawn: 'tp-yawn', tilt: 'tp-tilt',
+      look: 'tp-look', nap: 'tp-nap', flinch: 'tp-flinch', shiver: 'tp-shiver', curl: 'tp-curl' };
+    var cls = pulseMap[kind];
+    if (!cls) return false;
+    if (!_behaviorAllowed(state, 'blink')) return false;
+    var dur = { 'tp-spin': 900, 'tp-sit': 1600, 'tp-lie': 2200, 'tp-nap': 2200, 'tp-hide': 2000 }[cls] || 800;
+    _pulseAnim(cls, dur);
+    return true;
+  }
+  function _playEmotion(kind) {
+    var pet = _activePet();
+    if (!pet) return false;
+    if (kind === 'proud' || kind === 'win') { _emotionEvent('win'); _playMotion('strut'); return true; }
+    if (kind === 'loss') { _emotionEvent('loss'); _playMotion('stomp'); return true; }
+    if (kind === 'hurt') { _emotionEvent('hurt'); _playMotion('flinch'); return true; }
+    if (kind === 'heal') { _emotionEvent('heal'); _playMotion('bounce'); return true; }
+    if (kind === 'trade-away') { _emotionEvent('trade-away'); _playMotion('hide'); return true; }
+    if (kind === 'trade-arrive') { _emotionEvent('trade-arrive'); _playMotion('sniff'); return true; }
+    if (kind === 'evolve') { _emotionEvent('evolve'); _playMotion('spin'); return true; }
+    if (kind === 'comfort') { _emotionEvent('comfort'); _playMotion('flop'); return true; }
+    if (kind === 'curious') { _emotionEvent('curious'); _playMotion('sniff'); return true; }
+    if (kind === 'correct') { _emotionEvent('correct'); _playMotion('bounce'); return true; }
+    return false;
+  }
   function _behaviorTick() {
     behaviorTimer = null;
     var pet = _activePet();
     if (!pet || !profile) { _scheduleBehavior(4000); return; }
-    if (screen !== 'room' || mg || _sheetOpen() || _quizOpen()) { _scheduleBehavior(4000); return; }
+    if (screen !== 'room' || mg || cg || _sheetOpen() || _quizOpen()) { _scheduleBehavior(4000); return; }
     try {
       if (typeof document !== 'undefined' && document.hidden) { _scheduleBehavior(4000); return; }
     } catch (e) { /* best-effort */ }
     var state = _behaviorState(pet);
     var aff = (typeof pet.affection === 'number' && isFinite(pet.affection)) ? pet.affection : 0;
-    var boost = 1 + aff / 100; /* 1x at New Friend, ~2x at Soulmate */
-    var roll = Math.random();
     if (state.sleeping) {
       /* Sleeping pets only breathe — slow CSS bob + Zzz. Nothing else. */
       idleTicks = 0;
-    } else if (state.sick && roll < 0.3) {
+    } else if (state.sick && Math.random() < 0.3) {
       _pulseAnim('tp-cough', 450);
       idleTicks = 0;
-    } else if (roll < 0.35 && _behaviorAllowed(state, 'blink')) {
-      _pulseAnim('tp-blink', 240);
-      idleTicks++;
-    } else if (roll < 0.55 && _behaviorAllowed(state, 'flick')) {
-      _pulseAnim('tp-flick', 500);
-      idleTicks++;
-    } else if (roll < 0.70 && _behaviorAllowed(state, 'tilt')) {
-      _pulseAnim('tp-tilt', 900);
-      idleTicks++;
-    } else if (roll < 0.85 && _behaviorAllowed(state, 'yawn')) {
-      _pulseAnim('tp-yawn', 1100);
-      idleTicks++;
-    } else if (roll < 0.85 + 0.05 * boost && _behaviorAllowed(state, 'look')) {
-      /* Looks at you — a little head tilt toward the viewer. */
-      _pulseAnim('tp-look', 700);
-      idleTicks++;
-    } else if (roll < 0.85 + 0.09 * boost && _behaviorAllowed(state, 'stretch')) {
-      _pulseAnim('tp-stretch', 900);
-      idleTicks++;
-    } else if (roll < 0.85 + 0.13 * boost && _behaviorAllowed(state, 'roll')) {
-      _pulseAnim('tp-rollover', 900);
-      idleTicks++;
-    } else if (roll < 0.85 + 0.17 * boost && _behaviorAllowed(state, 'groom')) {
-      _pulseAnim('tp-groom', 1000);
-      idleTicks++;
+    } else {
+      var emotion = _currentEmotion(pet);
+      var acts = _behaviorActions(state, emotion, pet);
+      var pick = null;
+      if (acts.length) {
+        var total = 0, i;
+        for (i = 0; i < acts.length; i++) total += acts[i].w;
+        var r = Math.random() * total, acc = 0;
+        for (i = 0; i < acts.length; i++) {
+          acc += acts[i].w;
+          if (r <= acc) { pick = acts[i].id; break; }
+        }
+        if (!pick) pick = acts[acts.length - 1].id;
+        /* Never the same action twice in a row. */
+        if (pick === lastBehavior && acts.length > 1) {
+          var others = [];
+          for (i = 0; i < acts.length; i++) if (acts[i].id !== lastBehavior) others.push(acts[i]);
+          pick = others[Math.floor(Math.random() * others.length)].id;
+        }
+      }
+      if (pick) {
+        lastBehavior = pick;
+        _doBehaviorAction(pick, state, pet);
+        if (pick === 'blink' || pick === 'flick' || pick === 'tilt' || pick === 'yawn' || pick === 'look') idleTicks++;
+        else idleTicks = 0;
+      }
     }
     /* Brief nap after a long quiet stretch (idle a while, awake,
        healthy): a soft doze, not real sleep — the pet wakes on
@@ -160430,7 +161937,6 @@ var TomodachiPetGame = (function () {
     if (_behaviorAllowed(state, 'hearts') && (pet.meters.happiness || 0) >= 75 && Math.random() < 0.3) {
       _spawnFx('\u2764\uFE0F');
     }
-    if (Math.random() < 0.55) _doWander(state);
     _scheduleBehavior(2500 + Math.random() * 3000);
   }
 
@@ -160768,6 +162274,7 @@ var TomodachiPetGame = (function () {
 
   /* --- actions --- */
   function _afterAction(beforeStage, beforeForm) {
+    emo.lastInteractAt = Date.now(); /* care is attention — resets loneliness */
     _save();
     _renderRoom();
     var pet = _activePet();
@@ -160820,6 +162327,20 @@ var TomodachiPetGame = (function () {
   function _doToyInner(itemId) {
     var pet = _activePet();
     if (!pet) return;
+    /* A very sad pet won't play — it needs comfort first.
+       Petting still works (it is the comfort that brings it
+       back). Nothing is consumed: the toy stays in the bag and
+       the player can pet, then try again. */
+    if (pet.meters && typeof pet.meters.happiness === 'number' && pet.meters.happiness <= 30) {
+      _pulseAnim('tp-tilt', 900);
+      _tempBubble('\uD83D\uDE22', 3000);
+      _toast(((_petDef(pet.petId) || {}).name || 'Your pet') + ' is too sad to play right now — try petting to cheer them up \uD83D\uDC95');
+      /* Close the sheet so the player CAN pet right away — the
+         toast just suggested it, and petting pauses while a
+         sheet is open. */
+      _closeSheet();
+      return;
+    }
     var beforeStage = pet.stage, beforeForm = pet.form;
     var r = null;
     try {
@@ -160842,6 +162363,7 @@ var TomodachiPetGame = (function () {
   function _doMedicineInner() {
     var pet = _activePet();
     if (!pet) return;
+    var wasSick = !!pet.sick;
     var r = null;
     try {
       if (E && typeof E.giveMedicine === 'function') r = E.giveMedicine(profile, Date.now());
@@ -160851,7 +162373,9 @@ var TomodachiPetGame = (function () {
     _toast('All better! \u2764\uFE0F');
     _closeSheet();
     _afterAction(pet.stage, pet.form);
-    _react('medicine');
+    /* Getting better is a shake + bounce, not an instant swap. */
+    if (wasSick) { _react('recover'); _emotionEvent('heal'); }
+    else _react('medicine');
   }
 
   function _doBuy(itemId) {
@@ -160993,7 +162517,12 @@ var TomodachiPetGame = (function () {
       if (!r2 || !r2.ok) { _toast('Could not sleep right now.'); return; }
       _sfx('sleep');
       _toast('Night night… Zzz');
-      _afterAction(pet.stage, pet.form);
+      /* Falling asleep is a slow lie-down: show it BEFORE the
+         room re-renders into the sleeping state (the render
+         would swap the animation for the sleep bob instantly). */
+      _react('sleep');
+      _save();
+      setTimeout(function () { _renderRoom(); }, 1400);
     }
   }
 
@@ -161244,12 +162773,19 @@ var TomodachiPetGame = (function () {
     var lanes = '';
     for (var l = 0; l < runners.length; l++) {
       var rd = _petDef(runners[l].petId) || {};
+      /* Each runner runs its OWN gait: hop height, cadence and
+         lean come from the gait table, so a Zephyr flutter and
+         a Lulu waddle read differently at a glance. The dust
+         puff and the speed lines ride in the moving wrapper. */
+      var rg = _mgGait(runners[l].petId, stage, runners[l].petObj ? runners[l].petObj.form : null);
+      var rVars = _mgGaitVars(rg, rg.cadence);
       lanes += '<div class="tp-race-lane"><span class="tp-race-name">' +
         (runners[l].isPlayer ? 'YOU \u2022 ' : '') + _esc(_displayName(runners[l].petId, stage, runners[l].petObj ? runners[l].petObj.form : null)) + '</span>' +
         '<div class="tp-race-track"><span class="tp-race-flag">\uD83C\uDFC1</span>' +
-        '<span class="tp-race-pet" id="tpRacePet' + l + '">' +
-        '<img src="' + _esc(_petStageArt(runners[l].petId, stage, runners[l].petObj ? runners[l].petObj.form : null)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
-        '<span aria-hidden="true">' + _esc(rd.emoji || '') + '</span></span>' +
+        '<span class="tp-race-pet" id="tpRacePet' + l + '" style="' + rVars + '">' +
+        '<img class="tp-mg-travel-' + rg.style + '" style="' + rVars + '" src="' + _esc(_petStageArt(runners[l].petId, stage, runners[l].petObj ? runners[l].petObj.form : null)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
+        '<span aria-hidden="true">' + _esc(rd.emoji || '') + '</span>' +
+        '<span class="tp-race-dust" aria-hidden="true">\uD83D\uDCA8</span></span>' +
         (isDash ? '<span class="tp-race-hurdle" style="left:30%" data-h="0">\uD83D\uDEA7</span>' +
           '<span class="tp-race-hurdle" style="left:55%" data-h="1">\uD83D\uDEA7</span>' +
           '<span class="tp-race-hurdle" style="left:80%" data-h="2">\uD83D\uDEA7</span>' : '') +
@@ -161270,6 +162806,7 @@ var TomodachiPetGame = (function () {
     var windowMs = 500 + focus * 50;
     cg = { gameId: gameId, rivalId: rivalId, runners: runners, aiTimes: aiTimes,
       taps: 0, boosts: 0, hurdlesHit: 0, hurdlesDone: [false, false, false],
+      hurdleStumbled: [false, false, false], aiJumped: {},
       startAt: Date.now(), timer: null, boostAsked: [false, false],
       hurdleTimes: hurdleTimes, windowMs: windowMs, ended: false };
     var tapBtn = _el('tpRaceTap');
@@ -161279,6 +162816,11 @@ var TomodachiPetGame = (function () {
         cg.taps += 1;
         _sfx('click');
         if (cg.gameId === 'dash') {
+          /* Every Jump tap is a jump attempt: the pet arcs
+             whether the timing lands or not (the ✅ + toast
+             are what say it cleared the hurdle). */
+          var pImg0 = _el('tpRacePet0');
+          if (pImg0) _mgOneShot(pImg0.querySelector ? pImg0.querySelector('img') : null, 'tp-mg-jump-arc', 550);
           /* A jump only counts when a hurdle is inside the timing
              window right now; otherwise it is just a hop. */
           var elapsed = (Date.now() - cg.startAt) / 1000;
@@ -161342,6 +162884,33 @@ var TomodachiPetGame = (function () {
         if (prog < 1) allDone = false;
         var el = _el('tpRacePet' + i);
         if (el) el.style.left = (prog * 86) + '%';
+        /* Dash hurdle motion (visual only — times and the
+           verdict are untouched): the player arcs on a timed
+           jump (tap handler) and STUMBLES when a hurdle passes
+           unjumped; each AI arcs as it reaches a hurdle. The
+           AI clear all three in live play — their fixed times
+           carry no hurdle penalty, so no AI stumble is ever
+           shown (a stumble that cost no time would be a lie). */
+        if (cg.gameId === 'dash') {
+          var hurdleReach = [30 / 86, 55 / 86, 80 / 86];
+          if (rn.isPlayer) {
+            for (var h = 0; h < 3; h++) {
+              if (!cg.hurdlesDone[h] && !cg.hurdleStumbled[h] &&
+                  elapsed > cg.hurdleTimes[h] + cg.windowMs / 1000) {
+                cg.hurdleStumbled[h] = true;
+                if (el) _mgOneShot(el.querySelector ? el.querySelector('img') : null, 'tp-mg-stumble', 550);
+              }
+            }
+          } else {
+            for (var h2 = 0; h2 < 3; h2++) {
+              var jkey = i + '-' + h2;
+              if (!cg.aiJumped[jkey] && prog >= hurdleReach[h2]) {
+                cg.aiJumped[jkey] = true;
+                if (el) _mgOneShot(el.querySelector ? el.querySelector('img') : null, 'tp-mg-jump-arc', 550);
+              }
+            }
+          }
+        }
       }
       if (allDone || elapsed >= 14) _endRaceGame(false);
     } catch (e) { /* best-effort */ }
@@ -161393,6 +162962,9 @@ var TomodachiPetGame = (function () {
       playerPlace: finalRunners.filter(function (x) { return x.isPlayer; })[0].place };
     var place = outcome.playerPlace;
     var won = place === 1;
+    /* A win makes the pet PROUD (it struts); a loss stings
+       briefly (frustrated) and then turns determined. */
+    _emotionEvent(won ? 'win' : 'loss');
     var r = null;
     try {
       if (E && typeof E.finishCompetitive === 'function') {
@@ -161413,8 +162985,27 @@ var TomodachiPetGame = (function () {
       }
     }
     if (box) {
+      /* Results stage: the four pets stand on the results card.
+         The winner struts PROUD (proud bob + gold glow +
+         sparkles); the losers stomp, then settle into a
+         determined ready stance. The emotion hook above already
+         set the room pet's feeling for after Done. */
+      var stageHtml = '';
+      if (outcome && outcome.runners) {
+        stageHtml = '<div class="tp-results-stage">';
+        for (var sj = 0; sj < outcome.runners.length; sj++) {
+          var sr = outcome.runners[sj];
+          var sForm = sr.isPlayer ? pet.form : (pet.stage === 'adult' ? 'bright' : null);
+          stageHtml += '<div class="tp-result-pet ' + (sr.place === 1 ? 'tp-result-winner' : 'tp-result-loser') + '">' +
+            '<span class="tp-result-spark" aria-hidden="true">\u2728</span>' +
+            '<img src="' + _esc(_petStageArt(sr.petId, pet.stage, sForm)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
+            '<span>' + (sr.place === 1 ? '\uD83E\uDD47 ' : '') + (sr.isPlayer ? 'YOU' : _esc(_displayName(sr.petId, pet.stage, sForm))) + '</span></div>';
+        }
+        stageHtml += '</div>';
+      }
       box.innerHTML = '<div class="tp-mg-card"><h2>\uD83C\uDFC1 ' + _esc(gname) + ' — results</h2>' +
         '<p class="tp-mg-status">' + (won ? 'You won! \uD83C\uDF89' : (place === 2 ? 'So close — 2nd place!' : 'Finished ' + place + 'th — good try!')) + '</p>' +
+        stageHtml +
         '<div class="tp-results">' + rows + '</div>' +
         '<p class="tp-mg-status">' + (r ? ('+' + r.coins + ' coins' + (r.hearts ? ', +' + r.hearts + ' \u2764\uFE0F' : '') + ' \u2022 +2 affection') : '') + '</p>' +
         '<div class="tp-mg-foot"><button type="button" class="tp-sheet-close" id="tpRaceDone">Done</button></div></div>';
@@ -161450,9 +163041,14 @@ var TomodachiPetGame = (function () {
       '<div class="tp-mg-card"><h2>\uD83E\uDEA2 Tug-of-War</h2>' +
       '<p class="tp-mg-status" id="tpMgStatus">You (' + _esc(_displayName(pet.petId, pet.stage, pet.form)) + ') vs ' + _esc(rv.name) +
       ' (' + _esc(_displayName(rv.petId, pet.stage, (pet.stage === 'adult') ? 'bright' : null)) + ') — tap Pull again and again!</p>' +
-      '<div class="tp-tug"><span class="tp-tug-pet tp-tug-left">' + _esc(pdef.emoji || '') + '</span>' +
+      '<div class="tp-tug tp-tug-straining" id="tpTug">' +
+      '<span class="tp-tug-pet tp-tug-left"><img class="tp-tug-img" src="' + _esc(_petStageArt(pet.petId, pet.stage, pet.form)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
+      '<span aria-hidden="true">' + _esc(pdef.emoji || '') + '</span>' +
+      '<span class="tp-tug-dust" aria-hidden="true">\uD83D\uDCA8</span><span class="tp-tug-spark" aria-hidden="true">\u2728</span></span>' +
       '<div class="tp-tug-rope"><span class="tp-tug-marker" id="tpTugMarker">\uD83C\uDFC6</span></div>' +
-      '<span class="tp-tug-pet tp-tug-right">' + _esc(rdef.emoji || '') + '</span></div>' +
+      '<span class="tp-tug-pet tp-tug-right"><img class="tp-tug-img" src="' + _esc(_petStageArt(rv.petId, pet.stage, (pet.stage === 'adult') ? 'bright' : null)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
+      '<span aria-hidden="true">' + _esc(rdef.emoji || '') + '</span>' +
+      '<span class="tp-tug-dust" aria-hidden="true">\uD83D\uDCA8</span><span class="tp-tug-spark" aria-hidden="true">\u2728</span></span></div>' +
       '<div class="tp-mg-foot"><button type="button" class="tp-sheet-close" id="tpTugPull">\uD83D\uDCAA Pull!</button>' +
       '<button type="button" class="tp-sheet-close" id="tpMgQuit">Quit</button></div></div>';
     box.hidden = false;
@@ -161491,6 +163087,10 @@ var TomodachiPetGame = (function () {
       if (marker) marker.style.left = (50 + pos / 2) + '%';
       var status = _el('tpMgStatus');
       if (status) status.textContent = (pos > 0 ? 'You are pulling ahead! +' : (pos < 0 ? 'The rival is pulling ahead! ' : 'Dead even! ')) + Math.round(pos);
+      /* The strain hardens as one side nears the win: the pull
+         oscillations speed up past 50. */
+      var tug = _el('tpTug');
+      if (tug) tug.classList.toggle('tp-tug-hard', Math.abs(pos) >= 50);
       if (Math.abs(pos) >= 100 || elapsed >= 20) _endTug(false);
     } catch (e) { /* best-effort */ }
   }
@@ -161520,27 +163120,47 @@ var TomodachiPetGame = (function () {
     } catch (e) { /* default stands */ }
     var netFinal = pRateFinal - cg.rivalRate;
     var won = netFinal >= 0;
+    _emotionEvent(won ? 'win' : 'loss');
     var r = null;
     try {
       if (E && typeof E.finishCompetitive === 'function') {
         r = E.finishCompetitive(profile, 'tug', won ? 1 : 2, won, Date.now());
       }
     } catch (e) { /* fall through */ }
-    if (box) {
-      box.innerHTML = '<div class="tp-mg-card"><h2>\uD83E\uDEA2 Tug-of-War — results</h2>' +
-        '<p class="tp-mg-status">' + (won ? 'You won the tug! \uD83C\uDF89' : 'The rival pulled harder this time.') + '</p>' +
-        '<p class="tp-mg-status">' + (r ? ('+' + r.coins + ' coins' + (r.hearts ? ', +' + r.hearts + ' \u2764\uFE0F' : '') + ' \u2022 +2 affection') : '') + '</p>' +
-        '<div class="tp-mg-foot"><button type="button" class="tp-sheet-close" id="tpTugDone">Done</button></div></div>';
-      box.hidden = false;
-    }
+    /* The winning pull ends VISIBLY: the strain stops, the
+       winner bounces proud with sparkles and the loser stumbles
+       — then the results card appears (~0.95s later, so the
+       moment can be seen). The delay only gates the card, never
+       the verdict: won/r are already fixed above. */
+    try {
+      var tugBox = _el('tpTug');
+      if (tugBox) tugBox.classList.remove('tp-tug-straining', 'tp-tug-hard');
+      var winEl = box ? box.querySelector(won ? '.tp-tug-left' : '.tp-tug-right') : null;
+      var loseEl = box ? box.querySelector(won ? '.tp-tug-right' : '.tp-tug-left') : null;
+      if (winEl) winEl.classList.add('tp-tug-winner');
+      if (loseEl) loseEl.classList.add('tp-tug-loser');
+    } catch (e) { /* best-effort */ }
     if (r && r.ok) _sfx(won ? 'coin' : 'click');
+    (function (b, w, rr, bs, bf) {
+      setTimeout(function () { _renderTugResults(b, w, rr, bs, bf); }, 950);
+    })(box, won, r, beforeStage, beforeForm);
+    cg = null;
+  }
+  function _renderTugResults(box, won, r, beforeStage, beforeForm) {
+    /* The tug may have been quit, paused or ended by a death
+       while the end poses played — if the card is gone, there
+       is nothing to show. */
+    if (!box || box.hidden || !box.querySelector('#tpTugPull')) return;
+    box.innerHTML = '<div class="tp-mg-card"><h2>\uD83E\uDEA2 Tug-of-War — results</h2>' +
+      '<p class="tp-mg-status">' + (won ? 'You won the tug! \uD83C\uDF89' : 'The rival pulled harder this time.') + '</p>' +
+      '<p class="tp-mg-status">' + (r ? ('+' + r.coins + ' coins' + (r.hearts ? ', +' + r.hearts + ' \u2764\uFE0F' : '') + ' \u2022 +2 affection') : '') + '</p>' +
+      '<div class="tp-mg-foot"><button type="button" class="tp-sheet-close" id="tpTugDone">Done</button></div></div>';
+    box.hidden = false;
     var done = _el('tpTugDone');
     if (done) done.addEventListener('click', function () {
       try { if (box) box.hidden = true; } catch (e) { /* ignore */ }
-      cg = null;
       _afterAction(beforeStage, beforeForm);
     });
-    cg = null;
   }
 
   /* --- trading pets with AI rivals (Nov 27, 2026) ---
@@ -161552,7 +163172,7 @@ var TomodachiPetGame = (function () {
      give X, you get Y" — nothing swaps until you Confirm, and
      you can cancel any time before that. A one-pet player swaps
      their pet and always ends with a pet. */
-  function _petCompareHtml(petId, stage, hp, maxHp, label, form) {
+  function _petCompareHtml(petId, stage, hp, maxHp, label, form, moodCls) {
     var def = _petDef(petId) || {};
     var traits = '';
     if (def.traits && def.traits.length) {
@@ -161561,7 +163181,19 @@ var TomodachiPetGame = (function () {
           (def.traits[i].kind === 'dis' ? '\u2212 ' : '+ ') + _esc(def.traits[i].label) + '</span>';
       }
     }
-    return '<div class="tp-trade-pet"><span class="tp-trade-emoji">' + _esc(def.emoji || '') + '</span>' +
+    /* Both pets idle-animate with their OWN gait cycle in place
+       (duration = that pet's cadence) — never static portraits.
+       The emoji shows only if the art fails to load. moodCls is
+       the confirm screen only: 'give' = sad goodbye (droop +
+       slow walk toward the rival side + tear), 'get' = curious
+       first (sniff) — the swap itself stays instant. */
+    var gait = _mgGait(petId, stage, form || null);
+    var gVars = _mgGaitVars(gait, gait.cadence);
+    return '<div class="tp-trade-pet' + (moodCls ? ' tp-trade-' + moodCls : '') + '">' +
+      '<span class="tp-trade-art">' +
+      '<img class="tp-trade-pet-img tp-mg-travel-' + gait.style + '" style="' + gVars + '" src="' + _esc(_petStageArt(petId, stage, form || null)) + '" alt="" onerror="this.classList.add(\'tp-hidden\')">' +
+      '<span class="tp-trade-emoji" aria-hidden="true">' + _esc(def.emoji || '') + '</span></span>' +
+      '<span class="tp-trade-tear" aria-hidden="true">\uD83D\uDCA7</span>' +
       '<div class="tp-shop-name">' + _esc(label) + ' \u2022 ' + _esc(_displayName(petId, stage, form || null)) + '</div>' +
       '<div class="tp-shop-desc">' + _esc(def.species || '') + ' \u2022 ' + _esc(stage) +
       ' \u2022 HP ' + _esc(def.hp ? (def.hp.start + '\u2013' + def.hp.max) : '') + '</div>' +
@@ -161686,9 +163318,9 @@ var TomodachiPetGame = (function () {
     var html = '<h2>\uD83D\uDD04 Confirm the trade?</h2>' +
       '<p class="tp-sheet-sub">You answered all ' + trade.needed + ' questions right. Check it once more — nothing swaps until you confirm.</p>' +
       '<div class="tp-trade-compare">' +
-      _petCompareHtml(trade.gavePetId, pet.stage, pet.hp, maxHp, 'YOU GIVE', pet.form) +
+      _petCompareHtml(trade.gavePetId, pet.stage, pet.hp, maxHp, 'YOU GIVE', pet.form, 'give') +
       '<span class="tp-trade-arrow">\u2192</span>' +
-      _petCompareHtml(trade.petId, pet.stage, rMaxHp, rMaxHp, 'YOU GET', (pet.stage === 'adult') ? 'bright' : null) +
+      _petCompareHtml(trade.petId, pet.stage, rMaxHp, rMaxHp, 'YOU GET', (pet.stage === 'adult') ? 'bright' : null, 'get') +
       '</div>' +
       '<button type="button" class="tp-btn tp-primary tp-wide" id="tpTradeConfirm">Confirm trade</button>' +
       '<button type="button" class="tp-sheet-close" id="tpTradeCancel">Keep my pet</button>';
@@ -161711,6 +163343,9 @@ var TomodachiPetGame = (function () {
           _showScreen('room');
           _renderRoom();
           _sfx('stageup');
+          /* The pet you receive looks curious first, then warms
+             up; the goodbye to the old pet is behind you. */
+          _emotionEvent('trade-arrive');
           _react('welcome');
           _toast('Trade complete! ' + rivalName + ' is thrilled with ' + (_displayName(res.gave, res.stage, pet.form) || 'your old pet') + ' — and ' + (_displayName(res.got, res.stage, (res.stage === 'adult') ? 'bright' : null) || 'your new pet') + ' is all yours! \uD83C\uDF89');
         } catch (e) { _log(e); }
@@ -161842,22 +163477,40 @@ var TomodachiPetGame = (function () {
     var status = _el('tpMgStatus');
     var ball = _el('tpFetchBall');
     var petImg = _el('tpFetchPet');
+    var area = _el('tpMgArea');
     function throwBall() {
       if (!mg) return;
       var bx = 6 + Math.random() * 68;
       var by = 8 + Math.random() * 55;
-      if (ball) { ball.style.left = bx + '%'; ball.style.top = by + '%'; }
-      /* The pet chases the ball a beat later. */
+      if (ball) {
+        ball.style.left = bx + '%'; ball.style.top = by + '%';
+        ball.classList.remove('tp-mg-ball-fly');
+        try { void ball.offsetWidth; } catch (e) { /* ignore */ }
+        ball.classList.add('tp-mg-ball-fly');
+      }
+      /* The ball flies first; the pet RUNS after it on its own
+         gait once it has landed — never a hop in place. */
       setTimeout(function () {
         try {
           if (!mg || !petImg) return;
-          petImg.style.left = Math.max(2, Math.min(78, bx - 8)) + '%';
-          petImg.style.top = Math.max(30, Math.min(68, by + 8)) + '%';
-          petImg.classList.remove('tp-mg-pet-hop');
-          void petImg.offsetWidth;
-          petImg.classList.add('tp-mg-pet-hop');
+          var gait = _mgGait(pet.petId, pet.stage, pet.form);
+          var dur = _mgTravelMs(gait, 0.45);
+          var px = Math.max(2, Math.min(78, bx - 8));
+          var py = Math.max(30, Math.min(68, by + 8));
+          petImg.style.transitionDuration = dur + 'ms';
+          petImg.style.left = px + '%';
+          petImg.style.top = py + '%';
+          _mgTravelAnim(petImg, gait, dur);
+          setTimeout(function () {
+            if (!mg || !petImg) return;
+            _mgClearTravel(petImg);
+            petImg.classList.remove('tp-mg-pet-hop');
+            try { void petImg.offsetWidth; } catch (e) { /* ignore */ }
+            petImg.classList.add('tp-mg-pet-hop');
+            _mgFx(area, '\uD83D\uDCA8', px, py);
+          }, dur);
         } catch (e) { /* ignore */ }
-      }, 260);
+      }, 380);
       mg.score += 1;
       _sfx('click');
       if (status) status.textContent = 'Throws ' + mg.score + ' / ' + target + (mg.score >= target ? ' — Good fetch!' : ' — tap the ball to throw!');
@@ -161888,7 +163541,7 @@ var TomodachiPetGame = (function () {
       '<div class="tp-mg-card"><h2>' + _esc(g.name) + '</h2>' +
       '<p class="tp-mg-status" id="tpMgStatus">Round 1 / ' + target + ' — where did your pet hide?</p>' +
       '<div class="tp-mg-area tp-mg-hide" id="tpMgArea">' +
-        '<img class="tp-mg-pet tp-mg-hidden-pet" id="tpHidePet" src="' + _esc(petArt) + '" alt="Your pet" onerror="this.classList.add(\'tp-hidden\')">' +
+        '<img class="tp-mg-pet" id="tpHidePet" src="' + _esc(petArt) + '" alt="Your pet" onerror="this.classList.add(\'tp-hidden\')">' +
         '<div class="tp-mg-spots" id="tpHideSpots"></div>' +
       '</div>' +
       '<div class="tp-mg-foot"><button type="button" class="tp-sheet-close" id="tpMgQuit">Quit</button></div></div>';
@@ -161898,6 +163551,37 @@ var TomodachiPetGame = (function () {
     var status = _el('tpMgStatus');
     var spotsBox = _el('tpHideSpots');
     var hidePet = _el('tpHidePet');
+    var area = _el('tpMgArea');
+    /* The pet RUNS to its hiding spot with its own gait, then
+       crouches down behind it and fades — it is never just
+       teleported there. The spots stay locked until it is
+       hidden, so a tap can never catch it mid-run. */
+    function hidePetRun() {
+      if (!mg || !hidePet) return;
+      mg.lock = true;
+      var gait = _mgGait(pet.petId, pet.stage, pet.form);
+      var dur = _mgTravelMs(gait, 0.4);
+      hidePet.classList.remove('tp-mg-found', 'tp-mg-hidden-pet', 'tp-mg-crouch');
+      hidePet.style.left = '38%';
+      hidePet.style.top = 'auto';
+      hidePet.style.bottom = '6px';
+      try { void hidePet.offsetWidth; } catch (e) { /* ignore */ }
+      setTimeout(function () {
+        if (!mg || !hidePet) return;
+        hidePet.style.transitionDuration = dur + 'ms';
+        hidePet.style.left = (8 + mg.hiding * 30) + '%';
+        hidePet.style.top = '8%';
+        hidePet.style.bottom = 'auto';
+        _mgTravelAnim(hidePet, gait, dur);
+        setTimeout(function () {
+          if (!mg || !hidePet) return;
+          _mgClearTravel(hidePet);
+          hidePet.classList.add('tp-mg-crouch');
+          hidePet.classList.add('tp-mg-hidden-pet');
+          mg.lock = false;
+        }, dur);
+      }, 350);
+    }
     function renderSpots() {
       if (!spotsBox) return;
       spotsBox.innerHTML = '';
@@ -161915,8 +163599,14 @@ var TomodachiPetGame = (function () {
                 mg.lock = true;
                 mg.score += 1;
                 if (hidePet) {
+                  /* Found! The pet pops out with a happy bounce
+                     + hearts — a real reveal, not a fade-in. */
+                  hidePet.style.transitionDuration = '';
+                  hidePet.classList.remove('tp-mg-crouch', 'tp-mg-hidden-pet');
                   hidePet.style.left = (8 + idx * 30) + '%';
                   hidePet.classList.add('tp-mg-found');
+                  _mgFx(area, '\uD83D\uDC96', 8 + idx * 30, 10);
+                  _mgFx(area, '\u2764\uFE0F', 14 + idx * 30, 18);
                 }
                 _sfx('chirp');
                 if (status) status.textContent = 'Found! ' + mg.score + ' / ' + target + ' found!';
@@ -161925,10 +163615,10 @@ var TomodachiPetGame = (function () {
                   if (mg.score >= target) { _endMinigame('hide-seek', mg.score); return; }
                   mg.round += 1;
                   mg.hiding = Math.floor(Math.random() * 3);
-                  mg.lock = false;
                   if (hidePet) hidePet.classList.remove('tp-mg-found');
                   if (status) status.textContent = 'Round ' + mg.round + ' / ' + target + ' — where did your pet hide?';
                   renderSpots();
+                  hidePetRun();
                 }, 1100);
               } else {
                 b.disabled = true;
@@ -161943,6 +163633,7 @@ var TomodachiPetGame = (function () {
       }
     }
     renderSpots();
+    hidePetRun();
     var quit = _el('tpMgQuit');
     if (quit) quit.addEventListener('click', function () {
       try { if (mg) _endMinigame('hide-seek', mg.score); } catch (e) { /* ignore */ }
@@ -161982,19 +163673,41 @@ var TomodachiPetGame = (function () {
         b.className = 'tp-mg-target';
         b.textContent = '\uD83E\uDEF0';
         var bx = 4 + Math.random() * 72;
+        var by = 6 + Math.random() * 62;
         b.style.left = bx + '%';
-        b.style.top = (6 + Math.random() * 62) + '%';
+        b.style.top = by + '%';
         b.addEventListener('click', function () {
           try {
             if (!mg) return;
             mg.score += 1;
             _sfx('click');
-            /* The pet jumps toward the popped bubble. */
+            /* The pet JUMPS toward the popped bubble: it runs
+               across on its own gait and leaps up toward the
+               bubble's height, then lands back down with a
+               dust puff. (A vertical leap alone would snap
+               back down — the leap is a top% there AND an
+               explicit top% back, so the landing animates.) */
             if (petImg) {
-              petImg.style.left = Math.max(2, Math.min(78, bx - 4)) + '%';
-              petImg.classList.remove('tp-mg-pet-hop');
-              void petImg.offsetWidth;
-              petImg.classList.add('tp-mg-pet-hop');
+              var gait = _mgGait(pet.petId, pet.stage, pet.form);
+              var dur = _mgTravelMs(gait, 0.35);
+              var px = Math.max(2, Math.min(78, bx - 4));
+              var py = Math.max(8, Math.min(55, by));
+              petImg.style.transitionDuration = dur + 'ms';
+              petImg.style.left = px + '%';
+              petImg.style.top = py + '%';
+              _mgTravelAnim(petImg, gait, dur);
+              (function (lx, d) {
+                setTimeout(function () {
+                  if (!mg || !petImg) return;
+                  _mgClearTravel(petImg);
+                  petImg.style.transitionDuration = '300ms';
+                  petImg.style.top = '68%';
+                  petImg.classList.remove('tp-mg-pet-hop');
+                  try { void petImg.offsetWidth; } catch (e) { /* ignore */ }
+                  petImg.classList.add('tp-mg-pet-hop');
+                  _mgFx(area, '\uD83D\uDCA8', lx, 72);
+                }, d);
+              })(px, dur);
             }
             tickStatus();
             if (b.parentNode) b.parentNode.removeChild(b);
@@ -162118,6 +163831,10 @@ var TomodachiPetGame = (function () {
         '<button type="button" class="tp-sheet-close" id="tpCelebOk" style="margin-top:0">Yay!</button></div>';
       box.hidden = false;
       _sfx('stageup');
+      /* A pet that just evolved (or was reborn) feels PROUD;
+         any stage-up is a proud moment. */
+      if (pet.stage === 'adult' && (_isEvolvedPet(pet) || pet.form === 'reborn')) _emotionEvent('evolve');
+      else _emotionEvent('win');
       var ok = _el('tpCelebOk');
       if (ok) ok.addEventListener('click', function () {
         try { box.hidden = true; } catch (e) { /* ignore */ }
@@ -162137,8 +163854,8 @@ var TomodachiPetGame = (function () {
         if (ev.type === 'stage-up') { _celebrate(pet, null); _sfx('stageup'); }
         else if (ev.type === 'rebirth') { _celebrate(pet, null); }
         else if (ev.type === 'win-back') { if (ev.evolved) _celebrate(pet, null); else _toast('Your pet\u2019s coat turned bright again!'); _sfx('stageup'); }
-        else if (ev.type === 'sick') { _toast('Your pet is feeling sick…'); _sfx('sick'); }
-        else if (ev.type === 'woke') { _toast('Your pet woke up rested!'); }
+        else if (ev.type === 'sick') { _toast('Your pet is feeling sick…'); _sfx('sick'); _react('sick'); }
+        else if (ev.type === 'woke') { _toast('Your pet woke up rested!'); _react('wake'); }
         else if (ev.type === 'free-meal') { _toast('A free kibble appeared!'); }
       }
       if (events.length) _save();
@@ -162203,6 +163920,9 @@ var TomodachiPetGame = (function () {
       var hadSave = false;
       try { var sm0 = _saveMod() || SAVE; hadSave = !!(sm0 && typeof sm0.hasSave === 'function' && sm0.hasSave()); } catch (e0) { hadSave = false; }
       _loadProfile();
+      /* Opening the game IS attention — loneliness only accrues
+         while the room sits idle with no tap, care or petting. */
+      emo.lastInteractAt = Date.now();
       /* Welcome-back: how long since the last tick (see _tick)? */
       var awayMs = 0;
       try {
@@ -162280,6 +164000,32 @@ var TomodachiPetGame = (function () {
           });
         }
       } catch (e) { /* best-effort */ }
+      /* Petting (v3): dragging a finger across the pet makes it
+         lean INTO the touch, close its eyes (happy squash) and
+         show hearts — free, no quiz, no HP, no coins, one drag
+         session = one petting (the 5th asks a question, see
+         _registerPetting). Never fights the quiz or the care
+         buttons: petting pauses while a sheet, game or quiz is
+         open, and ends the moment one opens. */
+      try {
+        var areaP = _el('tpPetArea');
+        if (areaP && areaP.addEventListener) {
+          areaP.addEventListener('pointerdown', function (ev) {
+            try { _onPetPointerDown(ev); } catch (e) { _log(e); }
+          });
+        }
+        if (typeof document !== 'undefined' && document.addEventListener) {
+          document.addEventListener('pointermove', function (ev) {
+            try { _onPetPointerMove(ev); } catch (e) { _log(e); }
+          });
+          document.addEventListener('pointerup', function (ev) {
+            try { _onPetPointerUp(ev); } catch (e) { _log(e); }
+          });
+          document.addEventListener('pointercancel', function (ev) {
+            try { _onPetPointerUp(ev); } catch (e) { _log(e); }
+          });
+        }
+      } catch (e) { /* best-effort */ }
       _scheduleBehavior(1800);
       _click('tpDeleteBtn', function () {
         try {
@@ -162343,6 +164089,14 @@ var TomodachiPetGame = (function () {
     try {
       if (behaviorTimer) { clearTimeout(behaviorTimer); behaviorTimer = null; }
       if (toyTimer) { clearTimeout(toyTimer); toyTimer = null; }
+      if (travelTimer) { clearTimeout(travelTimer); travelTimer = null; }
+      if (butterflyTimer) { clearTimeout(butterflyTimer); butterflyTimer = null; }
+      if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = null; }
+      if (petSession) _endPettingSession(false);
+      try {
+        var bf = _el('tpButterfly');
+        if (bf) { bf.hidden = true; bf.classList.remove('tp-flying'); }
+      } catch (e) { /* ignore */ }
       for (var hi = 0; hi < hatchTimers.length; hi++) {
         try { clearTimeout(hatchTimers[hi]); } catch (e) { /* ignore */ }
       }
@@ -162429,7 +164183,30 @@ var TomodachiPetGame = (function () {
     behaviorAllowed: function (state, kind) { return _behaviorAllowed(state, kind); },
     behaviorState: function (pet, mythicalOverride) { return _behaviorState(pet, mythicalOverride); },
     wanderTarget: function (cur, bounds, r1, r2) { return _wanderTarget(cur, bounds, r1, r2); },
-    toyEmoji: function (itemId) { return _toyEmoji(itemId); }
+    toyEmoji: function (itemId) { return _toyEmoji(itemId); },
+    /* v3: gaits, emotions, motion API, petting (pure where noted). */
+    gaitFor: function (petId, stage, form) {
+      try {
+        if (D && typeof D.gaitFor === 'function') return D.gaitFor(petId, stage, form);
+      } catch (e) { /* fall through */ }
+      return null;
+    },
+    /* v3 (Worker 2): the gait a race / game / trade pet moves
+       with, and the clamped traversal time for a minigame
+       chase (pure — node-tested). */
+    raceGait: function (petId, stage, form) { return _mgGait(petId, stage, form); },
+    mgTravelMs: function (gait, scale) { return _mgTravelMs(gait, scale); },
+    emotionFor: function (input) { return _emotionFor(input); },
+    emotionOf: function (pet) { return _currentEmotion(pet); },
+    emotion: function () { return currentEmotion; },
+    emotionEvent: function (kind) { _emotionEvent(kind); return currentEmotion; },
+    playMotion: function (kind, opts) { return _playMotion(kind, opts); },
+    playEmotion: function (kind) { return _playEmotion(kind); },
+    pettingStep: function (count) { return _pettingStep(count); },
+    pettingResolve: function (correct) { return _pettingResolve(correct); },
+    comfortGain: function (happiness, affection, lastComfortAt, now) {
+      return _comfortGain(happiness, affection, lastComfortAt, now);
+    }
   };
   return api;
 })();
