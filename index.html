@@ -108,7 +108,12 @@ body {
   left: 0;
   right: 0;
   height: 48px;
-  z-index: 30;
+  /* z-index 36 (Nov 28, 2026): above the splash (35) so the centered
+     home button stays tappable mid-splash, below the lock screen (50)
+     so the button is covered — and inert — while locked. The bar
+     itself is pointer-events: none, so only the button intercepts
+     taps; splash tap-to-dismiss still works everywhere else. */
+  z-index: 36;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -119,6 +124,51 @@ body {
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   pointer-events: none;
+}
+
+/* ---------- Status-bar home button ---------- */
+
+/* HOME BUTTON (Nov 28, 2026 — Jesse: the D-pad sits directly above the
+   old 44px bottom home-indicator strip, and taps near the D-pad's
+   bottom edge kept exiting to home; the strip is removed and home
+   lives here instead, centered between the clock and the signal /
+   battery icons, on every screen including home). Absolute centering
+   (left 50% + translateX) keeps it truly centered regardless of the
+   clock/icons widths. 36x36px tap target, 20x20 house glyph (Material
+   "home" path, viewBox 24) in currentColor white with a drop-shadow
+   matching the bar's text-shadow, so it reads as part of the status
+   bar. The button sits inside the bar's own 48px height (centered at
+   24px: spans 6px-42px) and never covers game titles or HUD. The bar
+   is pointer-events: none, so the button re-enables them for itself
+   only. Tapping it while already home is a no-op (goHome is
+   idempotent); while locked it is inert (see shell.js — the lock
+   screen at z-index 50 also covers it physically). */
+#ph-status-home {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#ph-status-home svg {
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+#ph-status-home:active {
+  opacity: 0.7;
 }
 
 .ph-status-icons {
@@ -282,9 +332,11 @@ body {
      every height. #ph-home is a flex column: the audio row stays fixed
      at the top, the grid takes the remaining space and scrolls, the Done
      button (edit mode only) stays pinned at the bottom. The 50px home ad
-     strip sits absolutely positioned at bottom: 44px (above the 44px
-     home-indicator strip), so the bottom padding reserves 98px
-     (44 indicator + 50 ad + 4 clearance) — the grid's scrollable bottom
+     strip sits absolutely positioned at bottom: 44px (above the kept
+     44px bottom reserve — the old home-indicator strip was removed
+     Nov 28, 2026, its 44px kept as breathing room), so the bottom
+     padding reserves 98px
+     (44 bottom reserve + 50 ad + 4 clearance) — the grid's scrollable bottom
      always clears the ad, filled or not. Tall screens are untouched:
      the grid never reaches the bottom there, so nothing moves. */
   display: flex;
@@ -447,17 +499,17 @@ body {
 
 /* Home audio row (Nov 21, 2026): Music/Sound toggles on the app screen,
    right-aligned above the icon grid. Slim by design (32px buttons) so
-   the 4th icon row still clears the home indicator at short heights. */
+   the 4th icon row still clears the bottom reserve at short heights. */
 
 /* Compact home tier (Nov 21, 2026): at short viewports the icon labels
    wrap to two lines, so the live grid already ends 8px past the
-   indicator top at 320x568 — and the 40px audio row pushed it 48px
+   top of the bottom reserve at 320x568 — and the 40px audio row pushed it 48px
    past. This tier (the same compact-tier pattern the sibling phone
    uses at max-height 590px) buys back ~68px
    at max-height 600px: tighter top padding, 28px audio buttons,
    12px row gaps, 56px icons. Tall screens are untouched.
    Banner tier (Nov 21, 2026): the 50px home ad strip sits above the
-   indicator, so the grid must clear its top (viewport height - 94px).
+   bottom reserve, so the grid must clear its top (viewport height - 94px).
    This tier tightens further — 48px icons, 8px gaps — to buy back the
    ~40px the strip needs at 320x568. */
 @media (max-height: 600px) {
@@ -542,7 +594,7 @@ body {
 }
 
 /* Home ad banner (Nov 21, 2026): slim 50px strip at the bottom of the
-   HOME screen only, pinned directly above the 44px home-indicator strip.
+   HOME screen only, pinned directly above the 44px bottom reserve.
    It lives inside #ph-home, so it is never shown during gameplay, never
    over game content, never where a game tap could hit it. The container
    is pointer-events: none and only the ad unit takes taps. Absolutely
@@ -963,7 +1015,7 @@ body {
    for the transform). At 50% the whole app fits with no empty frame;
    at 150% nothing is cut off (the section scrolls). Home never scales
    HERE — the home grid icons scale separately, via --icon-scale and
-   the Icon size setting (see .ph-home-grid); the ad slot, indicator
+   the Icon size setting (see .ph-home-grid); the ad slot, status bar
    and lock screen never scale. */
 .ph-app:not(#ph-home) {
   inset: 0 auto auto 0;
@@ -978,8 +1030,8 @@ body {
 /* ---------- Game splash ---------- */
 
 /* Brand overlay shown when a GAME app opens: covers the phone screen
-   (above the apps and status bar, below the home indicator so leaving
-   mid-splash still works, below the lock screen). The game mounts
+   (above the apps, below the status bar — whose home button sits above
+   it so leaving mid-splash still works — below the lock screen). The game mounts
    underneath; a tap dismisses, otherwise it auto-dismisses after 3s
    (the timer lives in shell.js). Same gradient family as the lock
    screen, so the branding reads as one phone.
@@ -1728,78 +1780,6 @@ body {
   background: var(--bz-theme-bg, #233a4a);
 }
 
-/* ---------- Home indicator ---------- */
-
-/* FIX Nov 17, 2026: the strip used to be one full-width button (44px
-   tall, z-index 40), so it swallowed every tap in the bottom 44px —
-   Angry Monkeys' Jump/ability buttons sit 82% inside it, and their
-   center taps went home (and auto-paused) instead of firing. The
-   strip is now a positioning container only (pointer-events: none):
-   taps pass through to the game below everywhere except the hit
-   target, which is the 44x44 zone centered on the pill plus the pill
-   bar itself (the bar overflows the 44px hit span symmetrically, so
-   the whole visible pill stays tappable). The click listener on the
-   strip is unchanged — clicks on the hit target bubble up to it — so
-   tapping the pill still goes home, including mid-splash (the
-   strip's stacking context still sits above the splash). The pill's
-   visuals and fade loop are untouched. Center-taps on every
-   bottom-row button were verified at 390 and 320; the only residual
-   overlap is a <=19px sliver on the extreme right edge of the widest
-   Angry Monkeys ability labels at 320px wide, where the pill itself
-   is drawn over the button. */
-#ph-home-indicator {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 44px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-#ph-home-indicator-hit {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  cursor: pointer;
-}
-
-.ph-home-indicator-bar {
-  width: 134px;
-  height: 5px;
-  /* The bar is wider than the 44px hit span and must NOT shrink to
-     fit it: flex-shrink 0 keeps the pill exactly 134px wide, centered
-     in the strip, overflowing the hit span symmetrically. */
-  flex-shrink: 0;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  animation: ph-indicator-fade 2.8s ease-in-out infinite;
-  /* The bar's own box is part of the home target: it overflows the
-     44px hit span symmetrically, so taps on the visible pill — even
-     its outer ends — reach the strip's click listener. */
-  pointer-events: auto;
-}
-
-/* The white line gently fades in and out (Jesse's call, Nov 14, 2026);
-   it never fully disappears, so it stays findable. */
-@keyframes ph-indicator-fade {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ph-home-indicator-bar {
-    animation: none;
-  }
-}
-
 /* ---------- Narrow viewports: full-bleed, no virtual frame ---------- */
 /* FIX Nov 14: on a real phone, a virtual phone frame inside the browser
    viewport overflows when the browser chrome eats vertical space, and the
@@ -1807,7 +1787,7 @@ body {
    showed the bottom cut off with no way to scroll). The proven InveSim
    pattern applies: on narrow screens the screen IS the viewport — full
    bleed, no frame, no transform, pure CSS. The inner layouts (lock flex
-   column, absolute status bar / home indicator, top-anchored game) all
+   column, absolute status bar, top-anchored game) all
    adapt to the viewport height. Desktop keeps the framed phone + JS fit. */
 
 @media (max-width: 560px) {
@@ -5356,10 +5336,10 @@ body {
   padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
 }
-/* Flight only: clear the home-indicator strip (#ph-home-indicator,
-   shell.css, 44px) so the bar never strikes through the ability
-   button's text and the hit-span never covers the button's right edge
-   at 320px. */
+/* Flight only: keep the bar 44px up (the kept bottom reserve — the
+   old home-indicator strip was removed Nov 28, 2026, its 44px kept
+   as breathing room) so the bar never strikes through the ability
+   button's text at 320px. */
 .am-actions.am-flight { bottom: 44px; }
 .am-actions .am-btn {
   pointer-events: auto;
@@ -19877,24 +19857,53 @@ button.mr-setup-preview:focus-visible {
 .pp-fox.pp-fleeing {
   filter: saturate(0.6) brightness(1.1);
 }
+/* Dash's wind-up crouch (ANIM): a real squash + coil with a slight
+   shake, 0.5s — the length of the engine's wind-up — so the sprint
+   reads before it happens. Replaces the old static brightness bump. */
 .pp-fox.pp-winding {
   filter: brightness(1.25) saturate(1.4);
-  margin-top: 2px;
+  animation: pp-crouch 0.5s ease-in-out 1;
+}
+@keyframes pp-crouch {
+  0% { scale: 1 1; margin-top: 0; translate: 0 0; }
+  45% { scale: 1.07 0.8; margin-top: 2px; translate: 0 0; }
+  70% { scale: 1.09 0.78; margin-top: 2px; translate: -0.5px 0; }
+  100% { scale: 1.06 0.82; margin-top: 2px; translate: 0 0; }
 }
 .pp-fox.pp-waiting {
   outline: 2px dashed rgba(253, 230, 138, 0.7);
   outline-offset: -2px;
 }
+/* Willa's lunge (ANIM): stretched lean + fast pound while lunging. */
 .pp-fox.pp-lunging {
   filter: brightness(1.2) saturate(1.5);
+  animation: pp-lunge-pound 0.22s ease-in-out infinite;
 }
+@keyframes pp-lunge-pound {
+  0%, 100% { margin-top: 0; scale: 1.06 0.96; }
+  50% { margin-top: -2px; scale: 1.08 0.94; }
+}
+/* Bonus items bob gently (ANIM): slower (1.4s) + a soft gold glow
+   pulse, so they read as a treat without shouting. */
 .pp-bonus {
   z-index: 4;
-  animation: pp-bonus-bob 0.9s ease-in-out infinite;
+  animation: pp-bonus-bob 1.4s ease-in-out infinite, pp-bonus-glow 1.4s ease-in-out infinite;
 }
 @keyframes pp-bonus-bob {
   0%, 100% { margin-top: 0; }
   50% { margin-top: -2px; }
+}
+@keyframes pp-bonus-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(253, 230, 138, 0.5)); }
+  50% { filter: drop-shadow(0 0 8px rgba(253, 230, 138, 0.95)); }
+}
+.pp-bonus.pp-bonus-appear {
+  animation: pp-bonus-appear 0.3s ease-out 1, pp-bonus-bob 1.4s ease-in-out infinite, pp-bonus-glow 1.4s ease-in-out infinite;
+}
+@keyframes pp-bonus-appear {
+  0% { scale: 0.4 0.4; opacity: 0; }
+  70% { scale: 1.12 1.12; opacity: 1; }
+  100% { scale: 1 1; opacity: 1; }
 }
 
 .pp-center-msg {
@@ -20074,6 +20083,293 @@ button.mr-setup-preview:focus-visible {
   color: #fde68a;
   line-height: 1.1;
   white-space: nowrap;
+}
+
+/* ================================================================
+   ANIM — more animations for the whole game (Nov 28, 2026).
+   Every animation here is transform / scale / translate / rotate /
+   opacity / filter / margin only — never left/top, never layout —
+   and none of them hides the chicken, the foxes, or the seeds, or
+   changes rules or timing. Run cycles are distance-driven in JS
+   (see pp-game.js _animStep): the cycle rate follows the ACTUAL
+   speed — phoenix 1.4x, fleeing foxes 0.6x — not a fixed timer.
+   The CSS fallback bob/flutter rate is driven the same way, via
+   --pp-run-dur / --pp-fox-run-dur measured from rendered positions.
+   Keyframe note: `scale` / `translate` / `rotate` are the individual
+   transform properties, NOT `transform` — the inline rotate() that
+   _placeEntity sets for facing direction is untouched, and the
+   properties compose (a tilt + a squash can run together).
+   ================================================================ */
+
+/* --- Seeds: pop when eaten; golden seed draws the eye. --- */
+.pp-seed.pp-seed-pop::after { animation: pp-seed-pop 0.18s ease-out forwards; }
+.pp-seed.pp-seed-pop-gold::after { animation: pp-seed-pop-gold 0.26s ease-out forwards; }
+@keyframes pp-seed-pop {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+}
+@keyframes pp-seed-pop-gold {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+/* Golden seed sparkle ring: an expanding gold ring on the same 1.2s
+   beat as the existing pulse, so the golden seed reads at a glance
+   without covering neighbouring tiles (translucent, 1px ring). */
+.pp-seed.pp-golden::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110%;
+  height: 110%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(253, 230, 138, 0.8);
+  animation: pp-golden-sparkle 1.2s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes pp-golden-sparkle {
+  0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0.9; }
+  70% { opacity: 0.25; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+/* --- Pippa the chicken. --- */
+/* Run fallback (only when the run frames are missing): one bob +
+   flutter cycle per tile, at --pp-run-dur measured from actual
+   speed. Honest motion for a static sprite: a quick body bob with a
+   wing-flutter squash, never a flat slide. */
+.pp-hero.pp-running {
+  animation: pp-hero-run var(--pp-run-dur, 0.13s) ease-in-out infinite;
+}
+@keyframes pp-hero-run {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  35% { translate: 0 -1px; scale: 1.04 0.94; }
+  70% { translate: 0 0; scale: 0.98 1.03; }
+}
+/* Peck when she eats a seed: a quick dip toward the ground. The art
+   is a whole-chicken sprite (no articulated head), so this is a body
+   dip, not a head-only peck — it reads as a peck at 20px. */
+.pp-hero.pp-pecking {
+  animation: pp-peck 0.26s ease-out 1;
+}
+@keyframes pp-peck {
+  0% { translate: 0 0; scale: 1 1; }
+  35% { translate: 0 1px; scale: 1.06 0.88; }
+  70% { translate: 0 0; scale: 1 1.04; }
+  100% { translate: 0 0; scale: 1 1; }
+}
+/* Idle look-around after 2s stopped: slow head-turns left/right. */
+.pp-hero.pp-idle {
+  animation: pp-idle-look 2.4s ease-in-out infinite;
+}
+@keyframes pp-idle-look {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: -12deg; }
+  50% { rotate: 10deg; }
+  75% { rotate: -5deg; }
+}
+/* Scared flinch while a fox is within 2 tiles: a fast tremble +
+   slight shrink. Never fires while phoenix (then she is the hunter). */
+.pp-hero.pp-scared {
+  animation: pp-scared-tremble 0.12s linear infinite;
+}
+@keyframes pp-scared-tremble {
+  0%, 100% { translate: 0 0; scale: 0.97 0.97; }
+  25% { translate: -0.5px 0; scale: 0.97 0.97; }
+  75% { translate: 0.5px 0; scale: 0.97 0.97; }
+}
+/* Happy hop on stage clear: two-bounce hop with squash-and-settle
+   on landing. Plays with the celebration burst, before the sheet. */
+.pp-hero.pp-happy-hop {
+  animation: pp-happy-hop 0.9s ease-out 1;
+}
+@keyframes pp-happy-hop {
+  0% { translate: 0 0; scale: 1 1; }
+  30% { translate: 0 -3px; scale: 0.96 1.06; }
+  45% { translate: 0 -6px; scale: 1 1; }
+  65% { translate: 0 0; scale: 1.12 0.88; }
+  80% { translate: 0 -2px; scale: 1 1.02; }
+  100% { translate: 0 0; scale: 1 1; }
+}
+/* Smooth chicken <- phoenix revert: a gentle settle as the art swaps
+   back, instead of an instant pop. */
+.pp-hero.pp-reverting {
+  animation: pp-revert 0.45s ease-out 1;
+}
+@keyframes pp-revert {
+  0% { scale: 0.82 0.82; opacity: 0.75; }
+  60% { scale: 1.04 1.04; opacity: 1; }
+  100% { scale: 1 1; opacity: 1; }
+}
+/* Flinch when a fox catches her: a quick sideways jolt. */
+.pp-hero.pp-flinch {
+  animation: pp-flinch 0.3s linear 1;
+}
+@keyframes pp-flinch {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -1px 0; }
+  40% { translate: 1px 0; }
+  60% { translate: -1px 0; }
+  80% { translate: 1px 0; }
+}
+
+/* --- Phoenix with flap frames: the 3 flap frames ARE the flap, so
+     the squash-and-bob CSS flap is dropped (the flame flicker stays).
+     Without the frames the original flap is untouched. --- */
+.pp-hero.pp-phoenix.pp-phoenix-frames {
+  animation: pp-flicker 0.9s linear infinite;
+}
+.pp-hero.pp-phoenix.pp-phoenix-frames.pp-transforming {
+  animation: pp-flicker 0.9s linear infinite, pp-transform-pop 0.5s ease-out 1;
+}
+.pp-hero.pp-phoenix.pp-phoenix-frames.pp-swoop {
+  animation: pp-flicker 0.9s linear infinite, pp-swoop-pop 0.35s ease-out 1;
+}
+
+/* --- Foxes. --- */
+/* Run fallback (only when the run frames are missing): a bob at
+   --pp-fox-run-dur, measured per fox from actual speed — a fleeing
+   fox bobs slower, a sprinting Dash bobs faster. */
+.pp-fox.pp-running {
+  animation: pp-fox-run var(--pp-fox-run-dur, 0.18s) ease-in-out infinite;
+}
+@keyframes pp-fox-run {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -2px; }
+}
+/* Lean into a turn: a short tilt toward the new heading (direction
+   set in JS via --pp-tilt, +10deg right turn / -10deg left turn). */
+.pp-fox.pp-turning {
+  animation: pp-fox-turn 0.22s ease-out 1;
+}
+@keyframes pp-fox-turn {
+  0% { rotate: var(--pp-tilt, 10deg); }
+  100% { rotate: 0deg; }
+}
+/* Rusty's sniff/pause read: two quick head dips + a gold outline for
+   the 0.6s he is frozen, so the pause is unmistakable (the old code
+   had no visual at all for the sniff — only Sly's ambush wait had
+   an outline). */
+.pp-fox.pp-sniffing {
+  outline: 2px solid rgba(253, 230, 138, 0.85);
+  outline-offset: -2px;
+  animation: pp-sniff 0.6s ease-in-out 1;
+}
+@keyframes pp-sniff {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  25% { translate: 0 1px; scale: 1.02 0.93; }
+  50% { translate: 0 0; scale: 1 1; }
+  75% { translate: 0 1px; scale: 1.02 0.93; }
+}
+/* Dash's sprint: a stretched pound while sprinting (2s). */
+.pp-fox.pp-sprinting {
+  filter: brightness(1.2) saturate(1.5);
+  animation: pp-sprint-pound 0.18s ease-in-out infinite alternate;
+}
+@keyframes pp-sprint-pound {
+  0% { scale: 1.1 0.92; }
+  100% { scale: 1.14 0.88; }
+}
+/* Dizzy spin when a fox is caught: two full turns + shrink, in the
+   den (the fox teleports there the same tick). */
+.pp-fox.pp-dizzy {
+  animation: pp-dizzy-spin 0.75s ease-out 1;
+}
+@keyframes pp-dizzy-spin {
+  0% { rotate: 0deg; scale: 1 1; }
+  60% { rotate: 540deg; scale: 0.85 0.85; }
+  100% { rotate: 720deg; scale: 1 1; }
+}
+/* Respawn poof pop on the fox itself. */
+.pp-fox.pp-poof {
+  animation: pp-poof-pop 0.45s ease-out 1;
+}
+@keyframes pp-poof-pop {
+  0% { scale: 0.5 0.5; opacity: 0.4; }
+  55% { scale: 1.15 1.15; opacity: 1; }
+  100% { scale: 1 1; opacity: 1; }
+}
+/* Respawn poof node: the pp-poof.webp frame, scaled up + faded. */
+.pp-poof {
+  position: absolute;
+  width: 12.632%;
+  height: 11.429%;
+  pointer-events: none;
+  z-index: 7;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.pp-poof.pp-poof-go { animation: pp-poof-fade 0.45s ease-out forwards; }
+@keyframes pp-poof-fade {
+  0% { opacity: 1; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+/* --- Maze + moments. --- */
+/* The den glows gold while a fox respawns from it. */
+.pp-maze.pp-den-glow .pp-den {
+  animation: pp-den-pulse 0.65s ease-out 1;
+}
+@keyframes pp-den-pulse {
+  0% { box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.9), 0 0 0 rgba(245, 158, 11, 0); background: #111827; }
+  40% { box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 1), 0 0 14px rgba(245, 158, 11, 0.9); background: #3a2c07; }
+  100% { box-shadow: inset 0 0 0 1px rgba(165, 180, 252, 0.5), 0 0 0 rgba(245, 158, 11, 0); background: #111827; }
+}
+/* Celebration wash on stage clear: a gold radial flash across the
+   maze (translucent, 0.9s — it tints, never hides, the maze). */
+.pp-maze.pp-celebrate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(253, 230, 138, 0.55) 0%, rgba(245, 158, 11, 0.25) 45%, rgba(245, 158, 11, 0) 75%);
+  animation: pp-celebrate-flash 0.9s ease-out forwards;
+}
+@keyframes pp-celebrate-flash {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* Dramatic flash on game over: dark red from the center. */
+.pp-maze.pp-gameover-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0.5) 0%, rgba(0, 0, 0, 0.55) 70%, rgba(0, 0, 0, 0.65) 100%);
+  animation: pp-gameover-flash 0.65s ease-out forwards;
+}
+@keyframes pp-gameover-flash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* Red edge flash when a fox catches Pippa (life lost, not game over). */
+.pp-maze.pp-caught-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0) 55%, rgba(220, 38, 38, 0.55) 100%);
+  animation: pp-caught-flash 0.4s ease-out forwards;
+}
+@keyframes pp-caught-flash {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* Maze shake on game over (with the flash above). */
+.pp-maze.pp-shake { animation: pp-maze-shake 0.35s linear 1; }
+@keyframes pp-maze-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -2px 1px; }
+  40% { translate: 2px -1px; }
+  60% { translate: -2px -1px; }
+  80% { translate: 2px 1px; }
 }
 </style>
 <style>
@@ -20303,6 +20599,15 @@ button.mr-setup-preview:focus-visible {
     <div id="ph-screen">
       <div id="ph-statusbar">
         <span id="ph-status-clock"></span>
+        <!-- HOME BUTTON (Nov 28, 2026): moved here from the bottom
+             home strip (removed) — Jesse kept exiting
+             mid-game because the D-pad sits directly above the old
+             44px bottom strip. The button is centered between the
+             clock and the signal/battery icons (see shell.css
+             #ph-status-home) and shows on every screen, home included. -->
+        <button id="ph-status-home" type="button" aria-label="Home">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        </button>
         <span class="ph-status-icons">
           <span class="ph-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <span class="ph-battery" aria-hidden="true"><span class="ph-battery-fill"></span></span>
@@ -20455,7 +20760,9 @@ button.mr-setup-preview:focus-visible {
           </button>
         </div>
         <!-- HOME AD BANNER (Nov 21, 2026): slim strip at the bottom of the
-             HOME screen only, pinned above the 44px home-indicator strip.
+             HOME screen only, pinned 44px above the bottom (the kept
+             bottom reserve — the old home-indicator strip was removed
+             Nov 28, 2026, its 44px kept as breathing room).
              Never shown during gameplay (it lives inside #ph-home, which is
              hidden then), never over game content, never where a game tap
              could hit it. The BidVertiser snippet below is wired in
@@ -20552,7 +20859,6 @@ button.mr-setup-preview:focus-visible {
           <div class="ph-splash-tagline">Built and owned by JMF Games</div>
         </div>
       </div>
-      <div id="ph-home-indicator"><span id="ph-home-indicator-hit" role="button" aria-label="Home"><span class="ph-home-indicator-bar" aria-hidden="true"></span></span></div>
     </div>
   </div>
 </div>
@@ -23716,15 +24022,29 @@ if (typeof window !== 'undefined') {
       });
     }
 
-    /* Home indicator tap returns home. */
-    var indicator = $('ph-home-indicator');
-    if (indicator) {
-      indicator.addEventListener('click', function () { PhoneShell.goHome(); });
+    /* Status-bar home button tap returns home (Nov 28, 2026: moved
+       here from the removed bottom home strip — Jesse
+       kept exiting mid-game because the D-pad sits directly above
+       the old 44px strip). LOCK GUARD: inert while locked — the
+       `unlocked` flag is false until the swipe-up unlock, and the
+       lock screen (z-index 50) also physically covers the button
+       (status bar is 36), so a tap while locked is a no-op and never
+       goes home behind the lock. Tapping while already home is a
+       no-op too: goHome() is idempotent (showHome just unhides home). */
+    var statusHome = $('ph-status-home');
+    if (statusHome) {
+      statusHome.addEventListener('click', function () {
+        if (!unlocked) return;
+        PhoneShell.goHome();
+      });
     }
 
     /* Splash: a tap anywhere on it dismisses immediately. Wired once;
-       the overlay sits below the home indicator, so leaving mid-splash
-       still reaches goHome (which cancels the splash timer). */
+       the status bar sits above the splash (z-index 36 vs 35), so the
+       home button stays tappable mid-splash and leaving still reaches
+       goHome (which cancels the splash timer). The bar itself is
+       pointer-events: none, so taps anywhere else on the splash still
+       dismiss it. */
     var splash = $('ph-splash');
     if (splash) {
       splash.addEventListener('click', function () { hideSplash(); });
@@ -37020,14 +37340,15 @@ var SolGame = (function () {
   }
 
   function _measureTableauHeight() {
-    // Reserve the shell's 44px home-indicator zone: #ph-home-indicator
-    // is a full-width, 44px-tall tap target (z-index 40) across the
-    // bottom of the screen, so any card under it is untappable — a tap
-    // on the card's center goes home instead of selecting the card
-    // (seen at 320x568 with a 19-card column, Nov 14, 2026). The
+    // Reserve the shell's 56px bottom reserve. (Nov 28, 2026: the old
+    // 44px home-indicator strip moved to the top status bar, but the
+    // 56px reserve is kept as breathing room / D-pad clearance, so any
+    // card under it is untappable — a tap on the card's center would
+    // have gone home instead of selecting the card, seen at 320x568
+    // with a 19-card column, Nov 14, 2026.) The
     // columns start 8px below the tableau's top edge (its top padding),
     // so the stack height that stays clear of the zone is
-    // clientHeight - 8 (top padding) - 44 (indicator zone) - 4 (margin).
+    // clientHeight - 8 (top padding) - 44 (bottom reserve) - 4 (margin).
     // Short columns never notice: their overlap stays at the face-up
     // value, so the layout at 390x844 is unchanged for normal play.
     if (_tableauEl && _tableauEl.clientHeight > 80) return _tableauEl.clientHeight - 56;
@@ -169098,6 +169419,9 @@ if (typeof window !== 'undefined') {
 // 31-60, 5s stages 61-100. Fox-catch chain in one phoenix:
 // 100 / 250 / 500 / 1000 for the 1st/2nd/3rd/4th fox caught.
 // A caught fox returns to its den and respawns after 3s.
+// While phoenix is active the hero flies at 1.4x and the
+// fleeing foxes slow to 0.6x; both revert the
+// instant the timer expires.
 //
 // UMD: global PhoenixPeckData + module.exports. Never throws.
 var PhoenixPeckData = (function () {
@@ -169296,6 +169620,14 @@ var PhoenixPeckData = (function () {
   var LUNGE_BONUS = 0.10;
   var SPRINT_BONUS = 0.15;
 
+  /* Phoenix speed: while the chicken is a phoenix she flies 1.4x
+     (1 tile / ~93ms, ~10.77 tiles/s — clearly faster, still
+     steerable on a 19x21 maze with buffered turns) and the foxes
+     flee at 0.6x their normal speed. Both revert
+     to exactly normal the instant the phoenix timer expires. */
+  var PHOENIX_SPEED_MULT = 1.4;
+  var FOX_FLEE_SPEED_MULT = 0.6;
+
   /* Phoenix duration by stage band. */
   var PHOENIX_BANDS = [
     { from: 1, ms: 8000 },
@@ -169375,6 +169707,8 @@ var PhoenixPeckData = (function () {
     FOX_SPEED_MAX: FOX_SPEED_MAX,
     LUNGE_BONUS: LUNGE_BONUS,
     SPRINT_BONUS: SPRINT_BONUS,
+    PHOENIX_SPEED_MULT: PHOENIX_SPEED_MULT,
+    FOX_FLEE_SPEED_MULT: FOX_FLEE_SPEED_MULT,
     GRACE_MS: GRACE_MS,
     DYING_MS: DYING_MS,
     CLEAR_MS: CLEAR_MS,
@@ -169580,6 +169914,8 @@ var PhoenixPeckEngine = (function () {
     }
     function _isPhoenix() { return game.now < game.phoenixUntil; }
     function _heroSpeed() {
+      /* Phoenix: the chicken flies at 1.4x while transformed. */
+      if (_isPhoenix()) return data.heroTilesPerSec() * data.PHOENIX_SPEED_MULT;
       return data.heroTilesPerSec();
     }
     function _foxBaseSpeed() {
@@ -169588,16 +169924,22 @@ var PhoenixPeckEngine = (function () {
     function _foxSpeed(f) {
       var hero = data.heroTilesPerSec();
       var band = data.foxFactorForStage(game.level);
+      var speed;
       if (f.id === 'willa' && f.lunging) {
-        return hero * Math.min(band + data.LUNGE_BONUS, data.FOX_SPEED_MAX);
+        speed = hero * Math.min(band + data.LUNGE_BONUS, data.FOX_SPEED_MAX);
+      } else if (f.id === 'dash' && f.sprinting) {
+        speed = hero * Math.min(band + data.SPRINT_BONUS, data.FOX_SPEED_MAX);
+      } else if (f.id === 'dash') {
+        speed = _foxBaseSpeed() * f.def.stalkFactor;
+      } else {
+        speed = _foxBaseSpeed();
       }
-      if (f.id === 'dash' && f.sprinting) {
-        return hero * Math.min(band + data.SPRINT_BONUS, data.FOX_SPEED_MAX);
-      }
-      if (f.id === 'dash') {
-        return _foxBaseSpeed() * f.def.stalkFactor;
-      }
-      return _foxBaseSpeed();
+      /* Phoenix: the foxes flee at 0.6x while the hunt is flipped.
+         Applied after the lunge/sprint/stalk computation, so it
+         covers every case — including stale lunge/sprint flags,
+         which _foxArrive leaves set while a fox is fleeing. */
+      if (_isPhoenix()) speed *= data.FOX_FLEE_SPEED_MULT;
+      return speed;
     }
 
     function _resetPositions() {
@@ -170280,6 +170622,15 @@ var PhoenixPeckEngine = (function () {
       remainingSeeds: remainingSeeds,
       heroTilesPerSec: function () { return _heroSpeed(); },
       isPhoenix: _isPhoenix,
+      /* Test-only: live speed of one fox by id (includes the
+         0.6x flee factor while phoenix is active). */
+      foxTilesPerSec: function (id) {
+        var f = null;
+        for (var i = 0; i < game.foxes.length; i++) {
+          if (game.foxes[i].id === id) { f = game.foxes[i]; break; }
+        }
+        return f ? _foxSpeed(f) : null;
+      },
       isWalkableForHero: function (x, y) { return _heroWalkable(x, y); },
       getNow: function () { return game.now; },
       getPhase: function () { return game.phase; },
@@ -170725,9 +171076,73 @@ var PhoenixPeckGame = (function () {
   var emberPool = [];
   var lastEmberAt = 0;
   var lastEmberTile = '';
-  var popTimers = {};
   var swipeStart = null;
   var runRecorded = false;
+
+  /* --- ANIM (animation worker): run-cycle frames + motion state.
+     Frame paths live in FRAMES below (pp-data.js belongs to the engine
+     worker — frame paths are kept here, in pp-game.js). Every frame
+     set is probed at runtime: if a file is missing the set is marked
+     unavailable and the CSS-motion fallback runs instead, so the game
+     never breaks on a missing frame. Run cycles advance by DISTANCE
+     moved (tiles), never by a fixed timer — so the cycle rate follows
+     the ACTUAL speed: phoenix 1.4x, fleeing foxes 0.6x, Willa's lunge,
+     Dash's sprint, all of it, with no knowledge of the multipliers. */
+  var FRAMES = {
+    hero: [
+      'assets/phoenix-peck/hero-chicken-run-1.webp',
+      'assets/phoenix-peck/hero-chicken-run-2.webp',
+      'assets/phoenix-peck/hero-chicken-run-3.webp',
+      'assets/phoenix-peck/hero-chicken-run-4.webp'
+    ],
+    phoenix: [
+      'assets/phoenix-peck/phoenix-flap-1.webp',
+      'assets/phoenix-peck/phoenix-flap-2.webp',
+      'assets/phoenix-peck/phoenix-flap-3.webp'
+    ],
+    rusty: [
+      'assets/phoenix-peck/fox-rusty-run-1.webp',
+      'assets/phoenix-peck/fox-rusty-run-2.webp',
+      'assets/phoenix-peck/fox-rusty-run-3.webp'
+    ],
+    sly: [
+      'assets/phoenix-peck/fox-sly-run-1.webp',
+      'assets/phoenix-peck/fox-sly-run-2.webp',
+      'assets/phoenix-peck/fox-sly-run-3.webp'
+    ],
+    willa: [
+      'assets/phoenix-peck/fox-willa-run-1.webp',
+      'assets/phoenix-peck/fox-willa-run-2.webp',
+      'assets/phoenix-peck/fox-willa-run-3.webp'
+    ],
+    dash: [
+      'assets/phoenix-peck/fox-dash-run-1.webp',
+      'assets/phoenix-peck/fox-dash-run-2.webp',
+      'assets/phoenix-peck/fox-dash-run-3.webp'
+    ],
+    poof: 'assets/phoenix-peck/pp-poof.webp'
+  };
+  var framesReady = {};
+  var framesProbedAt = {};
+  var mazeEl = null;
+  var poofEl = null;
+  var mazeGen = 0;
+  var sheetToken = 0;
+  var lastAnimNow = 0;
+  var denGlowTimer = 0;
+  var mazeFlashTimers = {};
+  var popElTimers = {};
+  function _newAnim() {
+    return {
+      frame: 0, acc: 0, lastX: null, lastY: null, lastD: 0,
+      speed: 0, runDur: 0,
+      idle: false, scared: false, lastMoveAt: 0,
+      prevDir: null, turnTimer: 0
+    };
+  }
+  var heroAnim = _newAnim();
+  var pxAnim = _newAnim();
+  var foxAnim = {};
 
   function _win() {
     try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
@@ -170856,6 +171271,10 @@ var PhoenixPeckGame = (function () {
   }
 
   function _hideAllSheets() {
+    /* ANIM: bumping the token cancels any pending delayed sheet show
+       (clear / game-over), so a restart or menu hop inside the
+       celebration window never resurrects a stale sheet. */
+    sheetToken++;
     _show('ppSelectSheet', false);
     _show('ppPauseSheet', false);
     _show('ppClearSheet', false);
@@ -170971,7 +171390,7 @@ var PhoenixPeckGame = (function () {
 
   function _buildMaze() {
     try {
-      var mazeEl = _el('ppMaze');
+      mazeEl = _el('ppMaze');
       if (!mazeEl || !engine) return;
       var data = _resolve(DATA, 'PhoenixPeckData');
       var cols = data ? data.COLS : 19;
@@ -170992,6 +171411,19 @@ var PhoenixPeckGame = (function () {
         html += '<div class="pp-den" style="left:' + _pct(den[di].x, cols) + ';top:' + _pct(den[di].y, rows) + ';width:' + _pct(1, cols) + ';height:' + _pct(1, rows) + '"></div>';
       }
       mazeEl.innerHTML = html;
+      mazeGen++;
+      /* ANIM: fresh maze, fresh motion state (stale positions would
+         jump the run-cycle accumulators). Pending maze timers are
+         cleared so they never touch the new maze. */
+      heroAnim = _newAnim();
+      pxAnim = _newAnim();
+      foxAnim = {};
+      lastAnimNow = 0;
+      if (denGlowTimer) { try { clearTimeout(denGlowTimer); } catch (e) { /* ignore */ } denGlowTimer = 0; }
+      for (var fk in mazeFlashTimers) {
+        try { clearTimeout(mazeFlashTimers[fk]); } catch (e) { /* ignore */ }
+      }
+      mazeFlashTimers = {};
       /* Phoenix FX: halo + burst + ember pool. The halo is appended
          BEFORE the seeds (and carries no z-index) so the seed dots
          always paint above the glow; the burst/embers are transient
@@ -171003,6 +171435,15 @@ var PhoenixPeckGame = (function () {
       burstEl = document.createElement('div');
       burstEl.className = 'pp-burst';
       mazeEl.appendChild(burstEl);
+      /* ANIM: respawn poof node (one reused <img>; the pp-poof frame
+         is used when the art worker has delivered it, otherwise the
+         shared burst flash covers the same tile). */
+      poofEl = document.createElement('img');
+      poofEl.className = 'pp-poof';
+      poofEl.alt = '';
+      poofEl.draggable = false;
+      poofEl.style.display = 'none';
+      mazeEl.appendChild(poofEl);
       emberPool = [];
       for (var ei = 0; ei < 10; ei++) {
         var em = document.createElement('div');
@@ -171057,8 +171498,21 @@ var PhoenixPeckGame = (function () {
   function _removeSeed(x, y) {
     try {
       var el = seedEls[x + ',' + y];
-      if (el && el.parentNode) el.parentNode.removeChild(el);
+      if (!el) return;
       delete seedEls[x + ',' + y];
+      /* ANIM: the seed pops (scales up + fades) instead of vanishing
+         in one frame. Removal is delayed 180ms (260ms for the golden
+         seed) and guarded by mazeGen, so a maze rebuild in the window
+         never removes a seed from the new maze. */
+      var gen = mazeGen;
+      var golden = !!(el.classList && el.classList.contains('pp-golden'));
+      if (el.classList) el.classList.add(golden ? 'pp-seed-pop-gold' : 'pp-seed-pop');
+      setTimeout(function () {
+        try {
+          if (gen !== mazeGen) return;
+          if (el.parentNode) el.parentNode.removeChild(el);
+        } catch (e) { /* ignore */ }
+      }, golden ? 260 : 180);
     } catch (e) { /* best-effort */ }
   }
 
@@ -171092,14 +171546,33 @@ var PhoenixPeckGame = (function () {
     } catch (e) { /* best-effort */ }
   }
 
+  /* Generic restart-safe transient class: re-adding a class that is
+     already present is a DOM no-op, so a peck fired while the previous
+     peck is still running would never replay. Remove + reflow first. */
+  function _popEl(key, el, cls, ms) {
+    try {
+      if (!el || !el.classList) return;
+      if (popElTimers[key]) { try { clearTimeout(popElTimers[key]); } catch (e) { /* ignore */ } }
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+      popElTimers[key] = setTimeout(function () {
+        try { if (el && el.classList) el.classList.remove(cls); } catch (e) { /* ignore */ }
+      }, ms);
+    } catch (e) { /* best-effort */ }
+  }
+
   function _popHero(cls, ms) {
     try {
-      if (!heroEl || !heroEl.classList) return;
-      if (popTimers[cls]) { try { clearTimeout(popTimers[cls]); } catch (e) { /* ignore */ } }
-      heroEl.classList.add(cls);
-      popTimers[cls] = setTimeout(function () {
-        try { if (heroEl && heroEl.classList) heroEl.classList.remove(cls); } catch (e) { /* ignore */ }
-      }, ms);
+      if (!heroEl) return;
+      _popEl('hero:' + cls, heroEl, cls, ms);
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _popFox(foxId, cls, ms) {
+    try {
+      var el = foxEls[foxId];
+      if (el) _popEl('fox:' + foxId + ':' + cls, el, cls, ms);
     } catch (e) { /* best-effort */ }
   }
 
@@ -171139,12 +171612,260 @@ var PhoenixPeckGame = (function () {
     } catch (e) { /* best-effort */ }
   }
 
+  /* --- ANIM helpers: frame probing, distance-based cycles, mood,
+     poofs, flashes. All class writes are guarded (classList.toggle
+     with a boolean is a no-op when the state is unchanged; src swaps
+     only when the value differs), so the per-frame render loop never
+     writes unguarded values. --- */
+
+  function _probeFrames(id, list) {
+    try {
+      var now = Date.now();
+      if (framesProbedAt[id] && now - framesProbedAt[id] < 15000) return;
+      framesProbedAt[id] = now;
+      if (!list || !list.length) return;
+      var pending = list.length, failed = false;
+      for (var i = 0; i < list.length; i++) {
+        (function (src) {
+          var im = new Image();
+          im.onload = function () {
+            pending--;
+            if (pending === 0 && !failed) framesReady[id] = true;
+          };
+          im.onerror = function () { failed = true; pending--; };
+          im.src = src;
+        })(list[i]);
+      }
+    } catch (e) { /* best-effort: frames stay unavailable, CSS fallback runs */ }
+  }
+
+  function _ensureFrames() {
+    _probeFrames('hero', FRAMES.hero);
+    _probeFrames('phoenix', FRAMES.phoenix);
+    _probeFrames('poof', [FRAMES.poof]);
+    var ids = ['rusty', 'sly', 'willa', 'dash'];
+    for (var i = 0; i < ids.length; i++) _probeFrames(ids[i], FRAMES[ids[i]]);
+  }
+
+  /* Advance a run cycle by DISTANCE moved (tiles): one full cycle per
+     tile for the chicken (4 frames) and per tile for a fox/phoenix
+     (3 frames). The rate therefore follows the actual speed — phoenix
+     1.4x cycles faster, fleeing foxes 0.6x cycle slower — with no
+     timer and no knowledge of the engine's multipliers. Returns the
+     tiles moved this call. */
+  function _animStep(anim, x, y, framesPerTile, nFrames) {
+    var d = 0;
+    try {
+      if (anim.lastX === null || anim.lastX === undefined) {
+        anim.lastX = x; anim.lastY = y; anim.lastD = 0;
+        return 0;
+      }
+      var dx = x - anim.lastX, dy = y - anim.lastY;
+      d = Math.sqrt(dx * dx + dy * dy);
+      anim.lastX = x; anim.lastY = y;
+      anim.lastD = d;
+      if (d <= 0) return 0;
+      anim.acc += d;
+      var step = 1 / framesPerTile;
+      var guard = 0;
+      while (anim.acc >= step && guard++ < 8) {
+        anim.acc -= step;
+        anim.frame = (anim.frame + 1) % nFrames;
+      }
+    } catch (e) { /* best-effort */ }
+    return d;
+  }
+
+  /* Measured run-cycle rate for the CSS fallback (used only when the
+     run frames are missing): tiles/sec measured from the rendered
+     positions over engine time, smoothed, written to a CSS variable
+     only when it moves >10% — so the fallback bob/flutter also runs
+     faster as the phoenix and slower for fleeing foxes. One bob cycle
+     per tile, clamped to a sane range. */
+  function _animRunDur(anim, el, varName, dtMs) {
+    try {
+      if (!el || !el.style || !dtMs || dtMs <= 0) return;
+      var d = anim.lastD || 0;
+      if (d <= 0) return;
+      var inst = d / (dtMs / 1000);
+      /* Teleport/jump guard: no real mover exceeds ~11 tiles/s
+         (phoenix 10.77), so a larger reading is a position jump
+         (form switch, respawn), never speed — clamp it out of the
+         EMA instead of letting one bad sample pin the rate. */
+      if (inst > 15) inst = 15;
+      anim.speed = anim.speed ? (anim.speed * 0.75 + inst * 0.25) : inst;
+      if (anim.speed <= 0) return;
+      var dur = 1 / anim.speed;
+      if (dur < 0.06) dur = 0.06;
+      if (dur > 0.35) dur = 0.35;
+      var prev = anim.runDur || 0;
+      if (!prev || Math.abs(dur - prev) / prev > 0.1) {
+        anim.runDur = dur;
+        el.style.setProperty(varName, dur.toFixed(3) + 's');
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* Pippa's mood: idle look-around after 2s stopped, scared flinch
+     while an active fox is within 2 tiles (never while phoenix — then
+     SHE is the hunter). Both are guarded toggles: the class only
+     changes when the computed state changes. */
+  function _animHeroMood(st) {
+    try {
+      if (!heroEl || !heroEl.classList || !st.hero) return;
+      var playing = st.phase === 'playing';
+      var moving = !!st.hero.moving;
+      if (playing && moving) heroAnim.lastMoveAt = st.now;
+      var idle = playing && !st.phoenix && !moving && st.now - (heroAnim.lastMoveAt || 0) > 2000;
+      if (idle !== heroAnim.idle) {
+        heroAnim.idle = idle;
+        heroEl.classList.toggle('pp-idle', idle);
+      }
+      var scared = false;
+      if (playing && !st.phoenix) {
+        for (var i = 0; i < st.foxes.length; i++) {
+          var f = st.foxes[i];
+          if (f.state !== 'active') continue;
+          var dx = f.x - st.hero.x, dy = f.y - st.hero.y;
+          if (dx * dx + dy * dy < 4) { scared = true; break; }
+        }
+      }
+      if (scared !== heroAnim.scared) {
+        heroAnim.scared = scared;
+        heroEl.classList.toggle('pp-scared', scared);
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* Per-fox animation: run frames (or CSS lean + bob fallback),
+     sniff / sprint state classes, and a lean into each turn. */
+  function _animFox(st, f, img, dtNow) {
+    try {
+      if (!img || !img.classList) return;
+      var a = foxAnim[f.id];
+      if (!a) { a = foxAnim[f.id] = _newAnim(); }
+      var active = f.state === 'active';
+      var moved = false;
+      if (active && st.phase === 'playing') {
+        var before = a.lastX;
+        _animStep(a, f.x, f.y, 3, 3);
+        moved = (before !== null && a.lastD > 0.001);
+        if (moved) _animRunDur(a, img, '--pp-fox-run-dur', dtNow);
+      } else {
+        a.lastX = f.x; a.lastY = f.y; a.lastD = 0;
+      }
+      /* Run frames when the set loaded; otherwise the CSS fallback
+         below. Restore the base art whenever the fox is not actively
+         running (den, waiting in ambush, sniffing, winding up). */
+      if (framesReady[f.id] && active && moved) {
+        var want = FRAMES[f.id][a.frame];
+        try { if (img.getAttribute('src') !== want) img.src = want; } catch (e) { /* ignore */ }
+      } else if (framesReady[f.id]) {
+        try { if (img.getAttribute('src') !== f.art) img.src = f.art; } catch (e) { /* ignore */ }
+      }
+      img.classList.toggle('pp-running', !framesReady[f.id] && active && moved);
+      img.classList.toggle('pp-sniffing', !!f.sniffing);
+      img.classList.toggle('pp-sprinting', !!f.sprinting);
+      /* Lean into a turn: a short tilt toward the new heading. */
+      if (a.prevDir && f.dir !== a.prevDir && moved) {
+        var order = ['up', 'right', 'down', 'left'];
+        var diff = (order.indexOf(f.dir) - order.indexOf(a.prevDir) + 4) % 4;
+        if (diff === 1 || diff === 3) {
+          try { img.style.setProperty('--pp-tilt', (diff === 1 ? 10 : -10) + 'deg'); } catch (e) { /* ignore */ }
+          if (a.turnTimer) { try { clearTimeout(a.turnTimer); } catch (e) { /* ignore */ } }
+          img.classList.remove('pp-turning');
+          void img.offsetWidth;
+          img.classList.add('pp-turning');
+          (function (el, anim) {
+            anim.turnTimer = setTimeout(function () {
+              try { if (el && el.classList) el.classList.remove('pp-turning'); } catch (e) { /* ignore */ }
+            }, 220);
+          })(img, a);
+        }
+      }
+      a.prevDir = f.dir;
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* Timed maze class (celebration wash, den glow, flashes, shake):
+     restart-safe, removed after ms. */
+  function _mazeFlash(cls, ms) {
+    try {
+      if (!mazeEl || !mazeEl.classList) return;
+      if (mazeFlashTimers[cls]) { try { clearTimeout(mazeFlashTimers[cls]); } catch (e) { /* ignore */ } }
+      mazeEl.classList.remove(cls);
+      void mazeEl.offsetWidth;
+      mazeEl.classList.add(cls);
+      mazeFlashTimers[cls] = setTimeout(function () {
+        try { if (mazeEl && mazeEl.classList) mazeEl.classList.remove(cls); } catch (e) { /* ignore */ }
+      }, ms);
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* Respawn poof: the poof frame (when delivered) or the shared burst
+     flash at the den tile, a pop scale on the fox itself, and the den
+     glowing while it emerges. */
+  function _foxPoof(foxId) {
+    try {
+      var img = foxEls[foxId];
+      if (!img) return;
+      if (framesReady.poof && poofEl) {
+        try {
+          if (poofEl.getAttribute('src') !== FRAMES.poof) poofEl.src = FRAMES.poof;
+          poofEl.style.left = img.style.left;
+          poofEl.style.top = img.style.top;
+          poofEl.style.display = '';
+        } catch (e) { /* ignore */ }
+        poofEl.classList.remove('pp-poof-go');
+        void poofEl.offsetWidth;
+        poofEl.classList.add('pp-poof-go');
+      } else {
+        try {
+          var data = _resolve(DATA, 'PhoenixPeckData');
+          var cols = data ? data.COLS : 19, rows = data ? data.ROWS : 21;
+          var l = parseFloat(img.style.left), t = parseFloat(img.style.top);
+          if (isFinite(l) && isFinite(t)) _burstAt(l * cols / 100 + 0.5, t * rows / 100 + 0.5);
+        } catch (e) { /* ignore */ }
+      }
+      _popFox(foxId, 'pp-poof', 450);
+      if (mazeEl && mazeEl.classList) {
+        mazeEl.classList.add('pp-den-glow');
+        if (denGlowTimer) { try { clearTimeout(denGlowTimer); } catch (e) { /* ignore */ } }
+        denGlowTimer = setTimeout(function () {
+          try { if (mazeEl && mazeEl.classList) mazeEl.classList.remove('pp-den-glow'); } catch (e) { /* ignore */ }
+        }, 650);
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _celebrateFX() {
+    try {
+      var hs = engine ? engine.state() : null;
+      if (hs && hs.hero) _burstAt(hs.hero.x, hs.hero.y);
+      _popHero('pp-happy-hop', 900);
+      _mazeFlash('pp-celebrate', 900);
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _gameOverFX() {
+    try {
+      _mazeFlash('pp-gameover-flash', 650);
+      _mazeFlash('pp-shake', 350);
+    } catch (e) { /* best-effort */ }
+  }
+
   /* --- render --- */
   function render() {
     try {
       if (!engine) return;
       var st = engine.state();
       var data = _resolve(DATA, 'PhoenixPeckData');
+      /* ANIM: engine-time delta between renders, for the measured
+         run-cycle rate (CSS fallback). Engine time freezes while
+         paused, so dtNow is 0 there and nothing advances. */
+      var dtNow = 0;
+      if (lastAnimNow && st.now > lastAnimNow) dtNow = st.now - lastAnimNow;
+      lastAnimNow = st.now;
       var scoreEl = _el('ppScoreChip');
       if (scoreEl) scoreEl.textContent = String(st.score);
       var bestEl = _el('ppBestChip');
@@ -171171,14 +171892,65 @@ var PhoenixPeckGame = (function () {
         }
       }
       if (heroEl && st.hero) {
-        /* Phoenix form: swap the art while transformed. */
+        /* Phoenix form: swap the art while transformed. When the run /
+           flap frames have loaded, the sprite cycles through them by
+           DISTANCE moved (see _animStep); otherwise the base art stays
+           and the CSS flap / run-bob carries the motion. */
         var wantPhoenix = !!st.phoenix;
         var wantSrc = wantPhoenix ? data.PHOENIX.art : data.HERO.art;
+        /* ANIM: the run cycle advances by DISTANCE moved whether or
+           not the frames exist — the measured rate (--pp-run-dur)
+           drives the CSS fallback bob/flutter, and the frame index
+           drives the src swap when frames are loaded. Stopped, the
+           sprite returns to its base art (standing pose / wings
+           spread); a stopped phoenix keeps the CSS flap instead of
+           freezing on one flap frame (see pp-phoenix-frames below). */
+        if (st.hero.moving && st.phase === 'playing') {
+          if (wantPhoenix) {
+            _animStep(pxAnim, st.hero.x, st.hero.y, 3, 3);
+            _animRunDur(pxAnim, heroEl, '--pp-run-dur', dtNow);
+            if (framesReady.phoenix) wantSrc = FRAMES.phoenix[pxAnim.frame];
+          } else {
+            _animStep(heroAnim, st.hero.x, st.hero.y, 4, 4);
+            _animRunDur(heroAnim, heroEl, '--pp-run-dur', dtNow);
+            if (framesReady.hero) wantSrc = FRAMES.hero[heroAnim.frame];
+          }
+          /* ANIM: keep the INACTIVE form's animator synced to the
+             current position, so a form switch never sees a stale
+             multi-tile jump (the anim-diag run proved the stale jump
+             spiked the measured rate to the clamp floor at phoenix
+             start). Same for a respawn: the else branch below syncs
+             both while the hero is not playing. */
+          var idleAnim = wantPhoenix ? heroAnim : pxAnim;
+          idleAnim.lastX = st.hero.x; idleAnim.lastY = st.hero.y; idleAnim.lastD = 0;
+          idleAnim.runDur = 0;
+          /* ANIM: also clear the idle animator's runDur — the CSS var
+             still holds the OUTGOING form's rate, and _animRunDur only
+             writes on a >10% change, so without this the var would stay
+             pinned at the phoenix rate after expiry (proven live: var
+             stayed 0.098s while the hero moved at chicken speed). With
+             runDur cleared, the first call after a form switch writes
+             the correct rate immediately. */
+        } else {
+          pxAnim.lastX = st.hero.x; pxAnim.lastY = st.hero.y; pxAnim.lastD = 0;
+          heroAnim.lastX = st.hero.x; heroAnim.lastY = st.hero.y; heroAnim.lastD = 0;
+        }
         try {
           if (heroEl.getAttribute('src') !== wantSrc) heroEl.src = wantSrc;
         } catch (e) { /* best-effort */ }
         _placeEntity(heroEl, st.hero.x, st.hero.y, _dirAngle(st.hero.dir));
-        if (heroEl.classList) heroEl.classList.toggle('pp-phoenix', wantPhoenix);
+        if (heroEl.classList) {
+          heroEl.classList.toggle('pp-phoenix', wantPhoenix);
+          /* Flap frames on: the squash-and-bob CSS flap is dropped
+             (the frames ARE the flap) — but only while moving; a
+             stopped phoenix keeps the CSS flap so it never freezes
+             mid-flap. The flame flicker stays either way. */
+          heroEl.classList.toggle('pp-phoenix-frames', wantPhoenix && !!framesReady.phoenix && !!st.hero.moving && st.phase === 'playing');
+          /* CSS fallback run bob/flutter: only when no run frames
+             exist AND the chicken is actually moving. */
+          heroEl.classList.toggle('pp-running', !wantPhoenix && !framesReady.hero && !!st.hero.moving && st.phase === 'playing');
+        }
+        _animHeroMood(st);
         /* Phoenix FX: halo follows the hero; in the last 2s the fire
            visibly dies (fading class) so the player sees the power
            ending; embers trail while it flies. */
@@ -171212,6 +171984,7 @@ var PhoenixPeckGame = (function () {
           img.classList.toggle('pp-in-den', f.state === 'den');
           img.classList.toggle('pp-fleeing', !!st.phoenix && f.state === 'active');
         }
+        _animFox(st, f, img, dtNow);
       }
       for (var id in foxEls) {
         if (foxEls.hasOwnProperty(id) && !shown[id]) foxEls[id].style.display = 'none';
@@ -171242,6 +172015,9 @@ var PhoenixPeckGame = (function () {
         if (!ev || !ev.type) continue;
         if (ev.type === 'eat') {
           _removeSeed(ev.x, ev.y);
+          /* ANIM: Pippa pecks as she eats (quick dip; restart-safe so
+             rapid eating replays it every seed). */
+          _popHero('pp-pecking', 260);
           var nowMs = Date.now();
           if (nowMs - lastEatSfxAt > 70) {
             lastEatSfxAt = nowMs;
@@ -171261,7 +172037,7 @@ var PhoenixPeckGame = (function () {
           _toast('PHOENIX! Chase the foxes!');
         } else if (ev.type === 'fox-caught') {
           _sfx('foxcaught');
-          _toast('+' + ev.points + '! Fox ' + (ev.chain || 1) + ' of 4!');
+          _toast('+' + ev.points + '! Fox ' + Math.min(ev.chain || 1, 4) + ' of 4!');
           /* Catch burst at the fox's tile (its element still shows the
              pre-teleport position: events run before render) + swoop. */
           try {
@@ -171275,15 +172051,41 @@ var PhoenixPeckGame = (function () {
             }
           } catch (e) { /* best-effort */ }
           _popHero('pp-swoop', 400);
+          /* ANIM: the caught fox spins dizzily as it is sent back to
+             the den (it teleports there the same tick, so the spin
+             reads in the den). */
+          if (ev.fox) _popFox(ev.fox, 'pp-dizzy', 750);
+        } else if (ev.type === 'fox-respawn' || ev.type === 'fox-released') {
+          /* ANIM: poof + den glow as the fox emerges from the den. */
+          if (ev.fox) _foxPoof(ev.fox);
         } else if (ev.type === 'phoenix-end') {
           _toast('Back to chicken — run!');
+          /* ANIM: gentle settle as the art swaps back to the chicken,
+             instead of an instant pop. */
+          _popHero('pp-reverting', 450);
         } else if (ev.type === 'bonus-spawn') {
           _toast('A treat appeared in the clearing!');
+          /* ANIM: the bonus pops in (scale) when it appears. */
+          if (bonusEl) _popEl('bonus', bonusEl, 'pp-bonus-appear', 350);
         } else if (ev.type === 'bonus-eaten') {
           _sfx('bonus');
           _toast('+' + ev.points + '!');
+          /* ANIM: catch-style burst at the bonus tile (the element is
+             hidden on the next render, so burst before that). */
+          try {
+            if (bonusEl && burstEl) {
+              burstEl.style.left = bonusEl.style.left;
+              burstEl.style.top = bonusEl.style.top;
+              burstEl.classList.remove('pp-burst-go');
+              void burstEl.offsetWidth;
+              burstEl.classList.add('pp-burst-go');
+            }
+          } catch (e) { /* best-effort */ }
         } else if (ev.type === 'caught') {
           _sfx('caught');
+          /* ANIM: red edge flash + Pippa flinch on the catch. */
+          _mazeFlash('pp-caught-flash', 400);
+          _popHero('pp-flinch', 300);
         } else if (ev.type === 'level-clear') {
           _sfx('clear');
           _onStageClear();
@@ -171325,6 +172127,9 @@ var PhoenixPeckGame = (function () {
     try {
       var st = _recordRun(true);
       if (!st) return;
+      /* ANIM: celebration burst + happy hop + gold wash across the
+         maze, BEFORE the sheet (the sheet covers the maze). */
+      _celebrateFX();
       var sm = _saveMod();
       var stars = 1;
       try {
@@ -171338,7 +172143,14 @@ var PhoenixPeckGame = (function () {
       if (bestEl) bestEl.textContent = 'Best: ' + (profile ? profile.highScore : st.score);
       var nextBtn = _el('ppNextBtn');
       if (nextBtn) nextBtn.textContent = (st.level >= 100) ? 'Finish!' : 'Next stage';
-      _show('ppClearSheet', true);
+      /* ANIM: the clear sheet waits 600ms so the celebration reads
+         instead of being hidden behind the sheet the same frame. The
+         game is already over (phase 'clear'); no input is taken in
+         the window. Guarded by sheetToken (see _hideAllSheets). */
+      var tok = sheetToken;
+      setTimeout(function () {
+        try { if (tok === sheetToken) _show('ppClearSheet', true); } catch (e) { /* ignore */ }
+      }, 600);
       screen = 'clear';
       render();
     } catch (e) { _log(e); }
@@ -171350,11 +172162,19 @@ var PhoenixPeckGame = (function () {
       runRecorded = true;
       var st = _recordRun(false);
       if (!st) return;
+      /* ANIM: dramatic dark-red flash + maze shake, before the sheet. */
+      _gameOverFX();
       var overScore = _el('ppOverScore');
       if (overScore) overScore.textContent = 'Score: ' + st.score + ' · Stage ' + st.level;
       var overBest = _el('ppOverBest');
       if (overBest) overBest.textContent = 'Best: ' + (profile ? profile.highScore : st.score);
-      _show('ppOverSheet', true);
+      /* ANIM: the over sheet waits 500ms so the flash + shake read
+         instead of being hidden behind the sheet the same frame.
+         Guarded by sheetToken (see _hideAllSheets). */
+      var tok = sheetToken;
+      setTimeout(function () {
+        try { if (tok === sheetToken) _show('ppOverSheet', true); } catch (e) { /* ignore */ }
+      }, 500);
       screen = 'gameover';
       render();
     } catch (e) { _log(e); }
@@ -171363,9 +172183,14 @@ var PhoenixPeckGame = (function () {
   function _onComplete() {
     try {
       var st = engine.state();
+      /* ANIM: same celebration as a stage clear. */
+      _celebrateFX();
       var scoreEl = _el('ppCompleteScore');
       if (scoreEl) scoreEl.textContent = 'Final score: ' + st.score;
-      _show('ppCompleteSheet', true);
+      var tok = sheetToken;
+      setTimeout(function () {
+        try { if (tok === sheetToken) _show('ppCompleteSheet', true); } catch (e) { /* ignore */ }
+      }, 600);
       screen = 'complete';
       render();
     } catch (e) { _log(e); }
@@ -171469,6 +172294,9 @@ var PhoenixPeckGame = (function () {
       engine.start();
       runRecorded = false;
       _buildMaze();
+      _ensureFrames(); /* ANIM: (re-)probe run/flap/poof frames; a set
+        that failed earlier is retried here, so art landing mid-session
+        is picked up on the next stage start. */
       _hideAllSheets();
       screen = 'playing';
       _sfx('click');
@@ -171646,6 +172474,7 @@ var PhoenixPeckGame = (function () {
         _syncSoundBtn();
       });
       _bindInput();
+      _ensureFrames(); /* ANIM: probe run/flap/poof frames (see FRAMES). */
       return true;
     } catch (e) {
       _log(e);
