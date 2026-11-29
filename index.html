@@ -990,6 +990,73 @@ body {
   display: block;
 }
 
+/* Home footer (Nov 29, 2026): game guides + About / Contact / Privacy
+   + Settings at the bottom of the HOME screen only. In-flow flex child
+   of #ph-home after #ph-home-done: it sits above the 50px home ad strip
+   (the 98px bottom padding keeps it clear) and is hidden with #ph-home
+   during gameplay. Links are 14px, wrapping rows, with generous
+   vertical padding so each is an easy phone tap — no tiny text. */
+.ph-home-footer {
+  flex: 0 0 auto;
+  margin-top: 18px;
+  padding: 14px 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.92);
+  text-align: center;
+}
+
+.ph-home-footer-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.ph-home-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 20px;
+}
+
+.ph-home-footer-links a {
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 7px 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ph-home-footer-site {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ph-home-footer-settings {
+  appearance: none;
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 7px 2px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ph-home-footer-copy {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ph-home.ph-editing .ph-app-icon {
     animation: none;
@@ -20925,6 +20992,35 @@ button.mr-setup-preview:focus-visible {
 <!-- End BidVertiser code --></div></div>
         </div>
         <button type="button" id="ph-home-done" class="ph-home-done">Done</button>
+        <!-- HOME FOOTER (Nov 29, 2026): game guides + About / Contact /
+             Privacy + Settings, at the bottom of the HOME screen only.
+             In-flow flex child of #ph-home, after #ph-home-done, so it
+             sits above the 50px home ad strip (the 98px bottom padding
+             keeps it clear) and is never shown during gameplay
+             (#ph-home is hidden then). Guide / About links are real
+             <a href> to the AdSense pages; Settings is a button that
+             opens the in-app panel via PhoneShell.openApp('settings')
+             (see onHomeClick in shell.js). -->
+        <footer id="ph-home-footer" class="ph-home-footer" aria-label="Site links">
+          <p class="ph-home-footer-title">Game Guides</p>
+          <nav class="ph-home-footer-links" aria-label="Game guides">
+            <a href="/games/block-zen.html">Block Zen</a>
+            <a href="/games/virtual-pet.html">Virtual Pet</a>
+            <a href="/games/chicken-chasers.html">Chicken Chasers</a>
+            <a href="/games/floor-is-lava.html">Floor Is Lava</a>
+            <a href="/games/tycoon-town.html">Tycoon Town</a>
+            <a href="/games/tic-tac-toe.html">Tic-Tac-Toe</a>
+            <a href="/games/chess-quest.html">Chess Quest</a>
+            <a href="/games/kindlekeep.html">Kindlekeep</a>
+          </nav>
+          <nav class="ph-home-footer-links ph-home-footer-site" aria-label="About JMF Games">
+            <a href="/about.html">About</a>
+            <a href="/contact.html">Contact</a>
+            <a href="/privacy.html">Privacy</a>
+            <button type="button" id="ph-home-footer-settings" class="ph-home-footer-settings">Settings</button>
+          </nav>
+          <p class="ph-home-footer-copy">&copy; 2026 JMF Games</p>
+        </footer>
       </main>
       <section id="app-angrymonkeys" class="ph-app" aria-label="Angry Monkeys"></section>
       <section id="app-blockfall" class="ph-app" aria-label="Blockfall"></section>
@@ -23320,6 +23416,27 @@ if (typeof window !== 'undefined') {
     var done = findUp(target, function (el) { return el.id === 'ph-home-done'; });
     if (done) {
       exitEditMode();
+      return;
+    }
+    /* HOME FOOTER (Nov 29, 2026): taps inside #ph-home-footer. In edit
+       mode any footer tap just exits edit mode (and a link tap must not
+       navigate away mid-reorder). Otherwise the Settings button opens
+       the in-app settings panel via window.PhoneShell.openApp; the
+       guide / About / Contact / Privacy links are real <a href> and
+       navigate on their own. */
+    var footer = findUp(target, function (el) { return el.id === 'ph-home-footer'; });
+    if (footer) {
+      if (editMode) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        exitEditMode();
+        return;
+      }
+      var footerSettings = findUp(target, function (el) { return el.id === 'ph-home-footer-settings'; });
+      if (footerSettings) {
+        try {
+          if (typeof window !== 'undefined' && window.PhoneShell && typeof window.PhoneShell.openApp === 'function') window.PhoneShell.openApp('settings');
+        } catch (e) { /* settings open is best-effort */ }
+      }
       return;
     }
     var icon = findUp(target, isIconEl);
@@ -33307,6 +33424,20 @@ var BZSettings = (function () {
       _guideLinks.appendChild(_al(_guides[_gi][0], _guides[_gi][1]));
     }
     body.appendChild(_guideLinks);
+    /* HOME FOOTER (Nov 29, 2026): a Settings row at the end of the
+       About panel, so the About page's own footer reaches Settings too.
+       Same guarded window.PhoneShell.openApp('settings') path as the
+       home footer's Settings button. */
+    var _settingsRow = _el('p', 'bz-about-text');
+    var _settingsBtn = _el('button', 'bz-theme-btn', 'Open Settings');
+    _settingsBtn.type = 'button';
+    _settingsBtn.addEventListener('click', function () {
+      try {
+        if (typeof window !== 'undefined' && window.PhoneShell && typeof window.PhoneShell.openApp === 'function') window.PhoneShell.openApp('settings');
+      } catch (e) { /* settings open is best-effort */ }
+    });
+    _settingsRow.appendChild(_settingsBtn);
+    body.appendChild(_settingsRow);
   }
 
   // ------------------------------------------------------------------ boot
