@@ -19214,6 +19214,471 @@ button.mr-setup-preview:focus-visible {
 }
 .tp-trade-pet.tp-trade-get .tp-trade-pet-img { animation: tp-sniff 1s ease-in-out infinite; }
 </style>
+<style>
+/* source: pp-game.css */
+/* Chicken Chasers — maze, HUD, D-pad, sheets, splash.
+   Phone-first (360-430px). All motion is transform/opacity only. */
+
+.ph-splash--chickenchasers {
+  background: linear-gradient(160deg, #7c2d12 0%, #b45309 45%, #78350f 100%);
+}
+.ph-splash--chickenchasers .ph-splash-game { color: #fde68a; }
+.ph-splash--chickenchasers .ph-splash-tag {
+  color: #fef3c7;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: normal;
+}
+/* Splash credit line on the Chicken Chasers splash only (per Jesse's
+   explicit instruction). Prominent: same weight/size as the tag, gold. */
+.ph-splash--chickenchasers .ph-splash-credit {
+  color: #fde68a;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 10px;
+  padding: 0 18px;
+}
+
+.pp-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  /* Clear the 48px shell status bar, which overlays the top of the
+     screen — same treatment as the other games in this shell (Solitaire
+     pattern). Without this the live clock prints over the game title. */
+  padding-top: 48px;
+  background: linear-gradient(180deg, #2b1608 0%, #451a03 55%, #2b1608 100%);
+  color: #fefce8;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.pp-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+.pp-title {
+  font-size: 19px;
+  font-weight: 800;
+  margin: 0;
+  color: #fde68a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pp-score {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.pp-chip {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  color: #fefce8;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pp-chip.pp-best { color: #fde68a; }
+.pp-iconbtn {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.75);
+  color: #7c2d12;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.pp-iconbtn.pp-off { opacity: 0.45; }
+
+/* Narrow header (CC-2): at <=390px the 19px title + two score chips +
+   three 32px buttons do not fit ("Chicken Ch…" at 360, worse at 320),
+   so shrink the title and tighten the controls. At <=340px the title
+   drops to 14px. */
+/* Header wrap (title-ellipsis fix): even shrunk, a 4-digit score left
+   the title at ZERO slack at 390 and ellipsized it at 360 (5px short),
+   320 (22px short), and a 5-digit score at 430 (14px short) — and a
+   normal Stage 1 game passes 1000 points quickly (194 seeds), so the
+   title WILL become "Chicken Ch…" mid-game. Shrinking further would
+   make the title unreadable, so at <=430px the topbar wraps: the title
+   takes its own full-width row (never squeezed, never ellipsized at
+   any score length) and the score/best chips + Pause/Music/Sound
+   buttons share row 2 (5-digit chips + 3 buttons need ~230px at 320,
+   vs 304px available). Trade-off: the header grows by one row
+   (~30px) at phone widths, so the height-aware maze renders ~30px
+   shorter at short viewports; the maze still fits its wrap and clears
+   the D-pad (verified by the fit geometry asserts). Above 430px the
+   single row stays, where a 5-digit score + best still fit. */
+@media (max-width: 430px) {
+  .pp-topbar { flex-wrap: wrap; }
+  .pp-title { flex: 1 1 100%; }
+}
+@media (max-width: 390px) {
+  .pp-topbar { gap: 4px; padding: 6px 8px 2px; }
+  .pp-title { font-size: 16px; }
+  .pp-chip { padding: 3px 6px; font-size: 12px; }
+  .pp-iconbtn { width: 28px; height: 28px; font-size: 13px; }
+}
+@media (max-width: 340px) {
+  .pp-title { font-size: 14px; }
+  .pp-iconbtn { width: 26px; height: 26px; }
+}
+
+.pp-hud {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pp-hud-item { white-space: nowrap; }
+.pp-hud-item#ppLivesChip { letter-spacing: 1px; }
+.pp-phoenix-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* The display:flex above overrides the UA's [hidden] rule, so without
+   this the phoenix bar shows a full orange bar with no seconds while
+   the phoenix is INACTIVE — and stale values (e.g. 11% + "1s") after
+   expiry, since the render loop only writes fill/secs while active. */
+.pp-phoenix-wrap[hidden] { display: none; }
+.pp-phoenix-label {
+  color: #fdba74;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.pp-phoenix-bar {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.pp-phoenix-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ea580c, #fde68a);
+  border-radius: 999px;
+}
+.pp-phoenix-secs {
+  color: #fde68a;
+  font-size: 13px;
+  min-width: 20px;
+  text-align: right;
+}
+
+.pp-maze-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  touch-action: none;
+  /* Size containment so the maze below can size itself against this
+     wrap's height (100cqh) and shrink instead of overflowing at short
+     viewports. The wrap's own size comes from flex layout, not content,
+     so containment changes nothing about its sizing. */
+  container-type: size;
+}
+.pp-maze {
+  position: relative;
+  /* Fallback first (no container-query support): width-driven as shipped.
+     Then the height-aware width: the maze is 19 wide x 21 tall, so it
+     must fit both the wrap width AND the wrap height — at 360x568 the
+     height is the binding constraint, and without this the maze
+     overflows the wrap once the header + D-pad reserves are added. */
+  width: 100%;
+  width: min(100%, 380px, calc(100cqh * 19 / 21));
+  max-width: 380px;
+  aspect-ratio: 19 / 21;
+  background: #1c0f04;
+  border: 2px solid #92400e;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pp-wall {
+  position: absolute;
+  background: linear-gradient(145deg, #b45309, #78350f);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(254, 215, 170, 0.25);
+}
+.pp-den {
+  position: absolute;
+  background: #3f2d20;
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.5);
+  border-radius: 3px;
+}
+.pp-seed {
+  position: absolute;
+  pointer-events: none;
+}
+.pp-seed::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  height: 26%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fcd34d;
+  box-shadow: 0 0 4px rgba(252, 211, 77, 0.7);
+}
+.pp-seed.pp-golden::after {
+  width: 62%;
+  height: 62%;
+  background: radial-gradient(circle at 35% 35%, #fef9c3, #f59e0b 65%, #b45309);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+  animation: pp-golden-pulse 1.2s ease-in-out infinite;
+}
+@keyframes pp-golden-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  50% { transform: translate(-50%, -50%) scale(1.18); opacity: 0.85; }
+}
+.pp-entity {
+  position: absolute;
+  width: 5.263%;
+  height: 4.762%;
+  object-fit: cover;
+  border-radius: 28%;
+  pointer-events: none;
+  will-change: left, top, transform;
+  z-index: 3;
+}
+.pp-hero {
+  z-index: 5;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.pp-hero.pp-phoenix {
+  filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.95)) drop-shadow(0 0 14px rgba(234, 88, 12, 0.8));
+}
+.pp-fox { z-index: 4; }
+.pp-fox.pp-in-den { animation: pp-bob 1.1s ease-in-out infinite; }
+@keyframes pp-bob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -3px; }
+}
+.pp-fox.pp-fleeing {
+  filter: saturate(0.6) brightness(1.1);
+}
+.pp-fox.pp-winding {
+  filter: brightness(1.25) saturate(1.4);
+  margin-top: 2px;
+}
+.pp-fox.pp-waiting {
+  outline: 2px dashed rgba(253, 230, 138, 0.7);
+  outline-offset: -2px;
+}
+.pp-fox.pp-lunging {
+  filter: brightness(1.2) saturate(1.5);
+}
+.pp-bonus {
+  z-index: 4;
+  animation: pp-bonus-bob 0.9s ease-in-out infinite;
+}
+@keyframes pp-bonus-bob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -2px; }
+}
+
+.pp-center-msg {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fde68a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.7), 0 0 18px rgba(245, 158, 11, 0.8);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pp-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 8;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fefce8;
+  border: 1px solid rgba(253, 230, 138, 0.5);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pp-dpad {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(2, 48px);
+  gap: 4px;
+  justify-content: center;
+  /* 56px indicator reserve (Solitaire pattern): the shell's home
+     indicator occupies the bottom 44px, and its hit target sits dead
+     center under the down button — without this reserve a tap on the
+     down button goes home mid-stage instead of moving the chicken. */
+  padding: 8px 0 calc(56px + env(safe-area-inset-bottom, 0px));
+}
+.pp-dpad-btn {
+  border-radius: 12px;
+  border: 2px solid rgba(253, 230, 138, 0.5);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fefce8;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pp-dpad-btn:active { background: rgba(253, 230, 138, 0.35); }
+.pp-dpad-btn[data-dir="up"] { grid-column: 2; grid-row: 1; }
+.pp-dpad-btn[data-dir="left"] { grid-column: 1; grid-row: 2; }
+.pp-dpad-btn[data-dir="down"] { grid-column: 2; grid-row: 2; }
+.pp-dpad-btn[data-dir="right"] { grid-column: 3; grid-row: 2; }
+
+.pp-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 10, 2, 0.88);
+  padding: 16px;
+}
+.pp-sheet[hidden] { display: none; }
+.pp-sheet-inner {
+  width: 100%;
+  max-width: 320px;
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: center;
+  background: #451a03;
+  border: 2px solid rgba(253, 230, 138, 0.5);
+  border-radius: 16px;
+  padding: 18px 16px;
+}
+.pp-select-inner { max-width: 340px; }
+.pp-menu-art img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 24%;
+  border: 3px solid rgba(253, 230, 138, 0.6);
+}
+.pp-sheet-title {
+  margin: 10px 0 4px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde68a;
+}
+.pp-sheet-sub {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: #fefce8;
+}
+.pp-sheet-how {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #fed7aa;
+}
+.pp-sheet-best, .pp-sheet-score {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.pp-sheet-stars {
+  margin: 0 0 8px;
+  font-size: 30px;
+  letter-spacing: 4px;
+  color: #fde68a;
+}
+.pp-btn {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid rgba(253, 230, 138, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fefce8;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pp-btn.pp-primary {
+  background: #f59e0b;
+  border-color: #fde68a;
+  color: #451a03;
+}
+.pp-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.pp-stage-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 2px 5px;
+  border-radius: 10px;
+  border: 2px solid rgba(253, 230, 138, 0.4);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fefce8;
+  cursor: pointer;
+}
+.pp-stage-btn.pp-current {
+  border-color: #fde68a;
+  background: rgba(245, 158, 11, 0.35);
+}
+.pp-stage-btn.pp-locked {
+  opacity: 0.45;
+  cursor: default;
+}
+.pp-stage-num {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.pp-stage-stars {
+  font-size: 10px;
+  letter-spacing: 0;
+  color: #fde68a;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+</style>
 </head>
 <body>
 <div id="ph-stage">
@@ -19347,6 +19812,12 @@ button.mr-setup-preview:focus-visible {
             <span class="ph-icon-label">Virtual Pet</span>
           </button>
           <!-- /VIRTUAL PET -->
+          <!-- CHICKEN CHASERS -->
+          <button type="button" class="ph-app-icon" data-app="chickenchasers" aria-label="Chicken Chasers">
+            <span class="ph-icon" style="background:linear-gradient(150deg,#f59e0b 0%,#b45309 100%)" aria-hidden="true"><img src="assets/phoenix-peck/icon.webp" alt=""></span>
+            <span class="ph-icon-label">Chicken Chasers</span>
+          </button>
+          <!-- /CHICKEN CHASERS -->
           <button type="button" class="ph-app-icon" data-app="oath" aria-label="The Summoner's Oath">
             <span class="ph-icon ph-icon-oath" aria-hidden="true"><svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="17" fill="none" stroke="#f5b301" stroke-width="3.5"/><circle cx="24" cy="24" r="11" fill="none" stroke="#ffe08a" stroke-width="1.5" opacity="0.7"/><path d="M24 14 L26.4 21 L34 21 L28 25.6 L30.2 33 L24 28.8 L17.8 33 L20 25.6 L14 21 L21.6 21 Z" fill="#f5b301" stroke="#fff7cc" stroke-width="1" stroke-linejoin="round"/><circle cx="24" cy="5" r="2" fill="#ffe08a"/><circle cx="41" cy="18" r="1.6" fill="#ffe08a"/><circle cx="7" cy="30" r="1.6" fill="#ffe08a"/></svg></span>
             <span class="ph-icon-label">The Summoner's Oath</span>
@@ -19422,6 +19893,9 @@ button.mr-setup-preview:focus-visible {
       <!-- VIRTUAL PET -->
       <section id="app-virtualpet" class="ph-app" aria-label="Virtual Pet"></section>
       <!-- /VIRTUAL PET -->
+      <!-- CHICKEN CHASERS -->
+      <section id="app-chickenchasers" class="ph-app" aria-label="Chicken Chasers"></section>
+      <!-- /CHICKEN CHASERS -->
       <section id="app-settings" class="ph-app" aria-label="Settings">
         <div class="ph-panel">
           <h1 class="ph-panel-title">Settings</h1>
@@ -19448,6 +19922,7 @@ button.mr-setup-preview:focus-visible {
           <div id="ph-splash-motif" class="ph-splash-motif" aria-hidden="true"></div>
           <div id="ph-splash-game" class="ph-splash-game"></div>
           <div id="ph-splash-tag" class="ph-splash-tag"></div>
+          <div id="ph-splash-credit" class="ph-splash-credit" hidden></div>
           <div class="ph-splash-tagline">Built and owned by JMF Games</div>
         </div>
       </div>
@@ -19852,7 +20327,7 @@ if (typeof window !== 'undefined') {
   /* Default home order: every icon alphabetical by display name
      (case-insensitive), games and utilities in one list. This list must
      match what sortHomeAlphabetical computes from the registered titles. */
-  var DEFAULT_HOME_ORDER = ['about', 'angrymonkeys', 'blockzen', 'blockfall', 'chess', 'chessquest', 'embermath', 'featherflight', 'lava', 'invesim', 'kindlekeep', 'settings', 'snake', 'solitaire', 'virtualpet', 'wordquest'];
+  var DEFAULT_HOME_ORDER = ['about', 'angrymonkeys', 'blockzen', 'blockfall', 'chess', 'chessquest', 'embermath', 'featherflight', 'lava', 'invesim', 'kindlekeep', 'chickenchasers', 'settings', 'snake', 'solitaire', 'virtualpet', 'wordquest'];
   /* The pre-alphabetical default (games first, then utilities). A stored
      order identical to this list means the player never reorganized. */
   var LEGACY_DEFAULT_HOME_ORDER = ['angrymonkeys', 'blockfall', 'blockzen', 'chess', 'chessquest', 'invesim', 'kindlekeep', 'solitaire', 'about', 'settings'];
@@ -19879,6 +20354,7 @@ if (typeof window !== 'undefined') {
     snake: 'snake',
     embermath: 'ember-math',
     virtualpet: 'virtual-pet',
+    chickenchasers: 'chicken-chasers',
     tycoon: 'tycoon-town',
     wordquest: 'word-quest'
   };
@@ -20613,7 +21089,7 @@ if (typeof window !== 'undefined') {
     'ph-splash--kindlekeep', 'ph-splash--chessquest', 'ph-splash--mathrealms',
     'ph-splash--lava', 'ph-splash--casino', 'ph-splash--oath', 'ph-splash--snake',
     'ph-splash--featherflight', 'ph-splash--wordquest', 'ph-splash--embermath',
-    'ph-splash--virtualpet'];
+    'ph-splash--virtualpet', 'ph-splash--chickenchasers'];
   var SPLASH_THEMES = {
     blockzen: {
       cls: 'ph-splash--blockzen',
@@ -20940,6 +21416,35 @@ if (typeof window !== 'undefined') {
         { flash: true, x: 24, y: 122, w: 200, h: 14, d: 1.9 }
       ]
     }
+    /* CHICKEN CHASERS (Nov 28, 2026): Pippa the chicken vs four
+       foxes — a chicken, a fox and flames, stars kindle, a flash as
+       the chicken turns phoenix. Motif 'chickenchasers' reuses the
+       num/star/ember/flash renderer branches (the num pieces carry a
+       chicken, a fox and flames). Tagline matches the game; the
+       credit line is Jesse's explicit instruction and appears on
+       THIS game's splash only. Timing exactly 3000ms via SPLASH_MS.
+       The ph-splash--chickenchasers background class and the
+       .ph-splash-credit style live in pp-game.css. */
+    , chickenchasers: {
+      cls: 'ph-splash--chickenchasers',
+      tag: 'Peck every seed. Outrun four foxes. Turn phoenix and hunt them back.',
+      credit: 'This game was built and owned by Jayden of JMF Games.',
+      motif: 'chickenchasers',
+      pieces: [
+        { num: true, text: '\uD83D\uDC14', x: 104, y: 30, d: 0.05 },
+        { num: true, text: '\uD83E\uDD8A', x: 48, y: 8, d: 0.2 },
+        { num: true, text: '\uD83E\uDD8A', x: 168, y: 12, d: 0.35 },
+        { num: true, text: '\uD83D\uDD25', x: 206, y: 48, d: 0.5 },
+        { star: true, x: 56, y: 66, s: 5, d: 0.4 },
+        { star: true, x: 150, y: 58, s: 4, d: 0.7 },
+        { star: true, x: 200, y: 100, s: 5, d: 1.0 },
+        { star: true, x: 24, y: 104, s: 4, d: 1.2 },
+        { ember: true, x: 104, y: 118, s: 6, d: 0.3 },
+        { ember: true, x: 122, y: 124, s: 5, d: 0.7 },
+        { ember: true, x: 140, y: 116, s: 6, d: 1.1 },
+        { flash: true, x: 24, y: 122, w: 200, h: 14, d: 1.9 }
+      ]
+    }
   };
   var SPLASH_DEFAULT = { cls: '', tag: '', motif: '', pieces: [] };
 
@@ -21173,6 +21678,20 @@ if (typeof window !== 'undefined') {
     var tag = $('ph-splash-tag');
     if (tag) {
       try { tag.textContent = theme.tag || ''; } catch (e) { /* cosmetic */ }
+    }
+    /* Chicken Chasers credit (Nov 28, 2026): shown only when the
+       theme carries one — every other game's splash keeps the credit
+       element hidden. */
+    var credit = $('ph-splash-credit');
+    if (credit) {
+      try {
+        if (theme && theme.credit) {
+          credit.textContent = theme.credit;
+          credit.removeAttribute('hidden');
+        } else {
+          credit.setAttribute('hidden', '');
+        }
+      } catch (e) { /* cosmetic */ }
     }
     try { renderSplashMotif(theme); } catch (e) { /* cosmetic */ }
     if (splashTimer !== null) _clearTimer(splashTimer);
@@ -22378,6 +22897,26 @@ if (typeof window !== 'undefined') {
           if (typeof window !== 'undefined' && window.TomodachiPetWire &&
               typeof window.TomodachiPetWire.onClose === 'function') {
             window.TomodachiPetWire.onClose();
+          }
+        } catch (e) { /* never throws */ }
+      } });
+    /* CHICKEN CHASERS (Nov 28, 2026): Chicken Chasers. Delegated to
+       the Chicken Chasers wire. Guarded and chickenchasers-scoped;
+       never throws. Do not init the wire here. */
+    PhoneShell.registerApp('chickenchasers', { title: 'Chicken Chasers', game: true, el: $('app-chickenchasers'),
+      onOpen: function () {
+        try {
+          if (typeof window !== 'undefined' && window.ChickenChasersWire &&
+              typeof window.ChickenChasersWire.onOpen === 'function') {
+            window.ChickenChasersWire.onOpen();
+          }
+        } catch (e) { /* never throws */ }
+      },
+      onClose: function () {
+        try {
+          if (typeof window !== 'undefined' && window.ChickenChasersWire &&
+              typeof window.ChickenChasersWire.onClose === 'function') {
+            window.ChickenChasersWire.onClose();
           }
         } catch (e) { /* never throws */ }
       } });
@@ -31604,6 +32143,10 @@ var BZSettings = (function () {
       'math questions to care for your pet — a right answer earns ' +
       'medicine for it, a wrong one costs it health, and at zero ' +
       'health a pet is gone for good, so look after it well.'));
+    body.appendChild(_el('p', 'bz-about-text',
+      'Chicken Chasers — Pippa the chicken vs four foxes, eat seeds, ' +
+      'Golden Seeds turn her phoenix, 100 stages, 100 mazes, stars, ' +
+      'high score.'));
     body.appendChild(_el('p', 'bz-about-text',
       'The green chart icon on the home screen opens the companion ' +
       'investing simulation in this same tab.'));
@@ -166489,6 +167032,2827 @@ var TomodachiPetWire = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = TomodachiPetWire;
 if (typeof window !== 'undefined') {
   try { window.TomodachiPetWire = TomodachiPetWire; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
+// source: pp-data.js
+// Chicken Chasers data — 100 mazes, 4 foxes, scoring, constants.
+//
+// 100 STAGES, 100 DIFFERENT MAZES. Each stage is its own 19x21
+// string grid, generated by a seeded deterministic procedural
+// generator (randomized DFS/backtracker with varied loop density
+// per stage band) and frozen here as data. No side tunnels.
+// Legend: '#' wall, '.' seed, 'o' golden seed, 'H' chicken
+// start, 'D' fox den (a log den at bottom-center). Every
+// maze is verified completable by the pp-engine test suite:
+// flood fill from the chicken start reaches every seed, both
+// golden seeds, and the den; every open tile is reachable; the
+// chicken start is far from the den. Minimum pairwise
+// structural distance between any two mazes: 59 cells.
+//
+// Hero: Pippa, an original anime-style chicken (beak, comb,
+// wings, feathers). She runs the maze eating seeds. Eating a
+// golden seed turns her into a PHOENIX for a limited time and
+// the hunt flips: the phoenix chases the foxes.
+//
+// Foxes — EXACTLY FOUR on every stage, each with its own name,
+// personality, and DISTINCT hunting behavior:
+//   Rusty the Relentless One — chases the chicken's exact tile,
+//     pauses 0.6s to sniff every ~4s (a visible tell).
+//   Sly the Trapper — does NOT chase directly; runs to the
+//     junction nearest the chicken's path ahead and waits in
+//     ambush, repositioning when the chicken turns.
+//   Willa the Wanderer — drifts her own routes; if the chicken
+//     comes within 5 tiles she lunges at it for 3 seconds, then
+//     goes back to wandering.
+//   Dash the Sprinter — stalks slowly, then every ~8s winds up
+//     (visible crouch 0.5s) and sprints at the chicken for 2s.
+// None of these is a 4-tiles-ahead aim, a vector flank off
+// another chaser, or a shy retreat.
+//
+// Difficulty: fox speed as a fraction of chicken speed —
+// stages 1-10: 0.70x, 11-25: 0.78x, 26-50: 0.85x, 51-75: 0.90x,
+// 76-100: 0.95x (never >= 1.0x — the player always has an out;
+// stage 1 is easy enough for a kid to win). Chicken speed is
+// 1 tile / 130ms. Fox count stays four on every stage.
+//
+// Phoenix durations: 8s stages 1-10, 7s stages 11-30, 6s stages
+// 31-60, 5s stages 61-100. Fox-catch chain in one phoenix:
+// 100 / 250 / 500 / 1000 for the 1st/2nd/3rd/4th fox caught.
+// A caught fox returns to its den and respawns after 3s.
+//
+// UMD: global PhoenixPeckData + module.exports. Never throws.
+var PhoenixPeckData = (function () {
+  'use strict';
+
+  var COLS = 19;
+  var ROWS = 21;
+  var STAGE_COUNT = 100;
+  /* Hero display/internal name — change it here, in one line. */
+  var HERO_NAME = 'Pippa';
+
+  var MAZES = [
+    { id: 'stage-1', stage: 1, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.#...#.......#','#.#.#..o#.#.#.#H#o#','#.#...#.#...#...#.#','#.#.###.##.##.#.###','#...#...#...#.....#','#.###.#####.#####.#','#.........#...#...#','#########.###.#...#','#.......#.#...#.#.#','#.#####.#.#.#...###','#...#.#.#...#.#...#','###.#.#.#..##.###.#','#.#.#...#.....#...#','#.#...#.#####.#...#','#...#...#.....#...#','#.#####.#.###.#.###','#.#.........#.#...#','#.##.##.#...#.###.#','#.......#DDD......#','###################'] },
+    { id: 'stage-2', stage: 2, bonusTile: { x: 9, y: 10 }, rows: ['###################','#........H......#.#','#.#######.#######.#','#...o...#.......#.#','#.###.####..###.#.#','#...#.........#...#','###.######..#.#####','#.#...#..o..#.#...#','#.###.#.#####...###','#...#.#...#.......#','#...#.###.#.#####.#','#.#.#.#...#.#.....#','#.#.#...###.#.###.#','#.#.#.#...#...#...#','###.#.#...##.##.#.#','#...#.#.......#.#.#','#.#.#.#.###.#.#.#.#','#.....#.....#.#...#','#.#####.....#.###.#','#........DDD..#...#','###################'] },
+    { id: 'stage-3', stage: 3, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.................#','#.#.#.#.###########','#H#...#.#.....o...#','#.#####.#.#######.#','#.......#.......#.#','###.#.#####..##.#.#','#...#.#....o..#.#.#','#.###.#.#########.#','#.......#.......#.#','#.#######.###.###.#','#.#.....#.#.#.....#','#...###.#.#.#..####','#.#...#.#.#.......#','#...#.#...###.###.#','#...#...#...#...#.#','#.#.#.#.###.#.#.###','#.#.....#...#.#...#','#.#.###.#...###.#.#','#.#......DDD......#','###################'] },
+    { id: 'stage-4', stage: 4, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.......#.....#','#...#.#.###.###.#.#','#.#.#.#.#.#.#.....#','#.#.#...#.#.#.#.#H#','#.#...#.#...#.#o..#','#.#.###...#.#.#.###','#.......#.#...#...#','####.####.#.#o###.#','#.........#.#.#...#','#.####..###.#.#####','#.#.....#...#.....#','#.#.#.#.##.##.###.#','#.#...#...........#','#.###.###########.#','#.....#...#...#...#','#.#.###.#.#.#.#.###','#...#...#.....#.#.#','#####.#.#...###.#.#','#.....#..DDD......#','###################'] },
+    { id: 'stage-5', stage: 5, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#....H#...#','#.#.###.#####.#...#','#.#...#.....#.#.#.#','#.###.####..#.#.#.#','#.#...#o......#.#.#','###.#####.#.#####.#','#...#...#.........#','#.#.#.#.##.##.#####','#...#.#..o....#...#','#.#.#.###.#####.#.#','#.#.#.#.....#...#.#','#.#.#.###.#.#..####','#...#.....#.......#','#.#.##.####.#.###.#','#.#.......#.....#.#','#.###.#.#...#.###.#','#.#...#.....#.....#','#.#.###.#...###.#.#','#.....#..DDD....#.#','###################'] },
+    { id: 'stage-6', stage: 6, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.o........H....#.#','#.###..####.###.#.#','#.#.#.........#...#','#.#.#.#######.###.#','#.#.#...#.....#...#','#.#.###.#####.#.###','#.....#...........#','###.#####.#.#.###.#','#.#..o....#.#...#.#','#.#...#####.#####.#','#.#.#.#...#.......#','#.#.#.#...#####.#.#','#...#.#.#.....#...#','##.##...#####.#.#.#','#.....#.......#...#','#.###.#####.#.###.#','#.#.........#.#.#.#','#.#######...#.#...#','#........DDD......#','###################'] },
+    { id: 'stage-7', stage: 7, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.............#H..#','#.#.#####.###.#.###','#.....#...#.....#.#','#.###.#.#.#.###.#.#','#...o.#.#.#.#.#...#','###.#.#.###.#.#.#.#','#...#.#.......#.#.#','#.###.#####.#o#.#.#','#.#...#...#.#...#.#','#.#.#...#.###.###.#','#.#.....#...#...#.#','#.#.#######.###.#.#','#.#...........#...#','#.#.#.###.#.###.#.#','#...#...#.......#.#','#.###...#.#######.#','#...#.#.#.....#...#','#.#.#.#.#...#.###.#','#.......#DDD......#','###################'] },
+    { id: 'stage-8', stage: 8, bonusTile: { x: 9, y: 9 }, rows: ['###################','#..o..............#','#.#######.#.#.##.##','#.#.....#.#...#...#','#.#.#.###.#####.###','#...#...#.H.#.....#','###.#.#.###.#.###.#','#.#.#.#...#.......#','#.#.#.###.#####.#.#','#.#.#.#.....#....o#','#.#.###.###.#.#.#.#','#.#...#...#.....#.#','#.###.###.###.#.#.#','#...........#...#.#','#.#.###...#.#.#.#.#','#...#...#.#.#.#...#','###.#.###.#.#.#.###','#...#.#.........#.#','#.###.###...###.#.#','#........DDD......#','###################'] },
+    { id: 'stage-9', stage: 9, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#.#.....o...#','#.###.#.##.##.###.#','#.....#.....#...#.#','#.#.#.#..##.#.###H#','#...#.......#.#...#','#.#.###.###.###.#.#','#.#...#.....#...#.#','#.###.#.#####..##.#','#...#.#...#..o..#.#','#.#...#.#.#####.#.#','#.#.#...#.....#.#.#','###.#########.#.###','#...........#.#...#','#.#.###.#.#.#.###.#','#.....#.....#.#...#','#.###.#####.#...###','#.#.#.........#...#','#.#.###.#...#####.#','#.......#DDD......#','###################'] },
+    { id: 'stage-10', stage: 10, bonusTile: { x: 9, y: 10 }, rows: ['###################','#..o....#...#H....#','#.#####.###.#.###.#','#.....#...#...#...#','#.###.###.#.###.#.#','#...#...#.....#...#','###.###.#.###.##..#','#.....#.#.#...#...#','#.#####.....#.#.#.#','#.#.o.#.#.#...#.#.#','###...#.#.#.#.#.#.#','#.#.#...#...#...#.#','#.#.#.###.....###.#','#.#.....#.#.#...#.#','#.#####.#.#.###.#.#','#.....#.#.#...#...#','#.#.#.#.#.#####.#.#','#...#...#.....#.#.#','#.#######...#.###.#','#........DDD......#','###################'] },
+    { id: 'stage-11', stage: 11, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.......#.......#','#.#...#.#...#.###.#','#.#.#.#...#.#...#.#','#...#.#.###.###H#.#','#.#.#.#.....#.#.#.#','#.#.#.#######.#.#.#','#...#.............#','#.###.###.#.#######','#...#...#.....#...#','#######.#.#####.#.#','#.....o.#.#.......#','#.#######...#####.#','#.#.....#.#.#.#...#','#.###o#.#.#.#.#.###','#...#.....#.#.#...#','#.#.###..##.#.###.#','#.#...#.......#...#','#.###.###...#.#.###','#........DDD......#','###################'] },
+    { id: 'stage-12', stage: 12, bonusTile: { x: 9, y: 10 }, rows: ['###################','#..........H..#...#','#.#.#.#.#####.#.#.#','#.#...#.....#.#.#.#','#.#######.#.#.###.#','#...#...#.#...#...#','###.###.#.#.###..##','#.......#.#.#.....#','##o.#####.#.###.#.#','#.........#.......#','#.#######.#######.#','#.#.......#...#.o.#','#.#########.#.###.#','#...........#.....#','##.##########.#.###','#...........#.#...#','#####...###.#####.#','#...#...#...#.....#','#...##.##...#.##..#','#.#......DDD..#...#','###################'] },
+    { id: 'stage-13', stage: 13, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.............#','#.###.#.###.###H#.#','#...#.#.....#...#.#','#.#.#.###..##.###.#','#...#.#.....#...#.#','#.###.#.###.###.#.#','#.........#.#.#...#','#.#.#####.#...#.#.#','#.o...........#.#.#','#.###########.#.###','#...........#.#...#','#.#######.#o#.###.#','#.....#...#.#.#...#','#####...#####...###','#.....#.....#.#.#.#','#.#########.#.###.#','#.....#.......#...#','#####.###...#####.#','#........DDD......#','###################'] },
+    { id: 'stage-14', stage: 14, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.............#...#','#.#.#.##..###.#.#.#','#.#.#.....#...#.#.#','#.#.#.#####.#.#.#.#','#H#.#.......#.#.#.#','#.#.#.#######.#.#.#','#.#...#.......#.#.#','#.###.#.#.#.###.#.#','#......o..#.....#.#','#################.#','#.........#.......#','#.#.#####.#.#.#.#.#','#.....#.....#...#.#','#####.#######.###.#','#....o#.#.....#...#','#.###.#.#.#.#####.#','#.#.....#.......#.#','#.#.##.##...###.#.#','#...#....DDD#.....#','###################'] },
+    { id: 'stage-15', stage: 15, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...........#.....#','###.#.#.#####.#.#.#','#...#...#...H.#...#','#.#####...#.#####.#','#.#.o.#.#.........#','#...#...#.#.#.###.#','#.#.#.#...#...#...#','#.#.#.#.#.###.###.#','#...#.#.#.o.#...#.#','#.###.#.###.###.#.#','#.#.#.#...#...#.#.#','#.#.#.###.###.#.###','#...#...#...#.#...#','###.###.#.###.#...#','#.#.#.#.#.#...#.#.#','#.#.#...#.#.###.#.#','#.#...#.#...#.....#','#.###.#.#...#.###.#','#.....#..DDD..#...#','###################'] },
+    { id: 'stage-16', stage: 16, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.................#','###.#########.#...#','#...#...........#.#','#.#.#.###.#######.#','#.#.o...H.#...#...#','#.#.###.###.#.#.#.#','#.#...#.#...#...#.#','#.#.#.#.##..###.###','#.#.#...#...#.....#','###.#####.###o###.#','#.#...#.......#...#','#.###.###.###.#...#','#.#...#.........#.#','#...###.#########.#','#...#...#.#.......#','#.#.#.#.#.#.#######','#.#...#.#...#.....#','#.#####.#...#.###.#','#.......#DDD..#...#','###################'] },
+    { id: 'stage-17', stage: 17, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.............#','##..#.#####.###.###','#...#...#.H...#...#','#.#####.#.#.#####.#','#.....#...#.#...#.#','###.###.#.#.#.###.#','#...#...#.#...#...#','#.###.#.#...####..#','#.....#.#.#.#.....#','#.#####...#o#.#####','#...#.......#.....#','#####.###.#.#####.#','#.....#...#.#.....#','#.###.#...#.#.#####','#...#.....#.#.#.o.#','###.###.###.#.#.#.#','#...#...#...#...#.#','#.###.###...#####.#','#.......#DDD......#','###################'] },
+    { id: 'stage-18', stage: 18, bonusTile: { x: 9, y: 10 }, rows: ['###################','#H............#...#','#.#.#.#.###.#.#...#','#.#...#...#.#.....#','###.#####.#.####..#','#...#.#...#.......#','#.###.#.###.#.#.###','#.#.....#...#.#...#','#.###.###.###.#####','#...#...#.#.#.....#','###.###.#.#.#.###.#','#...#...#.....#...#','#..####.##.##.#.#.#','#...........#.#.#.#','#####.#####.###.#o#','#.o...#...#.....#.#','#.#####.#.####.##.#','#...#...#.........#','#...#.###...#####.#','#.#.#...#DDD......#','###################'] },
+    { id: 'stage-19', stage: 19, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.....#...#H..#','#.#.#.###.#.#.##..#','#.#.#.#.#.#.......#','#.#.#.#.#.#.#.#.###','#.#...........#...#','#.###########.#.#.#','#.........#.....#.#','#.##..###.###.###.#','#.....#.o.#.....#.#','#######.###.#.###.#','#...........#.#...#','#.#.#####.###.#.#.#','#.#.#.....#.#o..#.#','#.###.#####.#####.#','#.#...#.....#.....#','#.#.###.###.###.###','#.#.....#.....#...#','#.#######...#.###.#','#........DDD......#','###################'] },
+    { id: 'stage-20', stage: 20, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.#...#.....#.....#','#.#.#.#.#.#.#.###.#','#H..#...#...#.#...#','#..######.###.#.###','#...#...#.#...#...#','###.#.#.#.#o.####.#','#...#.#.#.......#.#','#.###.#.#######.#.#','#.#...#...#.......#','#.#.###.###...#####','#.#...#.#...#.#...#','#.#.#.#.#..####.#.#','#...#.#.#.......#o#','#####.#.#.#####.#.#','#.....#...#.......#','#..####.#.#.#.#####','#.......#...#.#...#','###.#.###...#.###.#','#.....#..DDD......#','###################'] },
+    { id: 'stage-21', stage: 21, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.............#..H#','###.#########.#.###','#...#.......#.#...#','#.###.#.###.#.###.#','#.#...#.#.#.#...#.#','#.#...#.#.#.###.#.#','#...#.#.#.#..o....#','#.###.#...#######.#','#...#.#...#.....#.#','#.#...#####.###.#.#','#...#.#.....#.....#','#.###.#.#####.###.#','#...#.#.......#...#','#.#.#.###.#..##.###','#.#.....#.#o..#...#','#.#######.#.#.###.#','#.......#...#.....#','#..####.#...#.#.#.#','#.....#..DDD..#...#','###################'] },
+    { id: 'stage-22', stage: 22, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#.........#','#.##..###.###.###.#','#.#.......#.#.#...#','#.#.####.##.#.###.#','#.#...#..H..#...#.#','#.###.#.#####...#.#','#.#...#...#.#.#.#.#','#.#.#####.#.###.#.#','#.#.#...#.#.......#','#.#.#.#.#.###.###.#','#.#...#...#.#.....#','#.##.####.#.###.#.#','#.#.o...#.....#.o.#','#.#.###.#####.#####','#.#...#.....#.#...#','#.#.#.#.#.#...#.#.#','#.....#.#...#.#.#.#','#.#####.#...#.#...#','#.....#..DDD....#.#','###################'] },
+    { id: 'stage-23', stage: 23, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.........H.......#','##.##.#.#.#######.#','#.....#.#.#...#...#','#.###.#.#.#.###.###','#...#.#...#...#...#','###.#.#.###.#.#.#.#','#...#.....#.#.#...#','#.#######.#.#.###.#','#...#.o...#.#.#...#','###...#######.#.###','#...#.....#.......#','#.#####.#.#...###.#','#.......#...#.#o..#','#.###.###.#.###.###','#...#.#...#.#...#.#','###.#.#.#.#...###.#','#...#.#.....#.#...#','#.###.###...#.#.#.#','#...#....DDD....#.#','###################'] },
+    { id: 'stage-24', stage: 24, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#...#.......#','#.#H#.#.#.#####..##','#.#.#...#.........#','#.###.#####.#.#.#.#','#..o#.#...#.#.#...#','#.#.###.#.#.#.#...#','#.#.....#.......#.#','#.###..####.#.###o#','#...#...#...#.....#','#######.#.######..#','#.....#.#.#...#...#','#.#.#.#.###.#.#.###','#...#...#...#.#...#','#.#.#.###.###.###.#','#.#.#.#...#.....#.#','#.#.###.###.###.#.#','#.#...#.#.........#','#.###.#.#...###.#.#','#...#....DDD..#...#','###################'] },
+    { id: 'stage-25', stage: 25, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.............#','###.#####.#####...#','#.........#.....#.#','#.##.##.###.#####.#','#....H......#.o...#','#.###.###.#.#.#####','#.#.......#.......#','#.#####.#.#.###.#.#','#.#.....#.#.#...#.#','#.#.###...#.#.###.#','#...#...#.#...#...#','#.###.###.#.###.#.#','#.#...#.#..o#...#.#','#.#.###.#.###.###.#','#.#.#.....#...#...#','#...#####.#.###.###','#.#.....#...#...#.#','#.#####.#...#.###.#','#........DDD#.....#','###################'] },
+    { id: 'stage-26', stage: 26, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.......#..H#.#','#.#.###.###.#.#.#.#','#.#.....#.....#...#','#.###.#.#########.#','#.#.....#...#...#.#','#.#######.#o#...#.#','#.........#.#.#...#','#.######.##.#####.#','#.........#.....#.#','####.####.#.#.#.###','#.........#...#o..#','#######.#########.#','#.....#.........#.#','#.###.##..#######.#','#.....#...#.......#','#.#.#.#####.#####.#','#...........#...#.#','#########...#.#.#.#','#........DDD..#...#','###################'] },
+    { id: 'stage-27', stage: 27, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.........#.....#.#','#.###.##..#.###.#H#','#...#.#.......#...#','#.#.#.#.#######.#.#','#...#.#...#.....#.#','#.#.#.#####.###.#.#','#.o.#.......#....o#','#.#######.###.#####','#.#...#...........#','#.###.#.#.#########','#...#.#.#...#.....#','#.#.#.#.#.#.#.###.#','#.#.#.....#...#...#','#.#.###.#######.#.#','#.#...#.#.......#.#','#.###.###.#######.#','#...#.#.........#.#','#.#.#.#.#...#.#.#.#','#.#.....#DDD#.....#','###################'] },
+    { id: 'stage-28', stage: 28, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#.....H.....#','##......#########.#','#.......#.....#...#','#.#####.#.#########','#...#...#.....o...#','#.#.#.###.#####.#.#','#.#.#.#...#.....#.#','#o#.###.###.#####.#','#.#...#.....#.#...#','#####.#######.#.###','#...#.....#.....#.#','#.#.#.#.#.#.#####.#','#.#...#...#...#...#','#.###########.#.###','#...........#.#...#','#.##.###.##.#.###.#','#.#...........#...#','#.###.##.....##.#.#','#.....#..DDD....#.#','###################'] },
+    { id: 'stage-29', stage: 29, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#.....#...#','#.####..#.###.#.#.#','#...#..H..#.#...#.#','###.#######.#####.#','#...#...#...#...#.#','#.#.#.#.#.#.#.#.#.#','#.#.#.#.#.#...#.#.#','#.#####.#######...#','#.#..o..#.......#.#','#...#####.#######.#','#...#.....#...#...#','#.#.#.###.#.#...#.#','#...#...#.#.#...#.#','#######.###.#####.#','#...o...#...#.....#','#.###.#.#.###.###.#','#...#...........#.#','#...#####...##.##.#','#.#......DDD......#','###################'] },
+    { id: 'stage-30', stage: 30, bonusTile: { x: 9, y: 9 }, rows: ['###################','#........H........#','#.######.##.#####.#','#...#.....#.#.#...#','#.###.###.#.#.#.###','#.#...#.....#.#o#.#','#.#..######.#.#.#.#','#.#.....#.....#.#.#','#.#####.#.###.#.#.#','#.#.....#.........#','###.#.###########.#','#...#.#...#...#.#.#','#.#.###.#.#.#.o.#.#','#...#...#...#.#.#.#','#.###.#######.#.#.#','#.......#.....#...#','###.#####.##.##.#.#','#.#...........#...#','#.###.#.#...#.#.###','#.....#..DDD..#...#','###################'] },
+    { id: 'stage-31', stage: 31, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.........#...#','#.#.#.###H###.#.#.#','#.#.....#.......#.#','#...###.#.#####.###','#.#.....#.........#','#.####.#######.##.#','#...#...#...#...#.#','###.#.#...#.###.#.#','#o#...#.#.#...#...#','#.###.#.#.###.#####','#.....#...#...#...#','#..########.#####.#','#.......#...#.....#','#.###.###.###.###.#','#.#.#...#.#.....#.#','#.#.###.#.#####.###','#.#...#.......#...#','#.#...###...#.###.#','#...#....DDD#..o..#','###################'] },
+    { id: 'stage-32', stage: 32, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.....#.#.......#','#.#.###.#.#.#####.#','#...#...#...#.#...#','#.#.#.#.###.#.#.#.#','#...#.#.H.#...#...#','#.###.##..#######.#','#.....#...#.......#','#.#.#.#####.##.##.#','#...#.......#...#.#','#.###.#.#.###.#.#.#','#.#...#.......#.#.#','#.#.#.###.#####.#.#','#...#.......#...#.#','#######.###.#.###.#','#.....#...#.#.#...#','#.#######.#.#.#.###','#.#.....#...#o#.#.#','#.#.#.###...#.#.#.#','#...#....DDD..#o..#','###################'] },
+    { id: 'stage-33', stage: 33, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...........#.....#','#.#.#######.#.###.#','#.#...#.......#.#.#','#.###H..#######.#.#','#.#...#.#...#.....#','#.#.###.#.#.#.#####','#...#...#.#...#o..#','###.###.#.###.###.#','#...#...#...#.#...#','#.###.#.###.#.#..##','#...#.....#.#.#...#','###.#.#.###.#.###.#','#...#.#...#.#...#.#','#.###.###.#.#.#.#.#','#.......#.#.#...#.#','#.###.###.#.#.###.#','#.#.#.......#...#.#','#.#.#.###...###.#.#','#...#....DDD..o...#','###################'] },
+    { id: 'stage-34', stage: 34, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.................#','#...#.#####.#.#####','#.#.#.#.#...#.....#','#.###..H#.#####.#.#','#.....#.#.......#.#','#.#####.#########.#','#...#.#...........#','###.#.#.#.###.###.#','#.....#.#...#.#...#','#.#.#.#.###.#.#.###','#...........#.#.#.#','#.#######.###.#.#.#','#.....#...#.#.#...#','#####.#.###.#.#####','#...#...#o#...#...#','###.#####.#.###.#.#','#.............#...#','#.#######.o.#.#.#.#','#........DDD....#.#','###################'] },
+    { id: 'stage-35', stage: 35, bonusTile: { x: 9, y: 10 }, rows: ['###################','#H........#.......#','#.###.#...##..##..#','#.#...#.#.....#...#','#.###.#.#######.###','#...#...#.....#.#.#','#.#.########..#.#.#','#.#.#.....#...#.#.#','###.#.###.#.###.#.#','#...#...#.#.......#','#.#####.#.#.#####.#','#.#.....#.#.#...#.#','#.#.#####.#.###.#.#','#...#...#.#...#.#.#','#.###.###.##..#.#.#','#.#...#...#o..#...#','#.#.#.#.#.#######.#','#.#...#..o....#...#','#.###.#.#...#...###','#.....#..DDD#.....#','###################'] },
+    { id: 'stage-36', stage: 36, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.............#...#','#...#.####.##.###.#','#...#.#.#...#.#...#','###.###.#.#.#.#.#H#','#.#.....#.#.#.#.#.#','#.#######.###.#.###','#.......#.#...#...#','#.###.#.#.#.#####.#','#.#...#...#...#...#','#.###.###.###.#.#.#','#...#...#.#.#...#.#','#.#.###...#.###.#.#','#.#...#...#.......#','#.###.#.#######.#.#','#.#...#.........#.#','#.#.####.########.#','#.#...........o...#','#.#####.#...###.#.#','#........DDD..#.o.#','###################'] },
+    { id: 'stage-37', stage: 37, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#.......#...#','###.#.#.###.#.#.#.#','#...#...#...#.#.#.#','#.#######H###.#.#.#','#.....#.....#.#.#.#','#.#.#.###.#.#.###.#','#...#...#.#.#...#.#','##.##.#.#...###.#.#','#...#.#.#.#...#.#.#','#.#.###.#.#.###.#.#','#.#...#.#.#.....#.#','#.###.#.#.#######.#','#..o#...#.........#','################..#','#.......#.........#','#.#####.#.#.###.#.#','#.#...#.#.........#','#.###...#...#####.#','#.....#..DDDo.....#','###################'] },
+    { id: 'stage-38', stage: 38, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...........#.....#','#######.###.#.#.###','#....H..#...#.#...#','#.#.#####.###.###.#','#.#...#...#.#...#.#','#.#.#.#.###.#.###.#','#.#...#...#...#...#','#.#.#.###.#.###.###','#.#.#...#.#.#.#...#','#.#.#.###...#.###.#','#.#.#.....#.#...#.#','#.#####.###...#.#.#','#.....#...#.....#.#','#.#######.##.####.#','#.......#.#...#...#','#.#######.#.#.#.#.#','#.......o.......#.#','#.#.#o.##...#####.#','#.#......DDD#.....#','###################'] },
+    { id: 'stage-39', stage: 39, bonusTile: { x: 9, y: 10 }, rows: ['###################','#........H#...#...#','##..#.#####.#.#.#.#','#...#.#.....#...#o#','#.#####.##.########','#.....#.#.....#...#','##.##.#.###.###.#.#','#.....#...#.....#.#','#.#.#.#.#.#..#.##.#','#.#.#...#.#.....#.#','#.#.###.#.####.##.#','#.#.#...........#.#','#.#.#.#########.#.#','#.#...#.......#...#','#.#####.#.###.###.#','#.#.....#.........#','#.#.###############','#.#...#.......#...#','#.###.#.#...#.#.#.#','#......o#DDD....#.#','###################'] },
+    { id: 'stage-40', stage: 40, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#...........#','#.#.#.#.#####.#.#.#','#...#.#.....#.....#','#.###.###.#.#.#.###','#H#.#.....#...#...#','###.#######.#.###.#','#...#.....#.....#.#','#.#.#.###.#####.#.#','#.#...#.#.....#.#.#','#.#####.###.###.#.#','#...#.....#...#...#','###.###.#####.###.#','#.#.........#.....#','#.###...###.#######','#.#...#.#...#...#.#','#.#.###.#.#.#.#.#.#','#.#....o......#...#','#.#######...###.#.#','#......o.DDD......#','###################'] },
+    { id: 'stage-41', stage: 41, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#...........#','#####.#.#.#######.#','#.....#.#.#.....#.#','#.#####.#.#.#.#.#.#','#..H....#...#...#.#','#.####.######.###.#','#.#.........#.#...#','#.#.#.#######.#.#.#','#...#.#.....#.....#','###.#.#.#####.###.#','#.#...#.#.......#.#','#.###.#.#.###.#.#.#','#.....#.....#.#.#o#','#.#.#.#.###.#.#.###','#...#.#...#...#...#','###.#.###.###o###.#','#...#.#.#.....#...#','#..##.#.#...###.#.#','#.......#DDD....#.#','###################'] },
+    { id: 'stage-42', stage: 42, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.............#','#.#.#.#.#.#########','#.#...#.#.#.......#','#H#.#.#.###.#####.#','#.#...#.#...#...#.#','#.#####.#.###.#.#.#','#.#.#.#.....#.#.#.#','#.#.#.#######.#.#.#','#.#.#.........#...#','#...####.##########','#...#.............#','###.#.##.########.#','#.#.......#.......#','#.#.###.#.#.#####.#','#...#.....#.#...#.#','#.###.###...#.#.#.#','#...#.#.#...#.#...#','###.#.#.#.o.#.#####','#........DDD....o.#','###################'] },
+    { id: 'stage-43', stage: 43, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.................#','#.#.###.######.##.#','#.#...#.#...#H....#','####..#.#.#.#.###.#','#.....#...#...#...#','#.###.#.#####.#.#.#','#.#.........#.#.#.#','#.#.#######.#.#.#.#','#.#.#...#.#...#.#.#','#.#.#.#.#.#####.#.#','#.#.#.#.#.....#.#.#','#.#.#...#####.#.#.#','#...#.#.....#.#.#.#','#####.#.#####.#.###','#.....#...#...#...#','#.#.#####o..###.#.#','#.#...#.#...#.....#','#.#.#.#.#o..#.###.#','#...#....DDD..#...#','###################'] },
+    { id: 'stage-44', stage: 44, bonusTile: { x: 9, y: 9 }, rows: ['###################','#....o#.........#.#','#.#.###.#######.#.#','#.#.#...#.....#.#.#','#.#.#.#.#.###.#.#.#','#.#.#.....#...#.#H#','###.#.#.###.#.#.#.#','#...#.#.#...#.#...#','#.#.###.#.#######.#','#.#.#...#.....#...#','#.###.#######.#.###','#.....#.#...#.#...#','#.#..##.#.#.#.###.#','#.#.....#.......#.#','#.####....###.###.#','#...#...#.#.....#.#','#.#.#.###.#..##.#.#','#.#...#.......#...#','#.#####.#...o.#####','#.....#..DDD......#','###################'] },
+    { id: 'stage-45', stage: 45, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#...#.....#','#.#####.#.###.###H#','#.#.....#.#.....#.#','#.#.###.#.###.###.#','#.#.....#...#.#...#','#.#####.###.#.#.###','#...#.#.....#.#...#','#.#.#.#########.#.#','#...#.........#.#.#','#.###.##..###.###.#','#...#.#...#.#.....#','###.#.#.###.#.###.#','#...#.#...#.......#','#.###.###.#.#######','#...#o#...#.......#','#.#.###.#####.#.#.#','#.#...#.......#.#.#','#.###.#.#...#.###.#','#........DDDo.....#','###################'] },
+    { id: 'stage-46', stage: 46, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.............#.#','#.#.#####.#####.#.#','#...#.#...#...#...#','#.###...#####.#.#.#','#.....#.#...#.#H..#','###.#.#.#.#.#.#.###','#.....#.#.#.#.....#','#.#####...#.#####.#','#...#...#.#...#.#.#','#####.#.#.###.#.#.#','#.....#.#.#...#...#','#.#####.#.#.#####.#','#.#.....#.......#.#','#.#####.#.#####.###','#.#.....#.#...#...#','#.#.###o#...#.###.#','#.#...#.....#o..#.#','#.###.###...###...#','#........DDD#.....#','###################'] },
+    { id: 'stage-47', stage: 47, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#...#.....#...#','#..##.#.#.#.#.#.#.#','#...#.#.#.#...H...#','###.###.#.#.##.##.#','#....o#.#.#.#.....#','#.#####.###.#.#.###','#.#...#.#...#...#.#','#.#.#.#.#.#####.#.#','#.#.#...#.#.....#.#','#.#.#####.#.#####.#','#.#...#...#.#.....#','#.##..#.###.#####.#','#.#...#.#.....#...#','#.#.###.#.###.#.#.#','#...#...#..o#...#.#','#.###.####..#####.#','#...........#.....#','#######.#...#.#.###','#........DDD......#','###################'] },
+    { id: 'stage-48', stage: 48, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#.......#...#','#.#.###.###.#.#.#.#','#.#.....#...#...#.#','#.#.#####.#######.#','#.#.....#...#...H.#','#.#.###.###.#.#####','#.#o#.......#.....#','#.###...#.###.###.#','#...#.#.#...#.....#','###.#.####..#.#.#.#','#.#.#...#.....#.#.#','#.#.###.#.###.#.###','#.#.#...#...#.#...#','#.#...#####.#####.#','#...#.....#.#.....#','#.####..#.###.###.#','#.......#...o.#.#.#','#########...#...#.#','#........DDD..#...#','###################'] },
+    { id: 'stage-49', stage: 49, bonusTile: { x: 9, y: 10 }, rows: ['###################','#..H....#.........#','###.###.#.#.#####.#','#...#...#.#.#...#.#','#.###.###.#.###...#','#.........#...#...#','#.###########.#.###','#...#...#.....#.#.#','###.###...#####.#.#','#...........#...#.#','#.##.##.#.#.#.###.#','#.#...#o#.#.#.....#','###.#.###.#.#.#.#.#','#...#.#...#...#.#.#','#.###.#.###.#.#.#.#','#.#.....#.......#.#','#.#############.#.#','#...........#.#...#','#.#######..o#.#..##','#.....#..DDD#.....#','###################'] },
+    { id: 'stage-50', stage: 50, bonusTile: { x: 9, y: 9 }, rows: ['###################','#....H....#.#.....#','#.###.###.#.#.###.#','#.#...#.#.#.....#.#','#.#..##...#.#####.#','#.#...#...#...#...#','#.###.#.#####.#.#.#','#.#...#.#.....#.#.#','###.###.#.#.#.#.###','#...#.#...#...#...#','#.#.#.#.###.#####.#','#.#...#...........#','#.#.#.#.###########','#.#.#.#.#.#o......#','#...#.#.#.#######.#','#.#.#.#.#...#.....#','#.###.#...#.#.#####','#...#.........#...#','#.#.#.###...#.###.#','#.#......DDDo.....#','###################'] },
+    { id: 'stage-51', stage: 51, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.....#.........#','#.#.#.#.#####.###H#','#...#.#.#...#...#.#','#####.#.#.#.###...#','#.....#...#.....#.#','#.#####.#####.###.#','#...#...#...#.#...#','#...#####.#.###.#.#','#.#.#.....#.....#.#','#.#.#.###.#.#####.#','#.#...#...#...#...#','#######.#.#.###.#.#','#.......#...#...#.#','#.#######.#.#.###.#','#...#.....#.#.#...#','#.#.#####.###.#...#','#.#.#...#.....#.#.#','#.#.#.#.#oo.###.#.#','#.#...#..DDD....#.#','###################'] },
+    { id: 'stage-52', stage: 52, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.............#...#','#...#.#######.#.###','#.#.#.#.....#...#.#','###.###.###.###.#.#','#H..#...#.....#.#.#','#.###.###.###.###.#','#.#...#.....#.....#','#.#.###.###.#.#####','#...#o..#...#.....#','#.#####.#.#######.#','#.#.....#...#.....#','#.###.#####.#.###.#','#...#.#...#.#...#.#','###.#.#.#.#.###.#.#','#.#.#...#...#...#.#','#.#.#.#.#.###.###.#','#...#.#.#.....#.#.#','#.#...#.#...###.#.#','#...o.#..DDD......#','###################'] },
+    { id: 'stage-53', stage: 53, bonusTile: { x: 9, y: 9 }, rows: ['###################','#H#.....#.........#','#.#.###.#.#.#####.#','#...#...#.#.#...#.#','#.###.#####.###.#.#','#...#...#.#...#...#','###.###.#.###.#.###','#.#.#.#...#...#.#.#','#.#.#.#####.#.#.#.#','#...............#.#','#.###.#.#####.###.#','#...#o#...#.#...#.#','###.#####.#.#.#.#.#','#.#.......#...#...#','#.#########.###.#.#','#...#.......#.....#','#..##.#.###.#.#####','#...#.#.......#...#','#.#.#.###...###.#.#','#.#......DDD...o#.#','###################'] },
+    { id: 'stage-54', stage: 54, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.............#...#','#.###########.#.###','#...H...#.....#...#','#########.#######.#','#...........#...#.#','#.###.#####.#.#.#.#','#...#.#.....#...#.#','###.#.#.#####.#.#.#','#...#...#.....#...#','#.#.#.#####.#####.#','#.......#...#...#.#','#####.#...#####.#.#','#...#...#.#.....#.#','#.#.#.###.#.#####.#','#.#.......#...#...#','#.#####.#####.#.###','#.#.....#.....#.#.#','#.###.###...###.#.#','#.....#.oDDD..o...#','###################'] },
+    { id: 'stage-55', stage: 55, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.H.#.........#','#.#.#.#.#.#######.#','#.#.#.#.#.#.#...#.#','#.###.#.#...#.#.#.#','#.....#.....#.#.#.#','#.#########.#.#.#.#','#.#.#.....#...#...#','#...#.###.###.###.#','#...#.#.....#...#.#','#####.#####.#.#.###','#...#.....#.#o#...#','#.#.#####.#.#####.#','#.........#.......#','#.######.##.#####.#','#.....#...#.#...#.#','###.#.#.#.#.###.#.#','#...#...#.......#.#','#.#######...#.###.#','#.....o..DDD..#...#','###################'] },
+    { id: 'stage-56', stage: 56, bonusTile: { x: 9, y: 9 }, rows: ['###################','#................H#','#.#.#############.#','#.#.#...#.....#...#','###.#.###.#.###.#.#','#...#.#...#...#.#.#','#.#.#.###.#.#.#.#.#','#.#.#...#.....#.#.#','#.#####.#.#.###.#.#','#.....#...#.......#','#.###.#.#########.#','#.#.#.#...#.....#.#','#...#.#.#.#.###.#.#','#...#...#...#.#.#.#','#.###.###o###.#.#.#','#.#...#...#.....#.#','#.#.###.#.#.#####.#','#.#.#...#...#...#.#','#.#.#.###..o#.#.#.#','#.#...#..DDD..#...#','###################'] },
+    { id: 'stage-57', stage: 57, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.#...............#','#.#.#######.#####.#','#.......#...#.#...#','#########.###.#.###','#.........#..H....#','#.#######.#########','#.#...#...#.......#','#.#.#.###.#.#####.#','#...#...#o#...#...#','#.#####.#####.#.###','#.#...#.....#.#...#','#.#.#.###.#.#.###.#','#...#...#.#.....#.#','#######.#.#..####.#','#.......#.....#.#.#','#.#.#.#o##.####.#.#','#.#.#.#.........#.#','#.#.#.#.#...#.###.#','#...#....DDD#.....#','###################'] },
+    { id: 'stage-58', stage: 58, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.#...#.....H.....#','#.#...#.#########.#','#.#.#.............#','#.#.#######.#####.#','#.........#.....#.#','#.#######...###.#.#','#...#...#.#...#.#.#','#####.#.#.###.#.#.#','#.....#...#...#.#.#','#.##.######.###.###','#.........#...#...#','#######.#.###.###.#','#....o#.#.....#...#','#.#####.#######.###','#.....#...........#','#.###.#######.###.#','#.#.#.......#...#.#','#.#.#####...###o#.#','#.......#DDD......#','###################'] },
+    { id: 'stage-59', stage: 59, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.........#.....#','#.#...#####.#.#.#.#','#...#.#...#...#.#.#','#.#####.#.#####.###','#.#.....#.....#..H#','#.#.##.######.###.#','#...#.......#.#...#','#####.#####.#.#.#.#','#.....#.....#.#.#.#','#.##..#.#.###.#.#.#','#.#...#.#.#...#.#.#','###.#.#.###.###.#.#','#...#...#...#.....#','#.#######.###...#.#','#.......#.#...#.#.#','#.#####.#.#####.#.#','#.....#.#..o..#.#.#','#####.#.#...#o#.#.#','#.....#..DDD....#.#','###################'] },
+    { id: 'stage-60', stage: 60, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#..H........#','#.#####.#######.###','#.......#.........#','#.#######.###.###.#','#.#.....#...#.#...#','#.###.#.#.###.#.#.#','#...#.#.#.#...#.#.#','###.#.###.#.###.###','#.#.#.....#...#...#','#.#.#.#####.#.###.#','#.#.#.#.#...#.#...#','#.#.#.#.#.#.#.#.#.#','#.#.#...#.#...#.#.#','#...#####.#o###.###','#.#.#....o#.#.#...#','#.#...#####.#.###.#','#...#...#...#.....#','#..####.#...###...#','#.......#DDD..#...#','###################'] },
+    { id: 'stage-61', stage: 61, bonusTile: { x: 9, y: 10 }, rows: ['###################','#o#.H.............#','#...#.###########.#','#...#.#.......#...#','#####.#.#######.###','#...#.#.#.....#.#.#','#.#.#.#.#.###.#.#.#','#.#...#...#...#...#','#.###.#.###.#####.#','#.#...#...#.......#','#.#.#.###.##.####.#','#...#...........#.#','#.#.###.#.#.###.#.#','#.#...#.#.#.....#.#','#.###.###.#.#######','#...#.....#...#...#','#.###########.#.#.#','#...........#...#.#','#.#.#####...#####.#','#.#......DDD....o.#','###################'] },
+    { id: 'stage-62', stage: 62, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#..........H#','#.###.#.#.#########','#...#.#.#.........#','###.#####.#####.#.#','#.#.....#o#.....#.#','#.###.#.###.#.#.#.#','#.....#.....#...#.#','###.#.#######.###.#','#...#.#...#...#...#','#.###...#.#.#####.#','#.....#.#.#.......#','#.#.#####.#######.#','#.#.....#.......#.#','#.#.###.#######.#.#','#...#...o.......#.#','#.#.###.#.#######.#','#.#...#...........#','#.###.###...#######','#...#....DDD......#','###################'] },
+    { id: 'stage-63', stage: 63, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.................#','#.#####.#.###.###.#','#.#...#.#.#...#...#','###.#.###.#.#.#.###','#.....H...#...#...#','#.#.#########.###.#','#.#.#o#.....#.#...#','#.###...###.#.#.#.#','#.......#.#.#...#.#','#######.#.#.#####.#','#.......#.#.......#','#.#######.######.##','#.........#.......#','##.######.#o#.###.#','#.......#.#.#.#...#','#.###.###.###.#.###','#...#.#.......#...#','###.#.#.#...#####.#','#...#....DDD#.....#','###################'] },
+    { id: 'stage-64', stage: 64, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#.....#.#...#','###.#.#.###.#.#.#.#','#...#...#...#H..#.#','#.#######.####.##.#','#.......#.......#.#','#######.#######.#.#','#.....#.#.....#.#.#','#...#.#.#####.#.#.#','#o#.#.#.#.....#...#','###.#.#.#.#######.#','#...#.....#.....#.#','#.###.#.###.###.#.#','#.#...#.#...#...#.#','#.###.#.#.###.###.#','#...#...#.#.#...#.#','#.#.###.#.#.###.#.#','#.#.#...#.....#.#.#','#.#.#.#.#...#.#...#','#.#...#o.DDD#.#...#','###################'] },
+    { id: 'stage-65', stage: 65, bonusTile: { x: 9, y: 10 }, rows: ['###################','#o......#.......H.#','##..#####.#.###.###','#...#.....#...#...#','#.#.#.#######.###.#','#.#.#...#.....#.#.#','#.#####.#.###.#.#.#','#...#.....#.....#.#','#.#.#.###########.#','#.#...#.#.........#','#####.#.#.#######.#','#...#...#.....#...#','###.###.#####.#.###','#.#.#.....#...#...#','#.#.#######..####.#','#.#.......#...#...#','#.#####.#.#.#.#.###','#.......#...#.#...#','#.#.#.#.#....o###.#','#.#...#..DDD..#...#','###################'] },
+    { id: 'stage-66', stage: 66, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#...#.....#...#','#.....#.###.#.###.#','#.#H..#.....#.....#','#.###.###########.#','#.....#...#.#.....#','#####.#.#.#.#.#####','#.....#.#.#.#.....#','#.#####.#...#####.#','#.......#.#.#.....#','#.#######.#.#.#####','#..o#...#.#.#.....#','#####.#.#.#.#.###.#','#.....#.#.#.....#.#','#.#####.#.#####.#.#','#.#.....#.#...#...#','#.#.#.###.#.#.#.###','#.#.#...#...#.#.#.#','#.#...#.#...#.#.#.#','#.#...#..DDD..#o..#','###################'] },
+    { id: 'stage-67', stage: 67, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#.#.............#','#.#.###.#########.#','#.#.....#...H...#.#','#.#####.###.#####.#','#...........#...#.#','#.#####.###.#.#.#.#','#.....#.....#.#.#.#','#####.##.##.#.#.#.#','#.#...#...#...#...#','#.#.#####.#########','#...#o............#','#.#####.#.#.#####.#','#.........#.#.....#','#########.###.###.#','#.....#...#...#...#','#.#.###.###.###.###','#.#.#.....o.#...#.#','#.#.#.###...#.#.#.#','#.#......DDD#.....#','###################'] },
+    { id: 'stage-68', stage: 68, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.................#','#.#.###.#####.###.#','#.#...#.....#...#.#','#####.#####.#.#.###','#.....#...#.#.#H..#','#..####.#.#.#####.#','#...#o..#...#.....#','#.#.#####.#.#.###.#','#.#...#...#.#.#...#','#.###...#.#.#.#.###','#.#...#.#.#...#...#','#.#.###.#.#######.#','#.#.....#.#...#...#','#.#.#.###.#.#.#.###','#.#.......#.#.#.#.#','#########.#.#.#.#.#','#...........#.#...#','#.#######o..####..#','#...#....DDD......#','###################'] },
+    { id: 'stage-69', stage: 69, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.............#','#.###.###########.#','#.#...#...#.....#.#','#.#.#####.#H#.#.#.#','#.#.#...........#.#','#.#.#.###.#.###.#.#','#.#...#o#.#...#...#','#.#####...###.#####','#.....#...#.#.....#','#.#####.###.#.###.#','#.#.....#.....#...#','#.#.#######.#.#.###','#.#.#.....#.#.#...#','#.#.#.###.#.#.#####','#.#...#.#.#.......#','#.#####.#.#####.#.#','#.#.....#....o..#.#','#.#.###.#...#####.#','#.....#..DDD#.....#','###################'] },
+    { id: 'stage-70', stage: 70, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#o....#.......#','#.#.###.#.#.#####.#','#.#.....#.#...#.#.#','#.#####.#.###.#.#H#','#.....#.....#.#...#','#.###.#.#####.###.#','#...#.......#...#.#','##..#######.###.#.#','#...#.......#...#.#','#.###.#.#####.###.#','#...#.#.#.#...#...#','#.###.#.#.#.###.###','#.....#.#...#.#...#','###.#########.###.#','#...#.....#...#...#','#.#.#.#...#.#.#.###','#.#.#.#.o...#...#.#','#.###.#.#...##.##.#','#.....#..DDD......#','###################'] },
+    { id: 'stage-71', stage: 71, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#...........#','#H###.#.#####.###.#','#...#...#.....#...#','###.#####.#####.#.#','#...#...#.........#','#.###.#.#####.#####','#.....#.....#.....#','#####.#####.#####.#','#.....#...#.#.#...#','#.#####.#.#.#.#.###','#...#...#.#.#.#...#','#.###.###...#.###.#','#.#...#.#.#...#...#','#.#.###.#.#####.#.#','#.....#.#.#.#...#.#','#.###.#.#.#.#.###.#','#.....#.#.o.#.#...#','#.#####.#...#...###','#........DDD..#..o#','###################'] },
+    { id: 'stage-72', stage: 72, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.H.....#.....#','#.#.#.#.#####.###.#','#.#...#.#...#.#...#','#.###.###.#.#.#.###','#.........#...#...#','########.##.#####.#','#.........#.#.....#','#.####.##.###.###.#','#.#.#...#...#.#...#','#.#.#.#.###.#.#####','#.#...#...........#','#.###.#.#########.#','#.#...#...........#','#.###.###########.#','#...#.#...o.#.....#','#.###.#.#####.#####','#.....#.#.....#...#','#######.....#.#.#.#','#........DDD....#o#','###################'] },
+    { id: 'stage-73', stage: 73, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#...............#','#...#######.#####.#','#.#.#...#.#.....#.#','#.#.#.#.#.#####.#.#','#.#.#.#....H..#.#.#','#.#.#.##.######.#.#','#.#.#.#.........#.#','#.#.#...###########','#.....#...#.......#','#########.#.#####.#','#...#...#.....#...#','#.#.#.#.####.##.#.#','#.....#.#.......#.#','#.###.#.#.#######.#','#.#.....#.o.#.....#','#.#.#####.#.#.#####','#.#.#.......#.#...#','#.###.###...#.#.#.#','#.....#o.DDD....#.#','###################'] },
+    { id: 'stage-74', stage: 74, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.........#.......#','#.###.#####.#####.#','#.#.#....H..#...#.#','#.#.#.#######.#.#.#','#.#.#....o#...#.#.#','#.#.#######.###.#.#','#...#.....#...#...#','#.#.#.###.#.#.#####','#...#.#.#...#.....#','###.#.#.#.#.#####.#','#...#.#.#.#.#.....#','#...#.#.#.#.#.###.#','#...#.#...#.#.#.#.#','#.#.#.###.###.#.#.#','#.......#.#...#.#.#','#.#####.#.#.###.#.#','#.#.....#...#.#...#','#.###.###...#.#.###','#.....#..DDD#o....#','###################'] },
+    { id: 'stage-75', stage: 75, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.........#...#...#','#.#.#####.###.#.###','#.#.#..H#.....#.#.#','###.#.#######.#.#.#','#...#.....#...#...#','#.###.#.###.#####.#','#.#.....#...#.....#','#.#.#.###.###.#####','#.#.#...#.#.#.....#','#.#.#.#.#.#.#.#.#.#','#.....#.#.#.#.#.#.#','#.#.###.#.#.#.#.#.#','#.#...#.....#.....#','#.###.#.#########.#','#.#o#.............#','#.#.###############','#.#.....#.........#','#.#.#o#.#...###.#.#','#.....#..DDD....#.#','###################'] },
+    { id: 'stage-76', stage: 76, bonusTile: { x: 9, y: 10 }, rows: ['###################','#..H....#.........#','#.#####.#.###.#.###','#.#.......#...#...#','#.###.#####.#####.#','#...#.#.....#.....#','#.#.###.#####.###.#','#.#.....#...#.#.#.#','###.#####.###.#.#.#','#.#...#...#...#...#','#.###.#.#.#...##.##','#...#.#.#...#o#...#','###.#.#.#.#####.#.#','#...#...#...#...#.#','#.#######.#.#.###.#','#.#.....#.#...#...#','#.#.#.#.#######.#.#','#.#.#.........#.#.#','#.###.###...#.#.#.#','#...o.#..DDD#...#.#','###################'] },
+    { id: 'stage-77', stage: 77, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.............#','#.#.###.###.#####.#','#.#...#.....#.....#','#.###.#.#####.#####','#.#.........#..H..#','#.#.#######.#.##..#','#.#.#...#...#.....#','#.###.#.#.#.#.#####','#.....#.#.#.#...#.#','#########.#.###.#.#','#.......#.....#.#.#','#.#.###.#.#.###.#.#','#.#.#...#.#.....#.#','###.#####.#######.#','#...#...#.#.......#','#.#.#.#.#.#####.#.#','#.#o#.#.......#.#.#','#.###.###..o#.#.#.#','#........DDD#...#.#','###################'] },
+    { id: 'stage-78', stage: 78, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...........#H....#','#.###.#####.#.###.#','#...#.#...#...#...#','###.#.###.###.#.###','#...#...#.....#.#.#','#.#####.###.###.#.#','#.....#...#.....#.#','#####.###.#.#####.#','#...#.#o#.#.#.....#','#.#.#.#.#.#.#.###.#','#.#.....#.#...#.#.#','#.##.####.#####.#.#','#.#.......#...#...#','#.#.#######.#.#.###','#.......#...#.#.#.#','#.#####.#.#.###.#.#','#...#.#.#...#o..#.#','###.#.#.#...#.###.#','#.....#..DDD#.....#','###################'] },
+    { id: 'stage-79', stage: 79, bonusTile: { x: 9, y: 10 }, rows: ['###################','#..H#...#.....#...#','###.#.#.#.#.###.#.#','#.#.#.#.#.#.....#.#','#.#.#...#.#.#####.#','#.#...#...#.#.....#','#.#######.#...###.#','#.....#...#.#...#.#','#.#####.#######.#.#','#.....#.#.....#.#o#','#.###.#.#.###.#.###','#...#...#...#.....#','###.#######.#.###.#','#.#.#.......#...#.#','#.#.#.#####.###.#.#','#.#.#.#.......#...#','#.#.#.###.###.###.#','#.#.#...#...#o..#.#','#.#.###.#...###.#.#','#.......#DDD..#...#','###################'] },
+    { id: 'stage-80', stage: 80, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...........#.....#','#.###.#####.#.###.#','#.#...#...#.#.#.#.#','###.#####.#.#.#.#.#','#...#...#.H.#.....#','#.###.#.#.###.#.###','#.....#.#...#.#.#.#','####..#.#####.#.#.#','#.......#...#.#.#.#','#.#.#####.#...#.#.#','#.#.#.....#.#.#.#.#','#.###.#####.###.#.#','#......o#.....#...#','#.#######.#.#####.#','#.....#...#.....#.#','###.###o#.#.###.#.#','#.#.#...#...#.#...#','#.#.#.###...#.#####','#...#....DDD......#','###################'] },
+    { id: 'stage-81', stage: 81, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.....#.#.....#','#.#.###.#.#.#.###.#','#.#.#...#.#...#..H#','#...#.###.#####.#.#','#.#.#.#.#...#...#.#','#.#.#.#.###.#.###.#','#.#.#.#.#.....#...#','#.#.#.#.#.#####.###','#.....#...#...#...#','#.#####.#####.###.#','#.......#...#.#...#','#.###.###.#.#.#.###','#.........#.#.#...#','###.#######.#.###.#','#.#.......#o#.#...#','#.#######.###.#.###','#.......#.....#...#','#.#.#.###...#####.#','#...#....DDD..o...#','###################'] },
+    { id: 'stage-82', stage: 82, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#.......#.#','###.###...#####.#.#','#...#..H..#...#.#.#','#.###.#####.#.#.#.#','#...#.........#.#.#','#.#.###.#####.#.#.#','#.#...#.#.....#.#.#','#.###.###.###.#.#.#','#..o#.#.#.#...#.#.#','#.###.#.#.#.###.#.#','#.#...#.#.#.#...#.#','###.#.#...###.###.#','#...#.#.#.#...#...#','#.#####.#.#.###.#.#','#.....#.#.o.#...#.#','#.###.#.#.#######.#','#.#...#.#.........#','#.#.###.#...#.#.#.#','#.#.....#DDD..#...#','###################'] },
+    { id: 'stage-83', stage: 83, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#.......H.#','#.#####.#.#####.#.#','#...#...#.#...#.#.#','#####.###.#.#.###.#','#.....#...#.#.....#','#.#.###.###.#####.#','#.#o#...#...#...#.#','#.###.###.###.#...#','#.#...#.#.#...#.#.#','#.#.###...###.#.#.#','#.#.....#.#...#.#.#','#.###.###.#.#.#.#.#','#.....#...#.#.#...#','#.#####.###.###.###','#.....#.#.....#...#','###.#.#.#.###.#.#.#','#...#.#.#...#.#...#','#.###.#.#...#.#.###','#.....#o#DDD#.....#','###################'] },
+    { id: 'stage-84', stage: 84, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...#.............#','#.###.#####.#.#####','#...#.#..H..#.....#','#.#.#...###.#####.#','#.#...#...#.#...#.#','###.#.###.#.###.#.#','#...#.....#.....#.#','#.#######.#######.#','#.....#.#.#...#...#','###.#.#.#.###.#.#.#','#...#...#.#...#.#.#','#.#####.#.#.###.###','#.......#.#...#...#','#.###.###.###.#.#.#','#...#.#...#.#.#o#.#','#####.#.###.#.###.#','#.....#.#...#o....#','#.#####.#...#######','#........DDD......#','###################'] },
+    { id: 'stage-85', stage: 85, bonusTile: { x: 9, y: 10 }, rows: ['###################','#........H....#...#','#.#.#########.#.#.#','#.#.#.......#.#.#.#','#.###.#####.#.###.#','#...#...#.#.....#.#','###.#####.#.###.#.#','#.......#...#.#.#.#','#.###.#.#.###.#.#.#','#.#...#.#.#.....#.#','#.#.#.#.#.#.#####.#','#.#.#.#.#.#...#...#','#...#.###.###.###.#','#...#.#...#.#.....#','#####.#.###.#####.#','#...#...#.......#.#','#.#######.#####.#.#','#...#.........#.#.#','#.#.#.#.#...#.#.#.#','#o#...#..DDD....o.#','###################'] },
+    { id: 'stage-86', stage: 86, bonusTile: { x: 9, y: 10 }, rows: ['###################','#...........#.#...#','#.###.#####.#.#.#.#','#...#.#.....#.H.#.#','#.#.#.#.#########.#','#...#.#...........#','#.###.#.#########.#','#.#...#.....#...#.#','#...###.###.#.#.#.#','#.......#.#.....#.#','#.#######.#####.###','#...#o......#...#.#','###.###.###.#.###.#','#.#...#...#.#.....#','#.###.#####.#######','#...#.....#.......#','#.#.#####.#######.#','#.#.#...#..o..#...#','#.#.#.#.#...#.#.#.#','#.#...#..DDD....#.#','###################'] },
+    { id: 'stage-87', stage: 87, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...#.......#.....#','###.#.#.#####.###.#','#...#.#.....H.#...#','#.###.#########.#.#','#.....#.....#...#.#','#.#####.#.###.###.#','#.#o......#.....#.#','#.####..#.#.###.#.#','#.#.....#.#.#.....#','#.#.###.###.#.###.#','#...#...#...#...#.#','#########.###.#.#.#','#.....#...#...#...#','#####.#.###.#######','#.....#.#.#.#.....#','#.#####.#.#.##.##.#','#.#....o#.......#.#','#.###.###...###.#.#','#.....#..DDD......#','###################'] },
+    { id: 'stage-88', stage: 88, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.#...#......H....#','#.#.#.#.#####.###.#','#.#.#...#.........#','#.#.#####.#######.#','#.#.#...#.#.......#','#.#.#.#...#.#######','#...#.#.#.#.#.....#','#.###.#.#.#.#####.#','#.....#.#.#...#...#','#########.###...#.#','#.........#o#.#.#.#','#.#########.#.#.#.#','#...#...#.....#.#.#','#.#.###.#.#####.#.#','#...#.#.........#.#','#...#.###########.#','#.#.#....o..#...#.#','#.#.#####...#.###.#','#.#......DDD#.....#','###################'] },
+    { id: 'stage-89', stage: 89, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#...........#','###.#.#.#########.#','#...#H#...#.....#.#','#..##.###.#.#.###.#','#...#.#...#.#.#...#','###.#.#.#.#.#.#.###','#...#...#...#.....#','#.###############.#','#...............#.#','#.#########.#.###.#','#.....#...#...#...#','#####.#.#.#.###.###','#...#...#.#...#.#.#','##..#####.###.#.#.#','#...#...#.#...#...#','#.###.#.#.#.#####.#','#...#.#..o....#...#','#.#.#.###...#.#.###','#.#......DDD#....o#','###################'] },
+    { id: 'stage-90', stage: 90, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.......#.....#...#','###.###...#.#.###.#','#.#.H.#...#.#...#.#','#.#########.###.#.#','#.....#.....#.#.#.#','#####.#.#####.#.#.#','#.....#.#.........#','#.#####.#########.#','#.....#.........#.#','#####.###.#####.###','#...#.........#...#','#.#####.###.#####.#','#.#...#...#.#...#.#','#.#.#.###.###.#.#.#','#.......#...#.#...#','#.#####.###.#.###.#','#...#.#.........#.#','###.#o###...###...#','#o......#DDD......#','###################'] },
+    { id: 'stage-91', stage: 91, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.........#......H#','#######.#.#######.#','#.......#.#.....#.#','#.#####.#.#.###.#.#','#.#.#...#...#.#...#','#.#.#.#.#####.###.#','#.#...#.#.........#','#.###.#.#.#########','#...#.#.....#.....#','#.#.#.#######.###.#','#.#.#.....#.#.#.#.#','###.#####.#.#.#.#.#','#......o#...#.#.#.#','#.#.#.###.#.#...#.#','#...#...#.#...#.#.#','###.#.#.#.#####.#.#','#...#.#.........#.#','#.#######...###.#.#','#........DDD..#.o.#','###################'] },
+    { id: 'stage-92', stage: 92, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.........#.......#','#.#######.###.###.#','#.....#.......#...#','#.###.###########.#','#...#.#...H.....#.#','#####.#.#######.###','#...#.....#...#...#','#.#.###.###.#.#.#.#','#.#...#.#.....#.#.#','#.###.#.#.#.#.###.#','#...#.#...#.......#','###.#.#.#.#######.#','#...#...#.......#.#','#.###.#.###.###.###','#.#...#...#...#...#','#.#.#####.###.###.#','#.#.#...#...#o#...#','###.#.#.#...###.#.#','#...o.#..DDD....#.#','###################'] },
+    { id: 'stage-93', stage: 93, bonusTile: { x: 9, y: 9 }, rows: ['###################','#...............#.#','#.###########.#.#.#','#.#.#...#...H.#...#','#.#.#.#.#.#######.#','#...#.#...#.....#.#','###.#.#####.###.#.#','#...#.......#o..#.#','#.###.#####.###.#.#','#...#.#...#...#.#.#','#####.#.###.#.###.#','#...#.#.#...#.....#','#...#.#.###.#######','#.#...#...#.#.....#','#.#######.#.#.###.#','#.#.......#.#...#.#','#.#.#######.#####.#','#.#...#.o.........#','#.###.#.....#.###.#','#.....#..DDD..#...#','###################'] },
+    { id: 'stage-94', stage: 94, bonusTile: { x: 9, y: 10 }, rows: ['###################','#........H........#','#######.#.###.###.#','#.......#.#...#...#','#.#########.###.###','#.........#...#...#','#.#######.#.#.###.#','#.#.....#...#...#.#','#.###.#.###.###.#.#','#...#o#...#.....#.#','###.###.#.##.####.#','#.......#.......#.#','#.###.#######.#.#.#','#.#.....#...#...#.#','###.###.#.#######.#','#...#.#...#o....#.#','#.###.#####.###.#.#','#...#.......#.#.#.#','###.###.#...#.#.#.#','#.......#DDD......#','###################'] },
+    { id: 'stage-95', stage: 95, bonusTile: { x: 9, y: 10 }, rows: ['###################','#.....#...#.....#o#','#.###.#.#.#.###.#.#','#.....#.#.#...#.#.#','###.#.#.#.###.#.#.#','#H..#...#...#.#...#','#.#####.###.#...#.#','#.#.....#.#...#.#.#','#.#.#####.#####.#.#','#.#.......#.....#.#','#.#######.#.#####.#','#.#.......#.#.....#','#.#.#######.#.###.#','#.#.#.#.....#...#.#','#.#.#.#########.#.#','#.#.#.....#...#.#.#','#.#.###.#.###.#.#.#','#...#...#...#...#.#','#.#.#.###...#####.#','#.....#..DDD....o.#','###################'] },
+    { id: 'stage-96', stage: 96, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.#.#.............#','#.#.#.###########.#','#.#.#.....#.......#','#.#.#.###.#######.#','#...#..H........#.#','#.###.#####.###.#.#','#.#o..#...#...#.#.#','#.#####.#.#####.###','#.#.....#.....#...#','#.#.#########.###.#','#...#...#...#.....#','#######.#.#.#####.#','#.......#.#.....#.#','#.#.#####.#.#.#.#.#','#.#.#...#.#...#.#.#','#.###.#.#.#o###.#.#','#.#...#.......#...#','#.#.#####...#.#.#.#','#........DDD......#','###################'] },
+    { id: 'stage-97', stage: 97, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#...........#','#.###.###.#########','#...#...#.........#','#.#.##..#########.#','#...#o......#...#H#','#.#.#######.#.#.#.#','#.#.....#.....#...#','#.#####.#########.#','#.#...#.........#.#','#.#.#.##.######.#.#','#.#.#.....#.....#.#','#.#.#######.#####.#','#.#.......#.#...#.#','#.#######.#o#.###.#','#.......#.#.#.#...#','#.#.###.#.#.#.#..##','#.#...#.....#.#...#','#.###.#.#...#.###.#','#.....#.#DDD#.....#','###################'] },
+    { id: 'stage-98', stage: 98, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.......#.........#','#.#####.#.###.###.#','#...#.H.#...#.#...#','#.#.#.#####.#.#.###','#...#.....#.#.#.#.#','###.#####.#.#.#.#.#','#.#.#...#...#.....#','#.#...#.#####.###.#','#.....#...#...#.#.#','#.#########.###.#.#','#.#...#.....#.#...#','###.#.#.#####.#.###','#...#.#.#.......#o#','#.###.#.#.#######.#','#...#......o......#','#.#.#############.#','#.#...#.........#.#','#.###.#.#...###.#.#','#...#....DDD....#.#','###################'] },
+    { id: 'stage-99', stage: 99, bonusTile: { x: 9, y: 9 }, rows: ['###################','#.....#...........#','#.###.#.#H#######.#','#.#...#.#.#...#...#','#.###.#.#.###.#.###','#.#.#.....#...#.#.#','#.#.####.##.###.#.#','#.#.#.........#...#','#.#.###.#####.###.#','#.#...#...#.....#.#','#.###.#.###.###.#.#','#.....#.#...#.....#','#######.#.###.#####','#....o#.#.....#...#','#.#####.#######.#.#','#.#.....#.......#.#','#.#.#########.#####','#.#.#.......#.....#','#.#.###.#...###...#','#.......#DDD...o..#','###################'] },
+    { id: 'stage-100', stage: 100, bonusTile: { x: 9, y: 9 }, rows: ['###################','#..........H#...#o#','#.#####.##..#.#.#.#','#.....#.#.....#...#','#####.#.#########.#','#...#.#.....#.....#','#.#.#######.#######','#.#...#...#.......#','#.###.#.#.###.###.#','#.#.#...#...#...#.#','#...#.#####.#####.#','#.#.#.....#.....#.#','#.#.#.###.#####.#.#','#.#...#.#.#.....#.#','#.#####.#.#.#####.#','#...#...#.#o..#...#','#.#.###.#.###.#.#.#','#.#.....#...#.#.#.#','#.#######.....###.#','#........DDD......#','###################'] },
+  ];
+
+
+  /* Foxes, in release order. releaseMs is the delay after the stage
+     starts (after grace). Behavior ids are distinct per fox and
+     asserted by the test suite on every stage. */
+  var FOXES = [
+    {
+      id: 'rusty', name: 'Rusty', title: 'The Relentless One',
+      behavior: 'chase',
+      releaseMs: 0,
+      sniffEveryMs: 4000, sniffMs: 600,
+      art: 'assets/phoenix-peck/fox-rusty.webp',
+      tint: '#c2571b'
+    },
+    {
+      id: 'sly', name: 'Sly', title: 'The Trapper',
+      behavior: 'ambush',
+      releaseMs: 3000,
+      art: 'assets/phoenix-peck/fox-sly.webp',
+      tint: '#b45309'
+    },
+    {
+      id: 'willa', name: 'Willa', title: 'The Wanderer',
+      behavior: 'wander',
+      releaseMs: 6000,
+      lungeTiles: 5, lungeMs: 3000,
+      art: 'assets/phoenix-peck/fox-willa.webp',
+      tint: '#ea580c'
+    },
+    {
+      id: 'dash', name: 'Dash', title: 'The Sprinter',
+      behavior: 'sprint',
+      releaseMs: 9000,
+      stalkFactor: 0.75,
+      sprintEveryMs: 8000, windupMs: 500, sprintMs: 2000,
+      art: 'assets/phoenix-peck/fox-dash.webp',
+      tint: '#9a3412'
+    }
+  ];
+
+  var HERO = {
+    name: HERO_NAME,
+    animal: 'chicken',
+    art: 'assets/phoenix-peck/hero-chicken.webp'
+  };
+  var PHOENIX = {
+    name: HERO_NAME,
+    animal: 'phoenix',
+    art: 'assets/phoenix-peck/phoenix.webp'
+  };
+
+  /* Bonus items, rotating by stage: Corn Cob 100, Sunflower 300,
+     Golden Corn 500. They appear at 70 and 170 seeds eaten, sit in
+     the maze's center clearing for 9s. */
+  var BONUS_ITEMS = [
+    { id: 'corn', name: 'Corn Cob', points: 100, art: 'assets/phoenix-peck/bonus-corn.webp' },
+    { id: 'sunflower', name: 'Sunflower', points: 300, art: 'assets/phoenix-peck/bonus-sunflower.webp' },
+    { id: 'goldencorn', name: 'Golden Corn', points: 500, art: 'assets/phoenix-peck/bonus-goldencorn.webp' }
+  ];
+  var BONUS_AT = [70, 170];
+  var BONUS_MS = 9000;
+
+  /* Scoring. */
+  var SCORE_SEED = 10;
+  var SCORE_GOLDEN = 50;
+  var SCORE_LEVEL_CLEAR = 500;
+  var EXTRA_LIFE_AT = 10000;
+  var PHOENIX_CATCH_POINTS = [100, 250, 500, 1000];
+  var FOX_RESPAWN_MS = 3000;
+
+  /* Speeds and timing. Chicken: 1 tile / 130ms, every stage. Fox
+     speed is a fraction of chicken speed by stage band (never >=
+     1.0x). Lunge / sprint bonuses cap at 0.98x. */
+  var HERO_MS_PER_TILE = 130;
+  var FOX_BANDS = [
+    { from: 1, factor: 0.70 },
+    { from: 11, factor: 0.78 },
+    { from: 26, factor: 0.85 },
+    { from: 51, factor: 0.90 },
+    { from: 76, factor: 0.95 }
+  ];
+  var FOX_SPEED_MAX = 0.98;
+  var LUNGE_BONUS = 0.10;
+  var SPRINT_BONUS = 0.15;
+
+  /* Phoenix duration by stage band. */
+  var PHOENIX_BANDS = [
+    { from: 1, ms: 8000 },
+    { from: 11, ms: 7000 },
+    { from: 31, ms: 6000 },
+    { from: 61, ms: 5000 }
+  ];
+
+  var GRACE_MS = 2000;
+  var DYING_MS = 1200;
+  var CLEAR_MS = 1600;
+  var START_LIVES = 3;
+  var CATCH_DIST = 0.55;
+
+  function _bandValue(bands, stage, key) {
+    var value = bands[0][key];
+    for (var i = 0; i < bands.length; i++) {
+      if (stage >= bands[i].from) value = bands[i][key];
+    }
+    return value;
+  }
+
+  function mazeForStage(stage) {
+    var s = Math.max(1, Math.min(STAGE_COUNT, Math.floor(stage) || 1));
+    return MAZES[s - 1];
+  }
+
+  function bonusForStage(stage) {
+    var i = ((stage - 1) % BONUS_ITEMS.length + BONUS_ITEMS.length) % BONUS_ITEMS.length;
+    return BONUS_ITEMS[i];
+  }
+
+  function foxFactorForStage(stage) {
+    return _bandValue(FOX_BANDS, stage, 'factor');
+  }
+
+  function phoenixDurationMs(stage) {
+    return _bandValue(PHOENIX_BANDS, stage, 'ms');
+  }
+
+  /* Chicken speed in tiles/sec (same every stage). */
+  function heroTilesPerSec() {
+    return 1000 / HERO_MS_PER_TILE;
+  }
+
+  /* Base fox speed in tiles/sec for a stage. */
+  function foxTilesPerSec(stage) {
+    return heroTilesPerSec() * foxFactorForStage(stage);
+  }
+
+  function foxDef(id) {
+    for (var i = 0; i < FOXES.length; i++) {
+      if (FOXES[i].id === id) return FOXES[i];
+    }
+    return null;
+  }
+
+  var api = {
+    COLS: COLS,
+    ROWS: ROWS,
+    STAGE_COUNT: STAGE_COUNT,
+    HERO_NAME: HERO_NAME,
+    MAZES: MAZES,
+    FOXES: FOXES,
+    HERO: HERO,
+    PHOENIX: PHOENIX,
+    BONUS_ITEMS: BONUS_ITEMS,
+    BONUS_AT: BONUS_AT,
+    BONUS_MS: BONUS_MS,
+    SCORE_SEED: SCORE_SEED,
+    SCORE_GOLDEN: SCORE_GOLDEN,
+    SCORE_LEVEL_CLEAR: SCORE_LEVEL_CLEAR,
+    EXTRA_LIFE_AT: EXTRA_LIFE_AT,
+    PHOENIX_CATCH_POINTS: PHOENIX_CATCH_POINTS,
+    FOX_RESPAWN_MS: FOX_RESPAWN_MS,
+    HERO_MS_PER_TILE: HERO_MS_PER_TILE,
+    FOX_SPEED_MAX: FOX_SPEED_MAX,
+    LUNGE_BONUS: LUNGE_BONUS,
+    SPRINT_BONUS: SPRINT_BONUS,
+    GRACE_MS: GRACE_MS,
+    DYING_MS: DYING_MS,
+    CLEAR_MS: CLEAR_MS,
+    START_LIVES: START_LIVES,
+    CATCH_DIST: CATCH_DIST,
+    mazeForStage: mazeForStage,
+    bonusForStage: bonusForStage,
+    foxFactorForStage: foxFactorForStage,
+    phoenixDurationMs: phoenixDurationMs,
+    heroTilesPerSec: heroTilesPerSec,
+    foxTilesPerSec: foxTilesPerSec,
+    foxDef: foxDef
+  };
+
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PhoenixPeckData;
+if (typeof window !== 'undefined') {
+  try { window.PhoenixPeckData = PhoenixPeckData; } catch (e) { /* best-effort */ }
+}
+
+</script>
+<script>
+// source: pp-engine.js
+// Chicken Chasers engine — pure logic, NO DOM.
+//
+// Grid movement with smooth tile-to-tile progress: every mover has
+// a current tile (tx, ty), a direction, and progress p in [0,1)
+// toward the next tile. Decisions happen at tile centers. The
+// chicken queues the next direction (buffered turns, instant
+// reverse); foxes pick a direction at each center from their own
+// AI — EXACTLY FOUR foxes on every stage, each a distinct behavior:
+//
+//   Rusty (chase)  — hunts the chicken's exact tile, but pauses
+//     0.6s to sniff every ~4s (a visible tell).
+//   Sly (ambush)   — does NOT chase directly; runs to the junction
+//     nearest the chicken's path ahead of it and waits in ambush,
+//     repositioning when the chicken turns (or pouncing when the
+//     chicken comes within 3 tiles).
+//   Willa (wander) — drifts her own routes; if the chicken comes
+//     within 5 tiles she lunges at it for 3 seconds, then goes
+//     back to wandering.
+//   Dash (sprint)  — stalks slowly, then every ~8s winds up
+//     (visible crouch 0.5s) and sprints at the chicken for 2s.
+//
+// Golden seed: the chicken turns PHOENIX for a limited time and the
+// hunt FLIPS — foxes flee, and the phoenix catching a fox scores
+// 100 / 250 / 500 / 1000 for the 1st/2nd/3rd/4th fox in that
+// phoenix. A caught fox returns to its den and respawns after 3s.
+// When the timer ends she reverts to the chicken and the foxes
+// hunt again.
+//
+// Timing is driven by the caller's tick(ms) against an internal
+// clock, so the engine is fully deterministic in tests (pass an
+// rng for the wandering fox).
+//
+// UMD: global PhoenixPeckEngine + module.exports. Never throws.
+var PhoenixPeckEngine = (function () {
+  'use strict';
+
+  function _resolveData(passed) {
+    try {
+      if (passed) return passed;
+      if (typeof PhoenixPeckData !== 'undefined' && PhoenixPeckData) return PhoenixPeckData;
+    } catch (e) { /* fall through */ }
+    try {
+      if (typeof require === 'function') return require('./pp-data.js');
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  var DIRS = {
+    up: { dx: 0, dy: -1 },
+    down: { dx: 0, dy: 1 },
+    left: { dx: -1, dy: 0 },
+    right: { dx: 1, dy: 0 }
+  };
+  var DIR_LIST = ['up', 'down', 'left', 'right'];
+  var OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+  function _key(x, y) { return x + ',' + y; }
+
+  /* Parse a maze's rows into a grid. Walls, seeds (regular +
+     golden), the chicken start, and the den tiles. */
+  function parseMaze(rows) {
+    var cols = rows[0].length;
+    var height = rows.length;
+    var walls = {};
+    var seeds = {};
+    var hero = { x: 1, y: 1 };
+    var den = [];
+    var totalSeeds = 0;
+    var goldenCount = 0;
+    for (var y = 0; y < height; y++) {
+      var row = rows[y] || '';
+      for (var x = 0; x < cols; x++) {
+        var ch = row.charAt(x);
+        if (ch === '#') {
+          walls[_key(x, y)] = true;
+        } else if (ch === '.') {
+          seeds[_key(x, y)] = { x: x, y: y, golden: false };
+          totalSeeds++;
+        } else if (ch === 'o') {
+          seeds[_key(x, y)] = { x: x, y: y, golden: true };
+          totalSeeds++;
+          goldenCount++;
+        } else if (ch === 'H') {
+          hero = { x: x, y: y };
+        } else if (ch === 'D') {
+          den.push({ x: x, y: y });
+        }
+      }
+    }
+    return {
+      cols: cols, rows: height, walls: walls, seeds: seeds,
+      hero: hero, den: den, totalSeeds: totalSeeds,
+      goldenCount: goldenCount
+    };
+  }
+
+  /* Flood fill from (sx, sy) over non-wall tiles. Returns a set of
+     "x,y" keys. Used by the test suite to prove every seed is
+     reachable from the chicken start. */
+  function floodReachable(grid, sx, sy) {
+    var seen = {};
+    var queue = [[sx, sy]];
+    seen[_key(sx, sy)] = true;
+    while (queue.length) {
+      var cur = queue.shift();
+      var x = cur[0], y = cur[1];
+      for (var i = 0; i < DIR_LIST.length; i++) {
+        var d = DIRS[DIR_LIST[i]];
+        var nx = x + d.dx, ny = y + d.dy;
+        if (nx < 0 || ny < 0 || nx >= grid.cols || ny >= grid.rows) continue;
+        var k = _key(nx, ny);
+        if (seen[k] || grid.walls[k]) continue;
+        seen[k] = true;
+        queue.push([nx, ny]);
+      }
+    }
+    return seen;
+  }
+
+  function _dist(ax, ay, bx, by) {
+    var dx = ax - bx, dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function create(options) {
+    var opts = options || {};
+    var data = _resolveData(opts.data);
+    if (!data) throw new Error('PhoenixPeckEngine: no data module');
+    var rng = (typeof opts.rng === 'function') ? opts.rng : Math.random;
+
+    var game = {
+      now: 0,
+      phase: 'menu',
+      prevPhase: 'playing',
+      level: (typeof opts.stage === 'number' && opts.stage >= 1) ? Math.floor(opts.stage) : 1,
+      score: 0,
+      lives: data.START_LIVES,
+      extraLifeGiven: false,
+      seedsEaten: 0,
+      livesLost: 0,
+      foxesCaught: 0,
+      grid: null,
+      maze: null,
+      junctions: [],
+      hero: null,
+      foxes: [],
+      phoenixUntil: 0,
+      phoenixCatches: 0,
+      graceUntil: 0,
+      dyingUntil: 0,
+      clearUntil: 0,
+      bonus: null,
+      bonusSpawned: {}
+    };
+
+    function _isWall(x, y) {
+      if (!game.grid) return true;
+      if (x < 0 || y < 0 || x >= game.grid.cols || y >= game.grid.rows) return true;
+      return !!game.grid.walls[_key(x, y)];
+    }
+    function _isDenTile(x, y) {
+      if (!game.grid) return false;
+      var den = game.grid.den;
+      for (var i = 0; i < den.length; i++) {
+        if (den[i].x === x && den[i].y === y) return true;
+      }
+      return false;
+    }
+    function _heroWalkable(x, y) {
+      return !_isWall(x, y) && !_isDenTile(x, y);
+    }
+    function _foxWalkable(x, y, fox) {
+      if (_isWall(x, y)) return false;
+      if (_isDenTile(x, y)) {
+        return !!fox && (fox.state === 'den' || fox.state === 'exiting');
+      }
+      return true;
+    }
+    function _isPhoenix() { return game.now < game.phoenixUntil; }
+    function _heroSpeed() {
+      return data.heroTilesPerSec();
+    }
+    function _foxBaseSpeed() {
+      return data.foxTilesPerSec(game.level);
+    }
+    function _foxSpeed(f) {
+      var hero = data.heroTilesPerSec();
+      var band = data.foxFactorForStage(game.level);
+      if (f.id === 'willa' && f.lunging) {
+        return hero * Math.min(band + data.LUNGE_BONUS, data.FOX_SPEED_MAX);
+      }
+      if (f.id === 'dash' && f.sprinting) {
+        return hero * Math.min(band + data.SPRINT_BONUS, data.FOX_SPEED_MAX);
+      }
+      if (f.id === 'dash') {
+        return _foxBaseSpeed() * f.def.stalkFactor;
+      }
+      return _foxBaseSpeed();
+    }
+
+    function _resetPositions() {
+      var g = game.grid;
+      game.hero = {
+        tx: g.hero.x, ty: g.hero.y, dir: 'right', queued: 'right',
+        p: 0, moving: true, trail: [{ x: g.hero.x, y: g.hero.y, t: game.now }]
+      };
+      var den = g.den;
+      game.foxes = [];
+      for (var i = 0; i < data.FOXES.length; i++) {
+        var def = data.FOXES[i];
+        var slot = den.length ? den[i % den.length] : { x: 9, y: 19 };
+        game.foxes.push({
+          id: def.id, def: def,
+          tx: slot.x, ty: slot.y, dir: 'up', p: 0, moving: false,
+          state: 'den',
+          releaseAt: game.now + data.GRACE_MS + def.releaseMs,
+          sniffUntil: 0, lastSniffAt: game.now,
+          lastSprintAt: game.now,
+          windupUntil: 0, sprintUntil: 0,
+          winding: false, sprinting: false,
+          lunging: false, lungeUntil: 0,
+          waiting: false, ambushTarget: null, targetHeroDir: null,
+          timesCaught: 0, sniffing: false
+        });
+      }
+    }
+
+    function _computeJunctions() {
+      var out = [];
+      var grid = game.grid;
+      for (var y = 1; y < grid.rows - 1; y++) {
+        for (var x = 1; x < grid.cols - 1; x++) {
+          if (grid.walls[_key(x, y)] || _isDenTile(x, y)) continue;
+          var n = 0;
+          for (var i = 0; i < DIR_LIST.length; i++) {
+            var d = DIRS[DIR_LIST[i]];
+            if (!grid.walls[_key(x + d.dx, y + d.dy)]) n++;
+          }
+          if (n >= 3) out.push({ x: x, y: y });
+        }
+      }
+      game.junctions = out;
+    }
+
+    function startLevel(level) {
+      game.level = level;
+      game.maze = data.mazeForStage(level);
+      game.grid = parseMaze(game.maze.rows);
+      game.seedsEaten = 0;
+      game.livesLost = 0;
+      game.foxesCaught = 0;
+      game.bonus = null;
+      game.bonusSpawned = {};
+      game.phoenixUntil = 0;
+      game.phoenixCatches = 0;
+      _computeJunctions();
+      _resetPositions();
+      game.graceUntil = game.now + data.GRACE_MS;
+      game.phase = 'ready';
+    }
+
+    function start() {
+      game.score = 0;
+      game.lives = data.START_LIVES;
+      game.extraLifeGiven = false;
+      startLevel(game.level);
+    }
+
+    function _legalDirs(fox) {
+      var out = [];
+      for (var i = 0; i < DIR_LIST.length; i++) {
+        var name = DIR_LIST[i];
+        var d = DIRS[name];
+        var nx = fox.tx + d.dx, ny = fox.ty + d.dy;
+        if (_foxWalkable(nx, ny, fox)) out.push(name);
+      }
+      return out;
+    }
+
+    /* Pick the candidate direction that gets closest to (tx, ty).
+       Never reverses unless it is the only legal move. */
+    function _chaseDir(fox, tx, ty) {
+      var legal = _legalDirs(fox);
+      if (!legal.length) return null;
+      var noReverse = [];
+      for (var i = 0; i < legal.length; i++) {
+        if (legal[i] !== OPPOSITE[fox.dir]) noReverse.push(legal[i]);
+      }
+      var pool = noReverse.length ? noReverse : legal;
+      var best = pool[0], bestD = Infinity;
+      for (var j = 0; j < pool.length; j++) {
+        var d = DIRS[pool[j]];
+        var dd = _dist(fox.tx + d.dx, fox.ty + d.dy, tx, ty);
+        if (dd < bestD) { bestD = dd; best = pool[j]; }
+      }
+      return best;
+    }
+
+    /* Pick the candidate direction that gets FARTHEST from (tx, ty)
+       — the flee rule while the phoenix is active. */
+    function _fleeDir(fox, tx, ty) {
+      var legal = _legalDirs(fox);
+      if (!legal.length) return null;
+      var noReverse = [];
+      for (var i = 0; i < legal.length; i++) {
+        if (legal[i] !== OPPOSITE[fox.dir]) noReverse.push(legal[i]);
+      }
+      var pool = noReverse.length ? noReverse : legal;
+      var best = pool[0], bestD = -Infinity;
+      for (var j = 0; j < pool.length; j++) {
+        var d = DIRS[pool[j]];
+        var dd = _dist(fox.tx + d.dx, fox.ty + d.dy, tx, ty);
+        if (dd > bestD) { bestD = dd; best = pool[j]; }
+      }
+      return best;
+    }
+
+    function _randomDir(fox) {
+      var legal = _legalDirs(fox);
+      if (!legal.length) return null;
+      var noReverse = [];
+      for (var i = 0; i < legal.length; i++) {
+        if (legal[i] !== OPPOSITE[fox.dir]) noReverse.push(legal[i]);
+      }
+      var pool = noReverse.length ? noReverse : legal;
+      return pool[Math.floor(rng() * pool.length)];
+    }
+
+    /* Sly's ambush target: the junction nearest the tile 3 steps
+       ahead of the chicken along its current direction. */
+    function _computeAmbushTarget() {
+      var hero = game.hero;
+      var x = hero.tx, y = hero.ty;
+      var d = DIRS[hero.dir];
+      for (var i = 0; i < 3; i++) {
+        var nx = x + d.dx, ny = y + d.dy;
+        if (!_heroWalkable(nx, ny)) break;
+        x = nx; y = ny;
+      }
+      var best = null, bestD = Infinity;
+      for (var j = 0; j < game.junctions.length; j++) {
+        var jn = game.junctions[j];
+        var dd = _dist(jn.x, jn.y, x, y);
+        if (dd < bestD) { bestD = dd; best = jn; }
+      }
+      return best || { x: x, y: y };
+    }
+
+    function _foxArrive(f, events) {
+      /* Leaving the den: keep going up until off den tiles. */
+      if (f.state === 'exiting') {
+        if (!_isDenTile(f.tx, f.ty)) {
+          f.state = 'active';
+        } else {
+          var up = DIRS.up;
+          if (_foxWalkable(f.tx + up.dx, f.ty + up.dy, f)) {
+            f.dir = 'up';
+            return;
+          }
+        }
+      }
+      if (f.state !== 'active') return;
+
+      /* Phoenix active: every fox flees the phoenix. */
+      if (_isPhoenix()) {
+        var flee = _fleeDir(f, game.hero.tx, game.hero.ty);
+        if (flee) f.dir = flee;
+        else f.moving = false;
+        return;
+      }
+
+      var next = null;
+      if (f.id === 'rusty') {
+        /* Sniff: a 0.6s pause every ~4s. */
+        if (game.now - f.lastSniffAt >= f.def.sniffEveryMs) {
+          f.lastSniffAt = game.now;
+          f.sniffUntil = game.now + f.def.sniffMs;
+          f.sniffing = true;
+        }
+        next = _chaseDir(f, game.hero.tx, game.hero.ty);
+      } else if (f.id === 'sly') {
+        /* Ambusher: run to the junction ahead of the chicken and
+           wait there; reposition when the chicken turns. */
+        if (!f.ambushTarget || game.hero.dir !== f.targetHeroDir) {
+          f.ambushTarget = _computeAmbushTarget();
+          f.targetHeroDir = game.hero.dir;
+        }
+        if (f.tx === f.ambushTarget.x && f.ty === f.ambushTarget.y) {
+          f.waiting = true;
+          f.moving = false;
+          return;
+        }
+        next = _chaseDir(f, f.ambushTarget.x, f.ambushTarget.y);
+      } else if (f.id === 'willa') {
+        /* Wanderer: lunge when the chicken comes within 5 tiles.
+           The lunge is NOT re-triggered while already lunging, so
+           one lunge lasts exactly 3s and then she wanders again
+           (a still-close chicken starts a fresh lunge at the next
+           decision after the old one ends). */
+        var hx = game.hero.tx, hy = game.hero.ty;
+        var distH = _dist(f.tx, f.ty, hx, hy);
+        if (!f.lunging && distH <= f.def.lungeTiles) {
+          f.lunging = true;
+          f.lungeUntil = game.now + f.def.lungeMs;
+        }
+        if (f.lunging && game.now < f.lungeUntil) {
+          next = _chaseDir(f, hx, hy);
+        } else {
+          f.lunging = false;
+          next = _randomDir(f);
+        }
+      } else if (f.id === 'dash') {
+        /* Sprinter: wind up every ~8s, then sprint for 2s. */
+        if (!f.winding && !f.sprinting &&
+            game.now - f.lastSprintAt >= f.def.sprintEveryMs) {
+          f.winding = true;
+          f.windupUntil = game.now + f.def.windupMs;
+        }
+        next = _chaseDir(f, game.hero.tx, game.hero.ty);
+      }
+      if (next) f.dir = next;
+      else f.moving = false;
+    }
+
+    function _stepFox(f, dtMs, events) {
+      if (f.state === 'den') {
+        if (game.now >= f.releaseAt) {
+          f.state = 'exiting';
+          f.dir = 'up';
+          f.moving = true;
+          events.push({
+            type: f.timesCaught > 0 ? 'fox-respawn' : 'fox-released',
+            fox: f.id
+          });
+        } else {
+          return;
+        }
+      }
+      /* Sly waiting in ambush: pounce when the chicken comes within
+         3 tiles, reposition when the chicken turns, else stay put. */
+      if (f.waiting) {
+        var dHero = _dist(f.tx, f.ty, game.hero.tx, game.hero.ty);
+        if (dHero <= 3) {
+          f.waiting = false;
+          f.moving = true;
+          var pounce = _chaseDir(f, game.hero.tx, game.hero.ty);
+          if (pounce) f.dir = pounce;
+        } else if (game.hero.dir !== f.targetHeroDir) {
+          f.waiting = false;
+          f.moving = true;
+          f.ambushTarget = _computeAmbushTarget();
+          f.targetHeroDir = game.hero.dir;
+        } else {
+          return;
+        }
+      }
+      if (f.sniffUntil) {
+        if (game.now < f.sniffUntil) return;
+        f.sniffUntil = 0;
+        f.sniffing = false;
+      }
+      /* Dash wind-up: frozen in a crouch for 0.5s, then sprint. */
+      if (f.winding) {
+        if (game.now < f.windupUntil) return;
+        f.winding = false;
+        f.sprinting = true;
+        f.sprintUntil = game.now + f.def.sprintMs;
+        f.lastSprintAt = game.now;
+        events.push({ type: 'dash-sprint', fox: 'dash' });
+      }
+      if (f.sprinting && game.now >= f.sprintUntil) {
+        f.sprinting = false;
+      }
+      /* Guard: a mover at a tile center facing a wall re-decides
+         instead of stepping into it. */
+      if (f.moving && f.p === 0) {
+        var fwd0 = DIRS[f.dir];
+        if (!_foxWalkable(f.tx + fwd0.dx, f.ty + fwd0.dy, f)) {
+          _foxArrive(f, events);
+          if (!f.moving) return;
+          var fwd1 = DIRS[f.dir];
+          if (!_foxWalkable(f.tx + fwd1.dx, f.ty + fwd1.dy, f)) {
+            f.moving = false;
+            return;
+          }
+        }
+      }
+      if (!f.moving) {
+        var first = _legalDirs(f);
+        if (!first.length) return;
+        var pick = null;
+        if (_isPhoenix()) pick = _fleeDir(f, game.hero.tx, game.hero.ty);
+        else if (f.id === 'rusty') pick = _chaseDir(f, game.hero.tx, game.hero.ty);
+        else if (f.id === 'sly') {
+          if (!f.ambushTarget || game.hero.dir !== f.targetHeroDir) {
+            f.ambushTarget = _computeAmbushTarget();
+            f.targetHeroDir = game.hero.dir;
+          }
+          pick = _chaseDir(f, f.ambushTarget.x, f.ambushTarget.y);
+        } else if (f.id === 'willa') pick = _randomDir(f);
+        else pick = _chaseDir(f, game.hero.tx, game.hero.ty);
+        if (!pick) return;
+        f.dir = pick;
+        f.moving = true;
+      }
+      var speed = _foxSpeed(f);
+      if (speed <= 0) return;
+      var d = DIRS[f.dir];
+      f.p += (speed * dtMs) / 1000;
+      var guard = 0;
+      while (f.p >= 1 && guard++ < 4) {
+        f.p -= 1;
+        f.tx += d.dx;
+        f.ty += d.dy;
+        d = DIRS[f.dir];
+        _foxArrive(f, events);
+        if (!f.moving) { f.p = 0; break; }
+        d = DIRS[f.dir];
+        if (!_foxWalkable(f.tx + d.dx, f.ty + d.dy, f)) {
+          _foxArrive(f, events);
+          if (!f.moving) { f.p = 0; break; }
+          d = DIRS[f.dir];
+          if (!_foxWalkable(f.tx + d.dx, f.ty + d.dy, f)) {
+            f.moving = false;
+            f.p = 0;
+            break;
+          }
+        }
+      }
+      if (f.p >= 1) { f.p = 0; f.moving = false; }
+    }
+
+    function _eatAtTile(events) {
+      var k = _key(game.hero.tx, game.hero.ty);
+      var seed = game.grid.seeds[k];
+      if (seed) {
+        delete game.grid.seeds[k];
+        game.seedsEaten++;
+        if (seed.golden) {
+          game.score += data.SCORE_GOLDEN;
+          game.phoenixUntil = game.now + data.phoenixDurationMs(game.level);
+          game.phoenixCatches = 0;
+          events.push({ type: 'golden', x: seed.x, y: seed.y, score: game.score });
+          events.push({ type: 'phoenix-start', until: game.phoenixUntil });
+        } else {
+          game.score += data.SCORE_SEED;
+          events.push({ type: 'eat', x: seed.x, y: seed.y, score: game.score });
+        }
+        /* Bonus spawns at 70 and 170 seeds eaten. */
+        for (var i = 0; i < data.BONUS_AT.length; i++) {
+          var at = data.BONUS_AT[i];
+          if (game.seedsEaten === at && !game.bonusSpawned[at]) {
+            game.bonusSpawned[at] = true;
+            var kind = data.bonusForStage(game.level);
+            var tile = game.maze.bonusTile;
+            game.bonus = {
+              kind: kind.id, name: kind.name, points: kind.points,
+              art: kind.art, x: tile.x, y: tile.y,
+              expiresAt: game.now + data.BONUS_MS
+            };
+            events.push({ type: 'bonus-spawn', bonus: game.bonus.kind, x: tile.x, y: tile.y });
+          }
+        }
+        if (Object.keys(game.grid.seeds).length === 0) {
+          game.score += data.SCORE_LEVEL_CLEAR;
+          game.phase = 'clear';
+          game.clearUntil = game.now + data.CLEAR_MS;
+          events.push({ type: 'level-clear', level: game.level, score: game.score });
+          return;
+        }
+      }
+      /* Bonus pickup: the chicken steps onto the bonus tile. */
+      if (game.bonus && game.hero.tx === game.bonus.x && game.hero.ty === game.bonus.y) {
+        game.score += game.bonus.points;
+        events.push({ type: 'bonus-eaten', bonus: game.bonus.kind, points: game.bonus.points, score: game.score });
+        game.bonus = null;
+      }
+      /* Extra life, once per run. */
+      if (!game.extraLifeGiven && game.score >= data.EXTRA_LIFE_AT) {
+        game.extraLifeGiven = true;
+        game.lives++;
+        events.push({ type: 'extra-life', lives: game.lives });
+      }
+    }
+
+    function _stepHero(dtMs, events) {
+      var hero = game.hero;
+      if (!hero.moving) {
+        var qd = DIRS[hero.queued];
+        if (qd && _heroWalkable(hero.tx + qd.dx, hero.ty + qd.dy)) {
+          hero.dir = hero.queued;
+          hero.moving = true;
+        } else {
+          return;
+        }
+      }
+      /* Guard: a mover at a tile center facing a wall never steps
+         into it (also covers white-box repositioning in tests). */
+      if (hero.p === 0) {
+        var fwd0 = DIRS[hero.dir];
+        if (!_heroWalkable(hero.tx + fwd0.dx, hero.ty + fwd0.dy)) {
+          var q0 = DIRS[hero.queued];
+          if (hero.queued !== hero.dir && q0 &&
+              _heroWalkable(hero.tx + q0.dx, hero.ty + q0.dy)) {
+            hero.dir = hero.queued;
+          } else {
+            hero.moving = false;
+            return;
+          }
+        }
+      }
+      var speed = _heroSpeed();
+      var d = DIRS[hero.dir];
+      hero.p += (speed * dtMs) / 1000;
+      var guard = 0;
+      while (hero.p >= 1 && guard++ < 4) {
+        hero.p -= 1;
+        hero.tx += d.dx;
+        hero.ty += d.dy;
+        hero.trail.push({ x: hero.tx, y: hero.ty, t: game.now });
+        while (hero.trail.length && hero.trail[0].t < game.now - 5000) hero.trail.shift();
+        _eatAtTile(events);
+        if (game.phase !== 'playing') { hero.p = 0; return; }
+        /* Buffered turn: take the queued direction at the center
+           when it is legal; otherwise keep going if the way ahead
+           is open; otherwise stop at the center. */
+        var q = DIRS[hero.queued];
+        if (hero.queued !== hero.dir && q &&
+            _heroWalkable(hero.tx + q.dx, hero.ty + q.dy)) {
+          hero.dir = hero.queued;
+        } else {
+          var fwd = DIRS[hero.dir];
+          if (!_heroWalkable(hero.tx + fwd.dx, hero.ty + fwd.dy)) {
+            hero.moving = false;
+            hero.p = 0;
+            return;
+          }
+        }
+        d = DIRS[hero.dir];
+      }
+      if (hero.p >= 1) { hero.p = 0; hero.moving = false; }
+    }
+
+    function _checkCollisions(events) {
+      if (game.phase !== 'playing') return;
+      var hx = game.hero.tx + DIRS[game.hero.dir].dx * game.hero.p;
+      var hy = game.hero.ty + DIRS[game.hero.dir].dy * game.hero.p;
+      for (var i = 0; i < game.foxes.length; i++) {
+        var f = game.foxes[i];
+        if (f.state !== 'active') continue;
+        var x = f.tx + DIRS[f.dir].dx * f.p;
+        var y = f.ty + DIRS[f.dir].dy * f.p;
+        if (_dist(hx, hy, x, y) >= data.CATCH_DIST) continue;
+        if (_isPhoenix()) {
+          /* The phoenix catches the fox: chain points, back to
+             the den, respawn after 3s. */
+          var chain = game.phoenixCatches;
+          var points = data.PHOENIX_CATCH_POINTS[Math.min(chain, data.PHOENIX_CATCH_POINTS.length - 1)];
+          game.phoenixCatches++;
+          game.foxesCaught++;
+          game.score += points;
+          var den = game.grid.den;
+          var slot = den.length ? den[i % den.length] : { x: 9, y: 19 };
+          f.tx = slot.x; f.ty = slot.y; f.p = 0;
+          f.dir = 'up'; f.moving = false; f.state = 'den';
+          f.releaseAt = game.now + data.FOX_RESPAWN_MS;
+          f.timesCaught++;
+          f.waiting = false; f.winding = false; f.sprinting = false;
+          f.lunging = false; f.sniffing = false; f.sniffUntil = 0;
+          f.ambushTarget = null;
+          events.push({ type: 'fox-caught', fox: f.id, points: points, chain: game.phoenixCatches, score: game.score });
+        } else {
+          game.lives--;
+          game.livesLost++;
+          game.phase = 'dying';
+          game.dyingUntil = game.now + data.DYING_MS;
+          game.phoenixUntil = 0;
+          game.bonus = null;
+          events.push({ type: 'caught', fox: f.id, lives: game.lives });
+          return;
+        }
+      }
+    }
+
+    function _tickPlaying(dtMs, events) {
+      _stepHero(dtMs, events);
+      if (game.phase !== 'playing') return;
+      for (var i = 0; i < game.foxes.length; i++) {
+        _stepFox(game.foxes[i], dtMs, events);
+        if (game.phase !== 'playing') return;
+      }
+      if (game.bonus && game.now >= game.bonus.expiresAt) {
+        events.push({ type: 'bonus-expired', bonus: game.bonus.kind });
+        game.bonus = null;
+      }
+      if (game.phoenixUntil && game.now >= game.phoenixUntil) {
+        game.phoenixUntil = 0;
+        events.push({ type: 'phoenix-end' });
+      }
+      _checkCollisions(events);
+    }
+
+    function tick(dtMs) {
+      var events = [];
+      try {
+        var dt = (typeof dtMs === 'number' && isFinite(dtMs) && dtMs > 0) ? Math.min(dtMs, 250) : 0;
+        if (!dt) return events;
+        if (game.phase === 'paused' || game.phase === 'menu' ||
+            game.phase === 'gameover' || game.phase === 'complete') return events;
+        game.now += dt;
+        if (game.phase === 'ready') {
+          if (game.now >= game.graceUntil) {
+            game.phase = 'playing';
+            events.push({ type: 'go' });
+          }
+          return events;
+        }
+        if (game.phase === 'dying') {
+          if (game.now >= game.dyingUntil) {
+            if (game.lives <= 0) {
+              game.phase = 'gameover';
+              events.push({ type: 'game-over', score: game.score });
+            } else {
+              _resetPositions();
+              game.phoenixUntil = 0;
+              game.bonus = null;
+              game.graceUntil = game.now + data.GRACE_MS;
+              game.phase = 'ready';
+              events.push({ type: 'respawn', lives: game.lives });
+            }
+          }
+          return events;
+        }
+        if (game.phase === 'clear') {
+          /* The stage is cleared and the game waits here: the game
+             layer shows the clear sheet (stars, next stage) and
+             calls advance() when the player chooses. No auto-advance
+             — stage select owns progression. */
+          return events;
+        }
+        if (game.phase === 'playing') _tickPlaying(dt, events);
+      } catch (e) {
+        /* The engine never throws to its caller. */
+      }
+      return events;
+    }
+
+    function queueDirection(dir) {
+      try {
+        if (!DIRS[dir] || !game.hero) return;
+        var hero = game.hero;
+        if (hero.moving && OPPOSITE[dir] === hero.dir) {
+          /* Instant reverse: flip the base tile so the on-screen
+             position does not jump. */
+          var d = DIRS[hero.dir];
+          hero.tx += d.dx;
+          hero.ty += d.dy;
+          hero.p = 1 - hero.p;
+          hero.dir = dir;
+          hero.queued = dir;
+          return;
+        }
+        hero.queued = dir;
+        if (!hero.moving) {
+          var qd = DIRS[dir];
+          if (_heroWalkable(hero.tx + qd.dx, hero.ty + qd.dy)) {
+            hero.dir = dir;
+            hero.moving = true;
+          }
+        }
+      } catch (e) { /* never throw */ }
+    }
+
+    function pause() {
+      if (game.phase === 'playing' || game.phase === 'ready') {
+        game.prevPhase = game.phase;
+        game.phase = 'paused';
+      }
+    }
+    function resume() {
+      if (game.phase === 'paused') game.phase = game.prevPhase || 'playing';
+    }
+
+    /* Advance from the 'clear' phase: next stage, or 'complete'
+       after stage 100. Called by the game layer when the player
+       picks Next Stage. Returns the events for the transition. */
+    function advance() {
+      var events = [];
+      try {
+        if (game.phase !== 'clear') return events;
+        if (game.level >= data.STAGE_COUNT) {
+          game.phase = 'complete';
+          events.push({ type: 'game-complete', score: game.score });
+        } else {
+          startLevel(game.level + 1);
+          events.push({ type: 'next-level', level: game.level });
+        }
+      } catch (e) { /* never throw */ }
+      return events;
+    }
+
+    function state() {
+      var foxes = [];
+      for (var i = 0; i < game.foxes.length; i++) {
+        var f = game.foxes[i];
+        var d = DIRS[f.dir];
+        foxes.push({
+          id: f.id, name: f.def.name, title: f.def.title,
+          behavior: f.def.behavior, art: f.def.art, tint: f.def.tint,
+          x: f.tx + d.dx * f.p + 0.5, y: f.ty + d.dy * f.p + 0.5,
+          tx: f.tx, ty: f.ty, dir: f.dir,
+          state: f.state,
+          sniffing: !!f.sniffing,
+          winding: !!f.winding,
+          sprinting: !!f.sprinting,
+          lunging: !!f.lunging,
+          waiting: !!f.waiting,
+          ambushTarget: f.ambushTarget ? { x: f.ambushTarget.x, y: f.ambushTarget.y } : null,
+          timesCaught: f.timesCaught
+        });
+      }
+      var hd = DIRS[game.hero ? game.hero.dir : 'right'];
+      var hp = game.hero ? game.hero.p : 0;
+      var remaining = game.grid ? Object.keys(game.grid.seeds).length : 0;
+      var phoenixMs = Math.max(0, game.phoenixUntil - game.now);
+      return {
+        phase: game.phase,
+        level: game.level,
+        stage: game.level,
+        mazeId: game.maze ? game.maze.id : null,
+        score: game.score,
+        lives: game.lives,
+        livesLost: game.livesLost,
+        foxesCaught: game.foxesCaught,
+        seedsEaten: game.seedsEaten,
+        seedsTotal: game.grid ? game.grid.totalSeeds : 0,
+        seedsRemaining: remaining,
+        phoenix: _isPhoenix(),
+        phoenixMsLeft: phoenixMs,
+        phoenixSecondsLeft: Math.ceil(phoenixMs / 1000),
+        phoenixCatches: game.phoenixCatches,
+        graceMsLeft: game.phase === 'ready' ? Math.max(0, game.graceUntil - game.now) : 0,
+        hero: game.hero ? {
+          x: game.hero.tx + hd.dx * hp + 0.5,
+          y: game.hero.ty + hd.dy * hp + 0.5,
+          tx: game.hero.tx, ty: game.hero.ty,
+          dir: game.hero.dir, moving: game.hero.moving
+        } : null,
+        foxes: foxes,
+        bonus: game.bonus ? {
+          kind: game.bonus.kind, name: game.bonus.name,
+          points: game.bonus.points, art: game.bonus.art,
+          x: game.bonus.x, y: game.bonus.y,
+          msLeft: Math.max(0, game.bonus.expiresAt - game.now)
+        } : null,
+        now: game.now
+      };
+    }
+
+    function remainingSeeds() {
+      var out = [];
+      if (!game.grid) return out;
+      var keys = Object.keys(game.grid.seeds);
+      for (var i = 0; i < keys.length; i++) out.push(game.grid.seeds[keys[i]]);
+      return out;
+    }
+
+    var api = {
+      data: data,
+      start: start,
+      startLevel: startLevel,
+      tick: tick,
+      advance: advance,
+      queueDirection: queueDirection,
+      pause: pause,
+      resume: resume,
+      state: state,
+      remainingSeeds: remainingSeeds,
+      heroTilesPerSec: function () { return _heroSpeed(); },
+      isPhoenix: _isPhoenix,
+      isWalkableForHero: function (x, y) { return _heroWalkable(x, y); },
+      getNow: function () { return game.now; },
+      getPhase: function () { return game.phase; },
+      getScore: function () { return game.score; },
+      getLives: function () { return game.lives; },
+      getLevel: function () { return game.level; },
+      getFox: function (id) {
+        for (var i = 0; i < game.foxes.length; i++) {
+          if (game.foxes[i].id === id) return game.foxes[i];
+        }
+        return null;
+      },
+      getHero: function () { return game.hero; },
+      getGrid: function () { return game.grid; },
+      getJunctions: function () { return game.junctions; },
+      /* Test-only handle to the live internal state (positions,
+         timers, score, seeds eaten). Lets the suite set up exact
+         scenarios — thresholds, AI duels, collisions, phoenix
+         chains — without playing whole games by hand. */
+      _debug: game
+    };
+    return api;
+  }
+
+  var api = {
+    DIRS: DIRS,
+    DIR_LIST: DIR_LIST,
+    parseMaze: parseMaze,
+    floodReachable: floodReachable,
+    create: create
+  };
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PhoenixPeckEngine;
+if (typeof window !== 'undefined') {
+  try { window.PhoenixPeckEngine = PhoenixPeckEngine; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
+// source: pp-save.js
+// Chicken Chasers save — high score + stage progression + stars.
+//
+// Key (jmf-phone-chickenchasers-save-v1, per the registry convention
+// — the 'jmf-phone-' prefix is REQUIRED for registration):
+//   version, highScore, unlocked (highest stage unlocked, 1-100),
+//   stars {stage: 1-3}, gamesPlayed, lastScore, lastStage.
+// Stars per stage: 1 = cleared; 2 = cleared with no life lost;
+// 3 = cleared with no life lost AND at least one fox caught as
+// phoenix. Stages unlock in order; any unlocked stage can be
+// replayed.
+// Old-save tolerance: a save with no version (or a partial shape)
+// loads with defaults filled in for every missing field.
+//
+// UMD: global PhoenixPeckSave + module.exports. Never throws.
+var PhoenixPeckSave = (function () {
+  'use strict';
+
+  var SAVE_KEY = 'jmf-phone-chickenchasers-save-v1';
+  var SAVE_VERSION = 1;
+  var STAGE_COUNT = 100;
+
+  function _win() {
+    try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
+  }
+  function _store() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+      var w = _win();
+      if (w && w.localStorage) return w.localStorage;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function _lsGet(key) {
+    try {
+      var store = _store();
+      if (!store) return null;
+      var raw = store.getItem(key);
+      return (typeof raw === 'string' && raw) ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function _lsSet(key, value) {
+    try {
+      var store = _store();
+      if (!store) return false;
+      store.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function _lsRemove(key) {
+    try {
+      var store = _store();
+      if (!store) return false;
+      store.removeItem(key);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function _clone(obj) {
+    try { return JSON.parse(JSON.stringify(obj)); } catch (e) { return null; }
+  }
+  function _num(v, fallback, min) {
+    if (typeof v === 'number' && isFinite(v)) {
+      var n = Math.floor(v);
+      return (typeof min === 'number' && n < min) ? min : n;
+    }
+    return fallback;
+  }
+
+  function _defaultProfile(now) {
+    var t = (typeof now === 'number' && isFinite(now) && now > 0) ? now : Date.now();
+    return {
+      version: SAVE_VERSION,
+      highScore: 0,
+      unlocked: 1,
+      stars: {},
+      gamesPlayed: 0,
+      lastScore: 0,
+      lastStage: 0,
+      createdAt: t,
+      lastSeenAt: t
+    };
+  }
+
+  function _withDefaults(saved, now) {
+    var t = (typeof now === 'number' && isFinite(now) && now > 0) ? now : Date.now();
+    var out = _defaultProfile(t);
+    if (!saved || typeof saved !== 'object') return out;
+    out.highScore = _num(saved.highScore, 0, 0);
+    out.unlocked = _num(saved.unlocked, 1, 1);
+    if (out.unlocked > STAGE_COUNT) out.unlocked = STAGE_COUNT;
+    out.gamesPlayed = _num(saved.gamesPlayed, 0, 0);
+    out.lastScore = _num(saved.lastScore, 0, 0);
+    out.lastStage = _num(saved.lastStage, 0, 0);
+    out.createdAt = _num(saved.createdAt, t, 0) || t;
+    out.lastSeenAt = _num(saved.lastSeenAt, t, 0) || t;
+    if (saved.stars && typeof saved.stars === 'object') {
+      var stars = {};
+      var keys = Object.keys(saved.stars);
+      for (var i = 0; i < keys.length; i++) {
+        var stage = parseInt(keys[i], 10);
+        if (isFinite(stage) && stage >= 1 && stage <= STAGE_COUNT) {
+          var s = _num(saved.stars[keys[i]], 0, 0);
+          if (s >= 1 && s <= 3) stars[String(stage)] = s;
+        }
+      }
+      out.stars = stars;
+    }
+    out.version = SAVE_VERSION;
+    return out;
+  }
+
+  function load(now) { return _withDefaults(_lsGet(SAVE_KEY), now); }
+  function save(data, now) {
+    if (!data || typeof data !== 'object') return false;
+    return _lsSet(SAVE_KEY, _withDefaults(data, now));
+  }
+  function deleteSave() {
+    try { _lsRemove(SAVE_KEY); } catch (e) { /* best-effort */ }
+    return _defaultProfile(Date.now());
+  }
+  function hasSave() {
+    try { return !!_lsGet(SAVE_KEY); } catch (e) { return false; }
+  }
+
+  function starsFor(cleared, livesLost, foxesCaught) {
+    if (!cleared) return 0;
+    var s = 1;
+    if (livesLost === 0) {
+      s = 2;
+      if (foxesCaught >= 1) s = 3;
+    }
+    return s;
+  }
+
+  /* Record a finished run: bumps games played, the high score, and
+     — when the stage was cleared — its stars and the next unlock.
+     Returns the updated profile. */
+  function recordRun(score, stage, opts, now) {
+    var profile = load(now);
+    var o = opts || {};
+    var cleared = !!o.cleared;
+    var livesLost = _num(o.livesLost, 0, 0);
+    var foxesCaught = _num(o.foxesCaught, 0, 0);
+    profile.gamesPlayed++;
+    profile.lastScore = _num(score, 0, 0);
+    profile.lastStage = _num(stage, 0, 0);
+    if (profile.lastScore > profile.highScore) profile.highScore = profile.lastScore;
+    if (cleared && typeof stage === 'number' && stage >= 1 && stage <= STAGE_COUNT) {
+      var earned = starsFor(true, livesLost, foxesCaught);
+      var key = String(Math.floor(stage));
+      var prev = profile.stars[key] || 0;
+      if (earned > prev) profile.stars[key] = earned;
+      if (Math.floor(stage) === profile.unlocked && stage < STAGE_COUNT) {
+        profile.unlocked = Math.floor(stage) + 1;
+      }
+    }
+    profile.lastSeenAt = (typeof now === 'number' && now > 0) ? now : Date.now();
+    save(profile, now);
+    return profile;
+  }
+
+  /* SaveRegistry entry: Settings builds its saves section data-driven
+     from owners(), so Chicken Chasers appears there with no Settings edit. */
+  try {
+    if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
+        typeof SaveRegistry.register === 'function') {
+      SaveRegistry.register({
+        id: 'chickenchasers',
+        name: 'Chicken Chasers',
+        keys: [SAVE_KEY]
+      });
+    }
+  } catch (e) { /* registry is best-effort */ }
+
+  return {
+    SAVE_KEY: SAVE_KEY,
+    SAVE_VERSION: SAVE_VERSION,
+    STAGE_COUNT: STAGE_COUNT,
+    load: load,
+    save: save,
+    deleteSave: deleteSave,
+    hasSave: hasSave,
+    recordRun: recordRun,
+    starsFor: starsFor,
+    defaultProfile: function (now) { return _clone(_defaultProfile((typeof now === 'number' && now > 0) ? now : Date.now())); }
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PhoenixPeckSave;
+if (typeof window !== 'undefined') {
+  try { window.PhoenixPeckSave = PhoenixPeckSave; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
+// source: pp-game.js
+// Chicken Chasers game — DOM rendering + input + HUD + states.
+//
+// Pippa, an original anime-style chicken, runs the maze eating
+// seeds while four foxes — Rusty, Sly, Willa, Dash — hunt her
+// through 100 different mazes. A golden seed turns her into a
+// PHOENIX: the hunt flips, the phoenix chases the foxes, and each
+// fox caught scores chain points before it runs back to its den.
+//
+// Rendering: the maze is a grid of wall tiles; seeds are small
+// dots; Pippa and the foxes are rounded <img> tiles positioned in
+// % so the layout is resolution-independent (phone-first,
+// 360-430px). Movement is transform/opacity only. Input: swipe
+// anywhere on the maze, on-screen D-pad, arrows/WASD, P to pause.
+//
+// Screens: stage select / playing / paused / clear / gameover /
+// complete. The engine (PhoenixPeckEngine) owns all logic; this
+// file only renders state snapshots and forwards input. Progress
+// (unlocked stages, stars) lives in PhoenixPeckSave.
+//
+// Audio: PhoenixPeckAudio below — synthesized SFX blips only (eat,
+// phoenix chime, fox-caught ding, caught thud, clear jingle, bonus
+// ding). No music track of its own: the shared shell music keeps
+// playing (BZAudio), and the wire injects the music toggle.
+//
+// UMD: global PhoenixPeckGame + PhoenixPeckAudio + module.exports.
+// Never throws.
+var PhoenixPeckAudio = (function () {
+  'use strict';
+
+  var _ctx = null;
+  var _musicOn = true;
+
+  function _win() {
+    try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
+  }
+  function _bzAudio() {
+    try {
+      var w = _win();
+      if (w && w.BZAudio) return w.BZAudio;
+      if (typeof BZAudio !== 'undefined' && BZAudio) return BZAudio;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function _settings() {
+    try {
+      var w = _win();
+      if (w && w.BZSettings && typeof w.BZSettings.readSettings === 'function') return w.BZSettings.readSettings();
+      if (typeof BZSettings !== 'undefined' && BZSettings && typeof BZSettings.readSettings === 'function') return BZSettings.readSettings();
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function _audioCtx() {
+    try {
+      if (_ctx) return _ctx;
+      var w = _win();
+      var AC = (w && (w.AudioContext || w.webkitAudioContext)) ||
+        (typeof AudioContext !== 'undefined' ? AudioContext : null) ||
+        (typeof webkitAudioContext !== 'undefined' ? webkitAudioContext : null);
+      if (!AC) return null;
+      _ctx = new AC();
+      return _ctx;
+    } catch (e) { return null; }
+  }
+
+  function isMusicOn() {
+    var bz = _bzAudio();
+    if (bz && typeof bz.isMusicOn === 'function') {
+      try { return !!bz.isMusicOn(); } catch (e) { /* fall through */ }
+    }
+    var s = _settings();
+    if (s && typeof s.music === 'boolean') return s.music;
+    return _musicOn;
+  }
+  function setMusic(on) {
+    _musicOn = !!on;
+    var bz = _bzAudio();
+    if (bz && typeof bz.setMusic === 'function') {
+      try { bz.setMusic(_musicOn); } catch (e) { /* fall through */ }
+      return _musicOn;
+    }
+    return _musicOn;
+  }
+  function toggleMusic() { return setMusic(!isMusicOn()); }
+  function isSoundOn() {
+    var s = _settings();
+    if (s && typeof s.sound === 'boolean') return s.sound;
+    var bz = _bzAudio();
+    if (bz && typeof bz.isSoundOn === 'function') {
+      try { return !!bz.isSoundOn(); } catch (e) { /* fall through */ }
+    }
+    return true;
+  }
+  function setSound(on) {
+    var bz = _bzAudio();
+    if (bz && typeof bz.setSound === 'function') {
+      try { bz.setSound(!!on); } catch (e) { /* best-effort */ }
+    }
+    return isSoundOn();
+  }
+  function ensureStarted() { return isMusicOn(); }
+  function stop() { return; }
+
+  function _tone(ctx, freq, dur, type, vol, when, slideTo) {
+    try {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || 'sine';
+      var t0 = ctx.currentTime + (when || 0);
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    } catch (e) { /* best-effort */ }
+  }
+
+  function playSfx(kind) {
+    if (!isSoundOn()) return;
+    var ctx = _audioCtx();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
+      if (kind === 'eat') {
+        _tone(ctx, 660, 0.05, 'square', 0.045, 0, 880);
+      } else if (kind === 'golden') {
+        _tone(ctx, 1046, 0.14, 'sine', 0.1, 0);
+        _tone(ctx, 1318, 0.2, 'sine', 0.1, 0.09);
+        _tone(ctx, 1568, 0.28, 'sine', 0.09, 0.18);
+      } else if (kind === 'foxcaught') {
+        _tone(ctx, 988, 0.1, 'triangle', 0.11, 0);
+        _tone(ctx, 1318, 0.18, 'triangle', 0.11, 0.08);
+      } else if (kind === 'caught') {
+        _tone(ctx, 220, 0.3, 'sawtooth', 0.12, 0, 55);
+        _tone(ctx, 110, 0.4, 'triangle', 0.1, 0.08, 55);
+      } else if (kind === 'clear') {
+        _tone(ctx, 523, 0.12, 'triangle', 0.1, 0);
+        _tone(ctx, 659, 0.12, 'triangle', 0.1, 0.1);
+        _tone(ctx, 784, 0.12, 'triangle', 0.1, 0.2);
+        _tone(ctx, 1046, 0.3, 'triangle', 0.12, 0.3);
+      } else if (kind === 'bonus') {
+        _tone(ctx, 988, 0.1, 'sine', 0.1, 0);
+        _tone(ctx, 1318, 0.2, 'sine', 0.1, 0.08);
+      } else if (kind === 'extralife') {
+        _tone(ctx, 784, 0.12, 'sine', 0.1, 0);
+        _tone(ctx, 1046, 0.12, 'sine', 0.1, 0.1);
+        _tone(ctx, 1318, 0.12, 'sine', 0.1, 0.2);
+        _tone(ctx, 1568, 0.3, 'sine', 0.1, 0.3);
+      } else if (kind === 'click') {
+        _tone(ctx, 740, 0.07, 'sine', 0.06, 0);
+      } else {
+        _tone(ctx, 660, 0.12, 'sine', 0.07, 0);
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  var api = {
+    isMusicOn: isMusicOn,
+    setMusic: setMusic,
+    toggleMusic: toggleMusic,
+    isSoundOn: isSoundOn,
+    setSound: setSound,
+    ensureStarted: ensureStarted,
+    stop: stop,
+    playSfx: playSfx,
+    blip: playSfx
+  };
+  return api;
+})();
+
+if (typeof window !== 'undefined') {
+  try { window.PhoenixPeckAudio = PhoenixPeckAudio; } catch (e) { /* best-effort */ }
+}
+
+var PhoenixPeckGame = (function () {
+  'use strict';
+
+  var DATA = null;
+  var ENGINE = null;
+  var SAVE = null;
+  var AUDIO = PhoenixPeckAudio;
+
+  var mount = null;
+  var engine = null;
+  var profile = null;
+  var loopOn = false;
+  var rafId = 0;
+  var lastTs = 0;
+  var lastEatSfxAt = 0;
+  var screen = 'select';
+  var currentStage = 1;
+  var seedEls = {};
+  var foxEls = {};
+  var heroEl = null;
+  var bonusEl = null;
+  var swipeStart = null;
+  var runRecorded = false;
+
+  function _win() {
+    try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
+  }
+  function _el(id) {
+    try { return document.getElementById(id); } catch (e) { return null; }
+  }
+  function _log(e) {
+    try {
+      if (typeof console !== 'undefined' && console && console.error) console.error('[pp-game]', e);
+    } catch (e2) { /* best-effort */ }
+  }
+  function _resolve(mod, name) {
+    try {
+      var w = _win();
+      if (w && w[name]) return w[name];
+      if (typeof window !== 'undefined' && window[name]) return window[name];
+    } catch (e) { /* fall through */ }
+    try {
+      if (typeof mod !== 'undefined' && mod) return mod;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function _sfx(kind) {
+    try {
+      var a = _resolve(AUDIO, 'PhoenixPeckAudio') || AUDIO;
+      if (a && typeof a.playSfx === 'function') a.playSfx(kind);
+    } catch (e) { /* best-effort */ }
+  }
+  function _saveMod() { return _resolve(SAVE, 'PhoenixPeckSave'); }
+
+  var MARKUP =
+    '<div class="pp-root" id="ppRoot">' +
+    '<div class="pp-topbar" id="topbar">' +
+      '<h1 class="pp-title" id="ppTitle">Chicken Chasers</h1>' +
+      '<span class="pp-score"><span class="pp-chip" id="ppScoreChip" title="Score">0</span>' +
+      '<span class="pp-chip pp-best" id="ppBestChip" title="Best">Best 0</span></span>' +
+      '<button type="button" class="pp-iconbtn" id="ppPauseBtn" title="Pause" aria-label="Pause">II</button>' +
+      '<button type="button" class="pp-iconbtn" id="ppSoundBtn" title="Sound" aria-label="Sound">\uD83D\uDD0A</button>' +
+    '</div>' +
+    '<div class="pp-hud">' +
+      '<span class="pp-hud-item" id="ppStageChip">Stage 1</span>' +
+      '<span class="pp-hud-item" id="ppLivesChip" title="Lives"></span>' +
+      '<span class="pp-hud-item pp-phoenix-wrap" id="ppPhoenixWrap" hidden><span class="pp-phoenix-label">Phoenix</span><span class="pp-phoenix-bar"><span class="pp-phoenix-fill" id="ppPhoenixFill"></span></span><span class="pp-phoenix-secs" id="ppPhoenixSecs"></span></span>' +
+    '</div>' +
+    '<div class="pp-maze-wrap" id="ppMazeWrap">' +
+      '<div class="pp-maze" id="ppMaze"></div>' +
+      '<div class="pp-center-msg" id="ppCenterMsg" hidden></div>' +
+      '<div class="pp-toast" id="ppToast" hidden></div>' +
+    '</div>' +
+    '<div class="pp-dpad" id="ppDpad">' +
+      '<button type="button" class="pp-dpad-btn" data-dir="up" aria-label="Up">\u25B2</button>' +
+      '<button type="button" class="pp-dpad-btn" data-dir="left" aria-label="Left">\u25C0</button>' +
+      '<button type="button" class="pp-dpad-btn" data-dir="down" aria-label="Down">\u25BC</button>' +
+      '<button type="button" class="pp-dpad-btn" data-dir="right" aria-label="Right">\u25B6</button>' +
+    '</div>' +
+    '<div class="pp-sheet" id="ppSelectSheet">' +
+      '<div class="pp-sheet-inner pp-select-inner">' +
+        '<div class="pp-menu-art"><img src="assets/phoenix-peck/hero-chicken.webp" alt="Pippa the chicken" draggable="false"></div>' +
+        '<h2 class="pp-sheet-title">Chicken Chasers</h2>' +
+        '<p class="pp-sheet-sub">Peck every seed. Outfox the foxes.</p>' +
+        '<p class="pp-sheet-how">Swipe, use the pad, or arrow keys to run. Golden seeds turn Pippa into a PHOENIX — chase the foxes down for chain points! Four foxes hunt on every stage: Rusty chases, Sly ambushes, Willa lunges, Dash sprints.</p>' +
+        '<p class="pp-sheet-best" id="ppSelectBest"></p>' +
+        '<button type="button" class="pp-btn pp-primary" id="ppContinueBtn">Play</button>' +
+        '<div class="pp-stage-grid" id="ppStageGrid"></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pp-sheet" id="ppPauseSheet" hidden>' +
+      '<div class="pp-sheet-inner">' +
+        '<h2 class="pp-sheet-title">Paused</h2>' +
+        '<p class="pp-sheet-sub" id="ppPauseSub"></p>' +
+        '<button type="button" class="pp-btn pp-primary" id="ppResumeBtn">Resume</button>' +
+        '<button type="button" class="pp-btn" id="ppRestartBtn">Restart stage</button>' +
+        '<button type="button" class="pp-btn" id="ppPauseStagesBtn">Stage select</button>' +
+        '<button type="button" class="pp-btn" id="ppHomeBtn">Home</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pp-sheet" id="ppClearSheet" hidden>' +
+      '<div class="pp-sheet-inner">' +
+        '<h2 class="pp-sheet-title">Stage Clear!</h2>' +
+        '<p class="pp-sheet-stars" id="ppClearStars"></p>' +
+        '<p class="pp-sheet-score" id="ppClearScore"></p>' +
+        '<p class="pp-sheet-best" id="ppClearBest"></p>' +
+        '<button type="button" class="pp-btn pp-primary" id="ppNextBtn">Next stage</button>' +
+        '<button type="button" class="pp-btn" id="ppReplayBtn">Replay stage</button>' +
+        '<button type="button" class="pp-btn" id="ppClearStagesBtn">Stage select</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pp-sheet" id="ppOverSheet" hidden>' +
+      '<div class="pp-sheet-inner">' +
+        '<h2 class="pp-sheet-title">Out of lives</h2>' +
+        '<p class="pp-sheet-sub">The foxes got Pippa this time.</p>' +
+        '<p class="pp-sheet-score" id="ppOverScore"></p>' +
+        '<p class="pp-sheet-best" id="ppOverBest"></p>' +
+        '<button type="button" class="pp-btn pp-primary" id="ppRetryBtn">Retry stage</button>' +
+        '<button type="button" class="pp-btn" id="ppOverStagesBtn">Stage select</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pp-sheet" id="ppCompleteSheet" hidden>' +
+      '<div class="pp-sheet-inner">' +
+        '<h2 class="pp-sheet-title">All 100 stages clear!</h2>' +
+        '<p class="pp-sheet-sub">Pippa outfoxed every fox in the maze. You can replay any stage for more stars.</p>' +
+        '<p class="pp-sheet-score" id="ppCompleteScore"></p>' +
+        '<button type="button" class="pp-btn pp-primary" id="ppCompleteStagesBtn">Stage select</button>' +
+      '</div>' +
+    '</div>' +
+    '</div>';
+
+  function _click(id, fn) {
+    try {
+      var el = _el(id);
+      if (el && el.addEventListener) el.addEventListener('click', function (ev) {
+        try { ev.preventDefault(); } catch (e) { /* best-effort */ }
+        try { fn(); } catch (e) { _log(e); }
+      });
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _show(id, on) {
+    try {
+      var el = _el(id);
+      if (!el) return;
+      if (on) el.removeAttribute('hidden');
+      else el.setAttribute('hidden', '');
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _hideAllSheets() {
+    _show('ppSelectSheet', false);
+    _show('ppPauseSheet', false);
+    _show('ppClearSheet', false);
+    _show('ppOverSheet', false);
+    _show('ppCompleteSheet', false);
+  }
+
+  function _loadProfile() {
+    try {
+      var sm = _saveMod();
+      profile = (sm && typeof sm.load === 'function') ? sm.load() : null;
+    } catch (e) {
+      profile = null;
+    }
+    if (!profile || typeof profile !== 'object') {
+      profile = { highScore: 0, unlocked: 1, stars: {}, gamesPlayed: 0, lastScore: 0, lastStage: 0 };
+    }
+  }
+
+  function _syncSoundBtn() {
+    try {
+      var btn = _el('ppSoundBtn');
+      if (!btn) return;
+      var a = _resolve(AUDIO, 'PhoenixPeckAudio') || AUDIO;
+      var on = true;
+      try { if (a && typeof a.isSoundOn === 'function') on = !!a.isSoundOn(); } catch (e) { on = true; }
+      btn.textContent = on ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+      if (btn.classList) btn.classList.toggle('pp-off', !on);
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _setCenterMsg(text) {
+    try {
+      var el = _el('ppCenterMsg');
+      if (!el) return;
+      if (text) {
+        el.textContent = text;
+        el.removeAttribute('hidden');
+      } else {
+        el.setAttribute('hidden', '');
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  var _toastTimer = 0;
+  function _toast(text) {
+    try {
+      var el = _el('ppToast');
+      if (!el) return;
+      el.textContent = text;
+      el.removeAttribute('hidden');
+      if (_toastTimer) { try { clearTimeout(_toastTimer); } catch (e) { /* ignore */ } }
+      _toastTimer = setTimeout(function () {
+        try { el.setAttribute('hidden', ''); } catch (e) { /* ignore */ }
+      }, 1800);
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _starsText(n) {
+    var s = '';
+    for (var i = 0; i < 3; i++) s += (i < n) ? '\u2605' : '\u2606';
+    return s;
+  }
+
+  /* --- stage select --- */
+  function _buildStageGrid() {
+    try {
+      var grid = _el('ppStageGrid');
+      if (!grid) return;
+      var data = _resolve(DATA, 'PhoenixPeckData');
+      var count = data ? data.STAGE_COUNT : 100;
+      var unlocked = (profile && profile.unlocked) ? profile.unlocked : 1;
+      var html = '';
+      for (var s = 1; s <= count; s++) {
+        var locked = s > unlocked;
+        var stars = (profile && profile.stars && profile.stars[String(s)]) || 0;
+        html += '<button type="button" class="pp-stage-btn' + (locked ? ' pp-locked' : '') +
+          (s === currentStage ? ' pp-current' : '') + '" data-stage="' + s + '"' +
+          (locked ? ' disabled' : '') + ' aria-label="Stage ' + s + (locked ? ' (locked)' : '') + '">' +
+          '<span class="pp-stage-num">' + s + '</span>' +
+          '<span class="pp-stage-stars">' + (locked ? '\uD83D\uDD12' : _starsText(stars)) + '</span></button>';
+      }
+      grid.innerHTML = html;
+      var btns = grid.querySelectorAll('[data-stage]');
+      for (var i = 0; i < btns.length; i++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            try {
+              var n = parseInt(btn.getAttribute('data-stage'), 10);
+              if (isFinite(n)) _startStage(n);
+            } catch (e) { /* best-effort */ }
+          });
+        })(btns[i]);
+      }
+      var best = _el('ppSelectBest');
+      if (best) {
+        var totalStars = 0;
+        if (profile && profile.stars) {
+          var keys = Object.keys(profile.stars);
+          for (var k = 0; k < keys.length; k++) totalStars += profile.stars[keys[k]];
+        }
+        best.textContent = (profile && profile.highScore > 0)
+          ? ('Best score: ' + profile.highScore + ' · ' + totalStars + ' stars earned · Stage ' + unlocked + ' unlocked')
+          : 'No runs yet — set the first best score!';
+      }
+      var cont = _el('ppContinueBtn');
+      if (cont) cont.textContent = 'Play Stage ' + unlocked;
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* --- maze DOM --- */
+  function _pct(v, total) { return (v / total * 100).toFixed(3) + '%'; }
+
+  function _buildMaze() {
+    try {
+      var mazeEl = _el('ppMaze');
+      if (!mazeEl || !engine) return;
+      var data = _resolve(DATA, 'PhoenixPeckData');
+      var cols = data ? data.COLS : 19;
+      var rows = data ? data.ROWS : 21;
+      var grid = engine.getGrid();
+      if (!grid) return;
+      var html = '';
+      var y, x;
+      for (y = 0; y < rows; y++) {
+        for (x = 0; x < cols; x++) {
+          if (grid.walls[x + ',' + y]) {
+            html += '<div class="pp-wall" style="left:' + _pct(x, cols) + ';top:' + _pct(y, rows) + ';width:' + _pct(1, cols) + ';height:' + _pct(1, rows) + '"></div>';
+          }
+        }
+      }
+      var den = grid.den;
+      for (var di = 0; di < den.length; di++) {
+        html += '<div class="pp-den" style="left:' + _pct(den[di].x, cols) + ';top:' + _pct(den[di].y, rows) + ';width:' + _pct(1, cols) + ';height:' + _pct(1, rows) + '"></div>';
+      }
+      mazeEl.innerHTML = html;
+      seedEls = {};
+      var seeds = engine.remainingSeeds();
+      for (var i = 0; i < seeds.length; i++) {
+        var a = seeds[i];
+        var dot = document.createElement('div');
+        dot.className = a.golden ? 'pp-seed pp-golden' : 'pp-seed';
+        dot.style.left = _pct(a.x, cols);
+        dot.style.top = _pct(a.y, rows);
+        dot.style.width = _pct(1, cols);
+        dot.style.height = _pct(1, rows);
+        mazeEl.appendChild(dot);
+        seedEls[a.x + ',' + a.y] = dot;
+      }
+      heroEl = document.createElement('img');
+      heroEl.className = 'pp-entity pp-hero';
+      heroEl.src = data.HERO.art;
+      heroEl.alt = data.HERO.name;
+      heroEl.draggable = false;
+      mazeEl.appendChild(heroEl);
+      foxEls = {};
+      for (var fi = 0; fi < data.FOXES.length; fi++) {
+        var def = data.FOXES[fi];
+        var img = document.createElement('img');
+        img.className = 'pp-entity pp-fox pp-fox-' + def.id;
+        img.src = def.art;
+        img.alt = def.name;
+        img.draggable = false;
+        img.style.display = 'none';
+        mazeEl.appendChild(img);
+        foxEls[def.id] = img;
+      }
+      bonusEl = document.createElement('img');
+      bonusEl.className = 'pp-entity pp-bonus';
+      bonusEl.alt = '';
+      bonusEl.draggable = false;
+      bonusEl.style.display = 'none';
+      mazeEl.appendChild(bonusEl);
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  function _removeSeed(x, y) {
+    try {
+      var el = seedEls[x + ',' + y];
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      delete seedEls[x + ',' + y];
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _dirAngle(dir) {
+    if (dir === 'up') return -90;
+    if (dir === 'down') return 90;
+    if (dir === 'left') return 180;
+    return 0;
+  }
+
+  function _placeEntity(el, x, y, angle) {
+    try {
+      if (!el) return;
+      var data = _resolve(DATA, 'PhoenixPeckData');
+      var cols = data ? data.COLS : 19;
+      var rows = data ? data.ROWS : 21;
+      el.style.left = _pct(x - 0.5, cols);
+      el.style.top = _pct(y - 0.5, rows);
+      el.style.transform = 'rotate(' + (angle || 0) + 'deg)';
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* --- render --- */
+  function render() {
+    try {
+      if (!engine) return;
+      var st = engine.state();
+      var data = _resolve(DATA, 'PhoenixPeckData');
+      var scoreEl = _el('ppScoreChip');
+      if (scoreEl) scoreEl.textContent = String(st.score);
+      var bestEl = _el('ppBestChip');
+      if (bestEl) bestEl.textContent = 'Best ' + Math.max(profile ? profile.highScore : 0, st.score);
+      var stageEl = _el('ppStageChip');
+      if (stageEl) stageEl.textContent = 'Stage ' + st.level + ' / ' + (data ? data.STAGE_COUNT : 100);
+      var livesEl = _el('ppLivesChip');
+      if (livesEl) {
+        var hearts = '';
+        for (var li = 0; li < st.lives; li++) hearts += '\uD83D\uDC14';
+        livesEl.textContent = hearts || '—';
+      }
+      var pxWrap = _el('ppPhoenixWrap');
+      if (pxWrap) {
+        if (st.phoenix) {
+          pxWrap.removeAttribute('hidden');
+          var fill = _el('ppPhoenixFill');
+          var total = data ? data.phoenixDurationMs(st.level) : 8000;
+          if (fill) fill.style.width = Math.max(0, Math.min(100, st.phoenixMsLeft / total * 100)) + '%';
+          var secs = _el('ppPhoenixSecs');
+          if (secs) secs.textContent = st.phoenixSecondsLeft + 's';
+        } else {
+          pxWrap.setAttribute('hidden', '');
+        }
+      }
+      if (heroEl && st.hero) {
+        /* Phoenix form: swap the art while transformed. */
+        var wantPhoenix = !!st.phoenix;
+        var wantSrc = wantPhoenix ? data.PHOENIX.art : data.HERO.art;
+        try {
+          if (heroEl.getAttribute('src') !== wantSrc) heroEl.src = wantSrc;
+        } catch (e) { /* best-effort */ }
+        _placeEntity(heroEl, st.hero.x, st.hero.y, _dirAngle(st.hero.dir));
+        if (heroEl.classList) heroEl.classList.toggle('pp-phoenix', wantPhoenix);
+      }
+      var shown = {};
+      for (var i = 0; i < st.foxes.length; i++) {
+        var f = st.foxes[i];
+        var img = foxEls[f.id];
+        if (!img) continue;
+        shown[f.id] = true;
+        img.style.display = '';
+        _placeEntity(img, f.x, f.y, _dirAngle(f.dir));
+        if (img.classList) {
+          img.classList.toggle('pp-winding', !!f.winding);
+          img.classList.toggle('pp-waiting', !!f.waiting);
+          img.classList.toggle('pp-lunging', !!f.lunging);
+          img.classList.toggle('pp-in-den', f.state === 'den');
+          img.classList.toggle('pp-fleeing', !!st.phoenix && f.state === 'active');
+        }
+      }
+      for (var id in foxEls) {
+        if (foxEls.hasOwnProperty(id) && !shown[id]) foxEls[id].style.display = 'none';
+      }
+      if (bonusEl) {
+        if (st.bonus) {
+          bonusEl.style.display = '';
+          bonusEl.src = st.bonus.art;
+          _placeEntity(bonusEl, st.bonus.x + 0.5, st.bonus.y + 0.5, 0);
+        } else {
+          bonusEl.style.display = 'none';
+        }
+      }
+      if (st.phase === 'ready') _setCenterMsg('READY!');
+      else if (st.phase === 'dying') _setCenterMsg('Caught!');
+      else if (st.phase === 'clear') _setCenterMsg('STAGE CLEAR!');
+      else _setCenterMsg(null);
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  /* --- events --- */
+  function _handleEvents(events) {
+    try {
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        if (!ev || !ev.type) continue;
+        if (ev.type === 'eat') {
+          _removeSeed(ev.x, ev.y);
+          var nowMs = Date.now();
+          if (nowMs - lastEatSfxAt > 70) {
+            lastEatSfxAt = nowMs;
+            _sfx('eat');
+          }
+        } else if (ev.type === 'golden') {
+          _removeSeed(ev.x, ev.y);
+          _sfx('golden');
+          _toast('PHOENIX! Chase the foxes!');
+        } else if (ev.type === 'fox-caught') {
+          _sfx('foxcaught');
+          _toast('+' + ev.points + '! Fox ' + (ev.chain || 1) + ' of 4!');
+        } else if (ev.type === 'phoenix-end') {
+          _toast('Back to chicken — run!');
+        } else if (ev.type === 'bonus-spawn') {
+          _toast('A treat appeared in the clearing!');
+        } else if (ev.type === 'bonus-eaten') {
+          _sfx('bonus');
+          _toast('+' + ev.points + '!');
+        } else if (ev.type === 'caught') {
+          _sfx('caught');
+        } else if (ev.type === 'level-clear') {
+          _sfx('clear');
+          _onStageClear();
+        } else if (ev.type === 'extra-life') {
+          _sfx('extralife');
+          _toast('Extra life!');
+        } else if (ev.type === 'game-over') {
+          _onGameOver();
+        } else if (ev.type === 'game-complete') {
+          _onComplete();
+        }
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _recordRun(cleared) {
+    try {
+      var st = engine.state();
+      var sm = _saveMod();
+      if (sm && typeof sm.recordRun === 'function') {
+        profile = sm.recordRun(st.score, st.level, {
+          cleared: !!cleared,
+          livesLost: st.livesLost,
+          foxesCaught: st.foxesCaught
+        }, Date.now());
+      } else if (profile) {
+        profile.gamesPlayed++;
+        profile.lastScore = st.score;
+        profile.lastStage = st.level;
+        if (st.score > profile.highScore) profile.highScore = st.score;
+      }
+      return st;
+    } catch (e) {
+      return engine ? engine.state() : null;
+    }
+  }
+
+  function _onStageClear() {
+    try {
+      var st = _recordRun(true);
+      if (!st) return;
+      var sm = _saveMod();
+      var stars = 1;
+      try {
+        if (sm && typeof sm.starsFor === 'function') stars = sm.starsFor(true, st.livesLost, st.foxesCaught);
+      } catch (e) { stars = 1; }
+      var starsEl = _el('ppClearStars');
+      if (starsEl) starsEl.textContent = _starsText(stars);
+      var scoreEl = _el('ppClearScore');
+      if (scoreEl) scoreEl.textContent = 'Score: ' + st.score + ' · Stage ' + st.level;
+      var bestEl = _el('ppClearBest');
+      if (bestEl) bestEl.textContent = 'Best: ' + (profile ? profile.highScore : st.score);
+      var nextBtn = _el('ppNextBtn');
+      if (nextBtn) nextBtn.textContent = (st.level >= 100) ? 'Finish!' : 'Next stage';
+      _show('ppClearSheet', true);
+      screen = 'clear';
+      render();
+    } catch (e) { _log(e); }
+  }
+
+  function _onGameOver() {
+    try {
+      if (runRecorded) return;
+      runRecorded = true;
+      var st = _recordRun(false);
+      if (!st) return;
+      var overScore = _el('ppOverScore');
+      if (overScore) overScore.textContent = 'Score: ' + st.score + ' · Stage ' + st.level;
+      var overBest = _el('ppOverBest');
+      if (overBest) overBest.textContent = 'Best: ' + (profile ? profile.highScore : st.score);
+      _show('ppOverSheet', true);
+      screen = 'gameover';
+      render();
+    } catch (e) { _log(e); }
+  }
+
+  function _onComplete() {
+    try {
+      var st = engine.state();
+      var scoreEl = _el('ppCompleteScore');
+      if (scoreEl) scoreEl.textContent = 'Final score: ' + st.score;
+      _show('ppCompleteSheet', true);
+      screen = 'complete';
+      render();
+    } catch (e) { _log(e); }
+  }
+
+  /* --- loop --- */
+  function _loop(ts) {
+    try {
+      if (!loopOn) return;
+      var w = _win();
+      var raf = (w && (w.requestAnimationFrame || w.webkitRequestAnimationFrame)) || null;
+      if (raf) {
+        try { rafId = raf.call(w, _loop); } catch (e) { rafId = 0; }
+      }
+      if (!lastTs) lastTs = ts || 0;
+      var dt = (ts || 0) - lastTs;
+      lastTs = ts || 0;
+      if (dt > 0 && engine) {
+        var events = engine.tick(dt);
+        if (events && events.length) _handleEvents(events);
+        render();
+      }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  function setLoopActive(on) {
+    try {
+      loopOn = !!on;
+      var w = _win();
+      if (loopOn) {
+        lastTs = 0;
+        var raf = (w && (w.requestAnimationFrame || w.webkitRequestAnimationFrame)) || null;
+        if (raf) {
+          try { rafId = raf.call(w, _loop); } catch (e) { rafId = 0; }
+        } else {
+          rafId = setInterval(function () {
+            try {
+              if (!loopOn || !engine) return;
+              var events = engine.tick(50);
+              if (events && events.length) _handleEvents(events);
+              render();
+            } catch (e) { /* never throw */ }
+          }, 50);
+        }
+      } else if (rafId) {
+        try {
+          var caf = (w && (w.cancelAnimationFrame || w.webkitCancelAnimationFrame)) || null;
+          if (caf) caf.call(w, rafId);
+          else clearInterval(rafId);
+        } catch (e) { /* ignore */ }
+        rafId = 0;
+      }
+    } catch (e) { /* best-effort */ }
+  }
+  function startLoop() { setLoopActive(true); }
+
+  function pause() {
+    try {
+      if (!engine) return;
+      var phase = engine.getPhase();
+      if (phase === 'playing' || phase === 'ready') {
+        engine.pause();
+        var st = engine.state();
+        var sub = _el('ppPauseSub');
+        if (sub) sub.textContent = 'Score ' + st.score + ' · Stage ' + st.level;
+        _show('ppPauseSheet', true);
+        screen = 'paused';
+        render();
+      }
+    } catch (e) { /* best-effort */ }
+  }
+  function resume() {
+    try {
+      if (!engine) return;
+      _show('ppPauseSheet', false);
+      engine.resume();
+      screen = 'playing';
+      render();
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _newEngine(stage) {
+    var engMod = _resolve(ENGINE, 'PhoenixPeckEngine');
+    if (engMod && typeof engMod.create === 'function') {
+      return engMod.create({ stage: stage });
+    }
+    return null;
+  }
+
+  function _startStage(n) {
+    try {
+      var stage = (typeof n === 'number' && n >= 1) ? Math.floor(n) : 1;
+      var data = _resolve(DATA, 'PhoenixPeckData');
+      if (data && stage > data.STAGE_COUNT) stage = data.STAGE_COUNT;
+      var eng = _newEngine(stage);
+      if (!eng) return;
+      engine = eng;
+      currentStage = stage;
+      engine.start();
+      runRecorded = false;
+      _buildMaze();
+      _hideAllSheets();
+      screen = 'playing';
+      _sfx('click');
+      render();
+    } catch (e) { _log(e); }
+  }
+
+  function _nextStage() {
+    try {
+      if (!engine || typeof engine.advance !== 'function') return;
+      var events = engine.advance();
+      if (events && events.length) _handleEvents(events);
+      /* advance() either moved to the next stage (rebuild the maze)
+         or finished all 100 (complete sheet is up). */
+      if (engine.getPhase() === 'ready') {
+        currentStage = engine.getLevel();
+        _buildMaze();
+        _hideAllSheets();
+        screen = 'playing';
+        render();
+      }
+    } catch (e) { _log(e); }
+  }
+
+  function toMenu() {
+    try {
+      _loadProfile();
+      var stage = (profile && profile.unlocked) ? profile.unlocked : 1;
+      currentStage = stage;
+      var eng = _newEngine(stage);
+      if (eng) {
+        engine = eng;
+        engine.start();
+      }
+      _buildMaze();
+      _buildStageGrid();
+      _hideAllSheets();
+      _show('ppSelectSheet', true);
+      screen = 'select';
+      render();
+    } catch (e) { _log(e); }
+  }
+
+  function reloadSave() {
+    try {
+      _loadProfile();
+      if (screen === 'select') _buildStageGrid();
+      render();
+    } catch (e) { /* best-effort */ }
+  }
+
+  function syncAudio() { _syncSoundBtn(); }
+
+  /* --- input --- */
+  function _queue(dir) {
+    try {
+      if (engine && (engine.getPhase() === 'playing' || engine.getPhase() === 'ready')) {
+        engine.queueDirection(dir);
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  function _bindInput() {
+    try {
+      var wrap = _el('ppMazeWrap');
+      if (wrap && wrap.addEventListener) {
+        wrap.addEventListener('pointerdown', function (ev) {
+          try { swipeStart = { x: ev.clientX, y: ev.clientY }; } catch (e) { swipeStart = null; }
+        });
+        wrap.addEventListener('pointermove', function (ev) {
+          try {
+            if (!swipeStart) return;
+            var dx = ev.clientX - swipeStart.x;
+            var dy = ev.clientY - swipeStart.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+            _queue(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+            swipeStart = { x: ev.clientX, y: ev.clientY };
+          } catch (e) { /* best-effort */ }
+        });
+        var endSwipe = function () { swipeStart = null; };
+        wrap.addEventListener('pointerup', endSwipe);
+        wrap.addEventListener('pointercancel', endSwipe);
+      }
+      var dpad = _el('ppDpad');
+      if (dpad && dpad.addEventListener) {
+        dpad.addEventListener('pointerdown', function (ev) {
+          try {
+            var t = ev.target;
+            while (t && t !== dpad && !(t.getAttribute && t.getAttribute('data-dir'))) t = t.parentNode;
+            if (t && t.getAttribute) {
+              var dir = t.getAttribute('data-dir');
+              if (dir) { ev.preventDefault(); _queue(dir); }
+            }
+          } catch (e) { /* best-effort */ }
+        });
+      }
+      var w = _win();
+      if (w && w.addEventListener) {
+        w.addEventListener('keydown', function (ev) {
+          try {
+            if (!mount || !document.getElementById('app-chickenchasers')) return;
+            var k = ev.key;
+            var map = {
+              ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+              w: 'up', s: 'down', a: 'left', d: 'right',
+              W: 'up', S: 'down', A: 'left', D: 'right'
+            };
+            if (map[k]) {
+              if (screen === 'playing' || screen === 'ready') { ev.preventDefault(); _queue(map[k]); }
+            } else if (k === 'p' || k === 'P' || k === 'Escape') {
+              if (screen === 'playing') pause();
+              else if (screen === 'paused') resume();
+            } else if ((k === 'Enter' || k === ' ') && screen === 'select') {
+              var unlocked = (profile && profile.unlocked) ? profile.unlocked : 1;
+              _startStage(unlocked);
+            }
+          } catch (e) { /* best-effort */ }
+        });
+        w.addEventListener('visibilitychange', function () {
+          try {
+            if (document.visibilityState === 'hidden' && screen === 'playing') pause();
+          } catch (e) { /* best-effort */ }
+        });
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  function init(m) {
+    try {
+      if (typeof document === 'undefined' || !document) return false;
+      mount = m || _el('app-chickenchasers');
+      if (!mount) return false;
+      DATA = _resolve(DATA, 'PhoenixPeckData');
+      ENGINE = _resolve(ENGINE, 'PhoenixPeckEngine');
+      SAVE = _resolve(SAVE, 'PhoenixPeckSave');
+      if (!ENGINE || typeof ENGINE.create !== 'function') return false;
+      mount.innerHTML = MARKUP;
+      _loadProfile();
+      toMenu();
+      _syncSoundBtn();
+      _click('ppContinueBtn', function () {
+        var unlocked = (profile && profile.unlocked) ? profile.unlocked : 1;
+        _startStage(unlocked);
+      });
+      _click('ppRetryBtn', function () { _startStage(currentStage); });
+      _click('ppReplayBtn', function () { _startStage(currentStage); });
+      _click('ppNextBtn', _nextStage);
+      _click('ppPauseBtn', function () {
+        if (screen === 'playing') pause();
+        else if (screen === 'paused') resume();
+      });
+      _click('ppResumeBtn', resume);
+      _click('ppRestartBtn', function () {
+        try {
+          _show('ppPauseSheet', false);
+          _startStage(currentStage);
+        } catch (e) { /* best-effort */ }
+      });
+      _click('ppPauseStagesBtn', toMenu);
+      _click('ppClearStagesBtn', toMenu);
+      _click('ppOverStagesBtn', toMenu);
+      _click('ppCompleteStagesBtn', toMenu);
+      _click('ppHomeBtn', function () {
+        try {
+          var w = _win();
+          if (w && w.PhoneShell && typeof w.PhoneShell.goHome === 'function') w.PhoneShell.goHome();
+          else if (typeof PhoneShell !== 'undefined' && PhoneShell && typeof PhoneShell.goHome === 'function') PhoneShell.goHome();
+        } catch (e) { /* best-effort */ }
+      });
+      _click('ppSoundBtn', function () {
+        try {
+          var a = _resolve(AUDIO, 'PhoenixPeckAudio') || AUDIO;
+          if (a && typeof a.setSound === 'function') a.setSound(!a.isSoundOn());
+        } catch (e) { /* best-effort */ }
+        _syncSoundBtn();
+      });
+      _bindInput();
+      return true;
+    } catch (e) {
+      _log(e);
+      return false;
+    }
+  }
+
+  var api = {
+    init: init,
+    render: render,
+    startLoop: startLoop,
+    setLoopActive: setLoopActive,
+    pause: pause,
+    resume: resume,
+    reloadSave: reloadSave,
+    toMenu: toMenu,
+    syncAudio: syncAudio,
+    audio: PhoenixPeckAudio
+  };
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PhoenixPeckGame;
+if (typeof window !== 'undefined') {
+  try { window.PhoenixPeckGame = PhoenixPeckGame; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
+// source: pp-wire.js
+// ChickenChasersWire — mounts Chicken Chasers into #app-chickenchasers
+// and owns the shell hooks.
+//
+// Boot (at eval, BZ pattern): expose window.__CC__, mount the game
+// via PhoenixPeckGame.init, inject the header Music toggle, and stop
+// the tick loop until the game opens (a 30s interval behind a hidden
+// section is cheap, but there is nothing to tick while hidden).
+// onOpen re-starts the loop + re-renders and re-syncs audio; onClose
+// auto-pauses + stops the loop. The shell music keeps playing —
+// Chicken Chasers has no music track of its own.
+//
+// The header has TWO toggles, both publishing to the ONE shared
+// jmf-phone-settings-v1 store (two-way sync with Settings + the home
+// row): ♪ (injected here) — music, via PhoenixPeckAudio (BZAudio.setMusic
+// + store); 🔊/🔇 (in the markup) — sound, via the game's own mute
+// button. This wire only re-marks the sound button when the setting
+// changes elsewhere.
+// SaveRegistry hooks: reinit resets the save and returns to the
+// stage-select screen; reload re-reads storage and refreshes the view.
+//
+// UMD: global ChickenChasersWire (+ window.__CC__ verification handle).
+// Never throws.
+var ChickenChasersWire = (function () {
+  'use strict';
+
+  function _win() {
+    try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
+  }
+
+  function _log(e) {
+    try {
+      if (typeof console !== 'undefined' && console && console.error) console.error('[pp-wire]', e);
+    } catch (e2) { /* logging is best-effort */ }
+  }
+
+  function _resolveGame() {
+    try {
+      var w = _win();
+      if (w && w.PhoenixPeckGame) return w.PhoenixPeckGame;
+      if (typeof PhoenixPeckGame !== 'undefined' && PhoenixPeckGame) return PhoenixPeckGame;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  function _resolveAudio() {
+    try {
+      var w = _win();
+      if (w && w.PhoenixPeckAudio) return w.PhoenixPeckAudio;
+      if (typeof PhoenixPeckAudio !== 'undefined' && PhoenixPeckAudio) return PhoenixPeckAudio;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  function _resolveSettings() {
+    try {
+      var w = _win();
+      if (w && w.BZSettings) return w.BZSettings;
+      if (typeof BZSettings !== 'undefined' && BZSettings) return BZSettings;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  function _resolveSave() {
+    try {
+      var w = _win();
+      if (w && w.PhoenixPeckSave) return w.PhoenixPeckSave;
+      if (typeof PhoenixPeckSave !== 'undefined' && PhoenixPeckSave) return PhoenixPeckSave;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  function _setAttr(el, name, value) {
+    try { if (el && el.setAttribute) el.setAttribute(name, value); } catch (e) { /* silent */ }
+  }
+
+  /* Header Music toggle (♪). Mirrors em-wire.js _injectMusicButton:
+     the button carries the state itself (♪ bright = on, dimmed = off),
+     flips from the stored truth (never a stale closure), and re-marks
+     on 'bz:settings-changed' so Settings / the home row / this button
+     stay in sync. Never throws; a missing topbar skips quietly. */
+  function _injectMusicButton(mount) {
+    try {
+      if (!mount || typeof mount.querySelector !== 'function') return;
+      var topbar = null;
+      try { topbar = mount.querySelector('#topbar'); } catch (e) { topbar = null; }
+      if (!topbar) return;
+      if (typeof document === 'undefined' || !document ||
+          typeof document.createElement !== 'function') return;
+      var kids = topbar.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        try {
+          if (kids[i].getAttribute &&
+              kids[i].getAttribute('data-cc-music-toggle') !== null) return;
+        } catch (e) { /* keep scanning */ }
+      }
+      var audio = _resolveAudio();
+      var settings = _resolveSettings();
+      var win = _win();
+      var btn = document.createElement('button');
+      try { btn.className = 'pp-iconbtn'; } catch (e) { /* silent */ }
+      try { btn.id = 'ccMusicBtn'; } catch (e) { /* silent */ }
+      try { btn.type = 'button'; } catch (e) { /* silent */ }
+      try { btn.title = 'Music'; } catch (e) { /* silent */ }
+      _setAttr(btn, 'data-cc-music-toggle', 'music');
+      _setAttr(btn, 'role', 'switch');
+      _setAttr(btn, 'aria-label', 'Music');
+      function readState() {
+        try {
+          if (audio && typeof audio.isMusicOn === 'function') return !!audio.isMusicOn();
+        } catch (e) { /* fall through */ }
+        try {
+          if (settings && typeof settings.readSettings === 'function') {
+            var value = settings.readSettings().music;
+            if (typeof value === 'boolean') return value;
+          }
+        } catch (e2) { /* fall through */ }
+        return true;
+      }
+      function mark(on) {
+        try { btn.textContent = '\u266A'; } catch (e) { /* silent */ }
+        try {
+          if (btn.classList) btn.classList.toggle('pp-off', !on);
+        } catch (e) { /* silent */ }
+        _setAttr(btn, 'aria-checked', on ? 'true' : 'false');
+      }
+      var available = !!(audio && typeof audio.setMusic === 'function');
+      mark(readState());
+      if (!available) {
+        try { btn.disabled = true; } catch (e) { /* silent */ }
+        _setAttr(btn, 'aria-disabled', 'true');
+      }
+      try {
+        if (btn.addEventListener) {
+          btn.addEventListener('click', function () {
+            try {
+              if (!available) return;
+              var next = !readState();
+              try { audio.setMusic(next); } catch (e) { /* still persist */ }
+              mark(next);
+            } catch (e3) { /* a click handler must never throw */ }
+          });
+        }
+      } catch (e) { /* a button without listeners still renders */ }
+      try {
+        if (win && typeof win.addEventListener === 'function') {
+          var eventName = 'bz:settings-changed';
+          try {
+            if (settings && typeof settings.SETTINGS_CHANGED_EVENT === 'string') {
+              eventName = settings.SETTINGS_CHANGED_EVENT;
+            }
+          } catch (e) { /* default event name stands */ }
+          var onSettingsChanged = function () {
+            try {
+              if (typeof btn.isConnected === 'boolean' && !btn.isConnected) {
+                try {
+                  if (typeof win.removeEventListener === 'function') {
+                    win.removeEventListener(eventName, onSettingsChanged);
+                  }
+                } catch (e2) { /* silent */ }
+                return;
+              }
+              mark(readState());
+              var game = _resolveGame();
+              if (game && typeof game.syncAudio === 'function') {
+                try { game.syncAudio(); } catch (e3) { /* best-effort */ }
+              }
+            } catch (e4) { /* never throw */ }
+          };
+          win.addEventListener(eventName, onSettingsChanged);
+        }
+      } catch (e) { /* the button works without the sync listener */ }
+      try {
+        var soundBtn = null;
+        try { soundBtn = topbar.querySelector('#ppSoundBtn'); } catch (e) { soundBtn = null; }
+        if (soundBtn && soundBtn.parentNode === topbar &&
+            typeof topbar.insertBefore === 'function') {
+          topbar.insertBefore(btn, soundBtn);
+        } else if (typeof topbar.appendChild === 'function') {
+          topbar.appendChild(btn);
+        }
+      } catch (e) {
+        _log(e);
+      }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  function _mount() {
+    try {
+      if (typeof document === 'undefined' || !document) return null;
+      return document.getElementById('app-chickenchasers');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function boot() {
+    try {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      try {
+        window.__CC__ = window.__CC__ || {};
+        if (window.PhoenixPeckGame) window.__CC__.game = window.PhoenixPeckGame;
+        if (window.PhoenixPeckSave) window.__CC__.save = window.PhoenixPeckSave;
+      } catch (e) {
+        _log(e);
+      }
+      var mount = _mount();
+      var game = _resolveGame();
+      if (!game || !mount) return;
+      var ok = false;
+      try { ok = game.init(mount); } catch (e) { _log(e); return; }
+      if (!ok) return;
+      _injectMusicButton(mount);
+      /* The game is not open yet: stop its tick loop until onOpen. */
+      try {
+        if (typeof game.setLoopActive === 'function') game.setLoopActive(false);
+      } catch (e) { /* best-effort */ }
+      try {
+        if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
+            typeof SaveRegistry.extend === 'function') {
+          SaveRegistry.extend('chickenchasers', { reinit: reinit, reload: reload });
+        }
+      } catch (e) { /* registry is best-effort */ }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  function onOpen() {
+    try {
+      var game = _resolveGame();
+      if (!game) return;
+      try {
+        if (typeof game.startLoop === 'function') game.startLoop();
+      } catch (e) { /* best-effort */ }
+      try {
+        if (typeof game.render === 'function') game.render();
+      } catch (e) { /* the loop re-renders */ }
+      try {
+        if (typeof game.syncAudio === 'function') game.syncAudio();
+      } catch (e) { /* best-effort */ }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  function onClose() {
+    try {
+      var audio = _resolveAudio();
+      try {
+        if (audio && typeof audio.stop === 'function') audio.stop();
+      } catch (e) { /* audio stop is a no-op (shell music only) */ }
+      var game = _resolveGame();
+      if (!game) return;
+      try {
+        if (typeof game.pause === 'function') game.pause();
+      } catch (e) { /* auto-pause is best-effort */ }
+      try {
+        if (typeof game.setLoopActive === 'function') game.setLoopActive(false);
+      } catch (e) { /* best-effort */ }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  /* Settings "delete save": wipe the save, refresh the stage select. */
+  function reinit() {
+    try {
+      var save = _resolveSave();
+      if (save) {
+        try {
+          if (typeof save.deleteSave === 'function') save.deleteSave();
+        } catch (e) { /* best-effort */ }
+      }
+      var game = _resolveGame();
+      if (game) {
+        try {
+          if (typeof game.reloadSave === 'function') game.reloadSave();
+        } catch (e) { /* best-effort */ }
+        try {
+          if (typeof game.toMenu === 'function') game.toMenu();
+        } catch (e) { /* best-effort */ }
+      }
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  /* Settings "reload save": re-read storage and refresh the view. */
+  function reload() {
+    try {
+      var game = _resolveGame();
+      if (game && typeof game.reloadSave === 'function') game.reloadSave();
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  var api = {
+    boot: boot,
+    onOpen: onOpen,
+    onClose: onClose,
+    reinit: reinit,
+    reload: reload
+  };
+
+  try {
+    boot();
+  } catch (e) {
+    _log(e);
+  }
+
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = ChickenChasersWire;
+if (typeof window !== 'undefined') {
+  try { window.ChickenChasersWire = ChickenChasersWire; } catch (e) { /* best-effort */ }
 }
 </script>
 </body>
