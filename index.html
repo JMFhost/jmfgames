@@ -11287,6 +11287,23 @@ button.mr-setup-preview:focus-visible {
   background: #ffb347;
   color: #2b120a;
 }
+/* LAVA-QUIT-MORE-ANIM — footer Quit button: compact, >=44px
+   tall, danger styling (matches the pause-overlay quit).
+   The footer note flexes (min-width 0), so at 320px the note
+   wraps to two lines and the button still fits beside it. */
+.fl-quit-footer-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 90, 60, 0.6);
+  border-radius: 10px;
+  background: rgba(200, 40, 20, 0.35);
+  color: #ffe9d6;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
 /* ---------- menu / overlays / sheets ---------- */
 .fl-screen {
   position: absolute;
@@ -11947,6 +11964,104 @@ button.mr-setup-preview:focus-visible {
 .fl-puff.fl-trail-ember { background: radial-gradient(circle, rgba(255, 150, 40, 0.95), transparent 70%); }
 .fl-puff.fl-trail-bubble { background: radial-gradient(circle, rgba(125, 216, 255, 0.95), transparent 70%); }
 .fl-puff.fl-trail-star { background: radial-gradient(circle, rgba(255, 217, 77, 0.95), transparent 70%); }
+/* LAVA-QUIT-MORE-ANIM — jump trail puffs: small, fast-fading
+   (0.5s), never permanent. The dust wisp is the no-effect
+   default; the ember/bubble/star classes above recolor it. */
+.fl-puff.fl-trail {
+  width: 18px;
+  height: 9px;
+  margin-left: -9px;
+  margin-top: -4px;
+  animation: fl-puff 0.5s ease-out forwards;
+}
+.fl-puff.fl-trail-dust { background: radial-gradient(ellipse, rgba(255, 240, 210, 0.55), rgba(255, 240, 210, 0) 70%); }
+
+/* LAVA-QUIT-MORE-ANIM — new effects (all momentary, CSS/DOM
+   only, no new art). Idle micro-life rides on the sprite
+   (the rig's bob animation owns the rig's transform, the
+   sprite is idle while standing, so the two never fight);
+   panic wobble rides on the sprite too. The shove shake and
+   happy hop ride on the wrap (left/top positioning, no
+   transform conflict). */
+/* Idle micro-life: look-around (+/-4deg) or stretch (scaleY 1.03). */
+.fl-player .fl-sprite { transition: transform 0.15s ease-in-out; }
+.fl-player.fl-idle-look-left .fl-sprite { transform: translateX(-50%) rotate(-4deg); }
+.fl-player.fl-idle-look-right .fl-sprite { transform: translateX(-50%) rotate(4deg); }
+.fl-player.fl-idle-stretch .fl-sprite { transform: translateX(-50%) scale(1, 1.03); }
+/* Lava-close panic: quick nervous side-to-side wobble. */
+.fl-player.fl-panic .fl-sprite { animation: fl-panic-wobble 0.18s ease-in-out infinite; }
+@keyframes fl-panic-wobble {
+  from { transform: translateX(-50%) translateX(-2px); }
+  to { transform: translateX(-50%) translateX(2px); }
+}
+/* Monster-proximity flinch: quick squash. */
+.fl-player.fl-flinch .fl-sprite { transform: translateX(-50%) scale(1.08, 0.88); }
+/* Shove reaction: quick rig shake (the slip pose is separate). */
+.fl-player.fl-shove-shake { animation: fl-shove-shake 0.12s ease-in-out 4; }
+@keyframes fl-shove-shake {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+/* Dizzy stars above the rig on a shove: pop in, fade in ~600ms. */
+.fl-dizzy-stars {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  transform: translateX(-50%);
+  color: #ffd94d;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 4px rgba(255, 180, 40, 0.9);
+  pointer-events: none;
+  z-index: 9;
+  animation: fl-dizzy 0.6s ease-out forwards;
+}
+@keyframes fl-dizzy {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.5) rotate(-10deg); }
+  25% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(5deg); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1) translateY(-8px); }
+}
+/* Checkpoint sparkles: gold burst, gone in ~600ms. */
+.fl-sparkle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c8 0%, #ffd94d 45%, rgba(255, 180, 40, 0) 75%);
+  pointer-events: none;
+  z-index: 7;
+  animation: fl-sparkle-burst 0.6s ease-out forwards;
+}
+@keyframes fl-sparkle-burst {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+/* Win confetti: gold/ember DOM particles, fall + fade. */
+.fl-confetti {
+  position: absolute;
+  top: -14px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 30;
+  animation: fl-confetti-fall 1.2s linear forwards;
+}
+@keyframes fl-confetti-fall {
+  from { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; }
+  to { transform: translateY(580px) translateX(var(--fl-drift, 0px)) rotate(540deg); opacity: 0; }
+}
+/* Winner happy-hop: celebrate pose + small bounce, on the
+   in-arena winner and the results hero (scale2 wrapper). */
+.fl-player.fl-happy-hop { animation: fl-happy-hop 0.55s ease-in-out infinite; }
+.fl-match-hero.fl-happy-hop .fl-rig-scale2 { animation: fl-happy-hop 0.55s ease-in-out infinite; }
+@keyframes fl-happy-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
 /* Name input inside sheets. */
 .fl-sheet input[type="text"] {
   background: #3f2c21;
@@ -12275,6 +12390,18 @@ button.mr-setup-preview:focus-visible {
      stay (they are src swaps, not motion). */
   .fl-rig { animation: none; }
   .fl-player.fl-jumping .fl-sprite { animation: none; }
+  /* LAVA-QUIT-MORE-ANIM — all new motion is decoration and
+     goes: panic wobble, shove shake, happy hop, trail puffs,
+     sparkles, stars, confetti. The slip pose, checkpoint
+     celebrate flash, and win pose still read (src swaps). */
+  .fl-player.fl-panic .fl-sprite { animation: none; }
+  .fl-player.fl-shove-shake { animation: none; }
+  .fl-player.fl-happy-hop { animation: none; }
+  .fl-match-hero.fl-happy-hop .fl-rig-scale2 { animation: none; }
+  .fl-player.fl-idle-look-left .fl-sprite,
+  .fl-player.fl-idle-look-right .fl-sprite,
+  .fl-player.fl-idle-stretch .fl-sprite { transform: translateX(-50%); }
+  .fl-puff.fl-trail, .fl-sparkle, .fl-dizzy-stars, .fl-confetti { display: none; }
 }
 </style>
 <style>
@@ -118211,6 +118338,14 @@ var FLGame = (function () {
   var _platTiltCache = {}; // id -> tilt deg (wobble)
   var _prevFfKey = ''; // fast-forward button state key
   var _prevTrayKey = ''; // /* LAVA2B */ practice buttons visibility key
+  var _prevQuitKey = ''; // /* LAVA-QUIT-MORE-ANIM */ footer quit button key
+  // /* LAVA-QUIT-MORE-ANIM */ per-player effect state (all
+  // guarded / timer-cleared; nothing permanent).
+  var _trailLastMs = {}; // player id -> last trail-puff timeMs
+  var _idleCache = {}; // player id -> idle micro class applied
+  var _flinchUntil = {}; // player id -> timeMs flinch ends
+  var _prevBlobNear = {}; // player id -> was a blob in range
+  var _shoveShakeUntil = {}; // player id -> timeMs shake ends
 
   // M4 mode state: the menu's current mode/arena selection (the
   // race's mode/arena once started), practice helpers, and
@@ -118594,6 +118729,32 @@ var FLGame = (function () {
       } catch (e) { /* never throw */ }
     });
     footer.appendChild(ff);
+    // /* LAVA-QUIT-MORE-ANIM */ Footer Quit button: the race
+    // screen finally has a quit. Compact "Quit Race" ("Quit
+    // Daily" in Daily), mode-gated exactly like the pause
+    // overlay's #fl-quit-btn (visible in Quick / League /
+    // Daily, hidden in Endless / Practice — synced in _sync
+    // next to the ff/practice sync, guarded writes only).
+    // One tap pauses the race first (so the lava cannot kill
+    // you while you decide — the pause-overlay quit is only
+    // reachable paused too) and opens the EXISTING
+    // _showQuitConfirm() sheet; Quit -> _quitRace(), Keep
+    // Racing dismisses back to the pause overlay. The pause
+    // overlay button stays as-is. The footer sits below the
+    // arena, so the button cannot overlap climbers, platforms
+    // or the HUD, and platform taps never land on it.
+    var quitFooter = _el('button', 'fl-quit-footer-btn', 'Quit Race');
+    quitFooter.type = 'button';
+    quitFooter.id = 'fl-quit-footer-btn';
+    quitFooter.style.display = 'none';
+    quitFooter.setAttribute('aria-label', 'Quit race');
+    quitFooter.addEventListener('click', function () {
+      try {
+        setPaused(true);
+        _showQuitConfirm();
+      } catch (e) { /* never throw */ }
+    });
+    footer.appendChild(quitFooter);
     var startLava = _el('button', 'fl-tray-wide', 'Start Lava');
     startLava.type = 'button';
     startLava.id = 'fl-practice-start';
@@ -118867,7 +119028,10 @@ var FLGame = (function () {
     // after elimination — and hidden in Endless / Practice, where
     // End Run / End Practice already are the quit. Mode-gated by
     // setPaused below; the label is "Quit Daily" in Daily,
-    // "Quit Race" elsewhere. No HUD button on the race screen.
+    // "Quit Race" elsewhere. /* LAVA-QUIT-MORE-ANIM */ the
+    // footer also has a Quit button now (#fl-quit-footer-btn,
+    // same gating, synced in _sync); this pause-overlay one
+    // stays as-is.
     var quitBtn = _el('button', 'fl-btn fl-btn-danger', 'Quit Race');
     quitBtn.type = 'button';
     quitBtn.id = 'fl-quit-btn';
@@ -119982,6 +120146,25 @@ var FLGame = (function () {
     _eventScanIdx = 0;
     _prevFfKey = '';
     _prevTrayKey = '';
+    _prevQuitKey = ''; // /* LAVA-QUIT-MORE-ANIM */ footer quit re-syncs
+    _trailLastMs = {};
+    _idleCache = {};
+    _flinchUntil = {};
+    _prevBlobNear = {};
+    _shoveShakeUntil = {};
+    // /* LAVA-QUIT-MORE-ANIM */ drop any confetti / sparkles /
+    // dizzy stars left over from the previous race's win (the
+    // confetti lives on #fl-arena, outside the course children
+    // _buildArenaDom clears).
+    try {
+      var doc0 = _doc();
+      if (doc0 && _root) {
+        var leftovers = _root.querySelectorAll('.fl-confetti, .fl-sparkle, .fl-dizzy-stars');
+        for (var li = 0; li < leftovers.length; li++) {
+          try { leftovers[li].parentNode.removeChild(leftovers[li]); } catch (e) { /* cosmetic */ }
+        }
+      }
+    } catch (e2) { /* cosmetic */ }
     _blobEls = {};
     _blobStateCache = {};
     _lastBiteSeenT = -1;
@@ -120428,7 +120611,7 @@ var FLGame = (function () {
     // course children too — they are rebuilt by _sync.
     var course = doc.getElementById('fl-course');
     if (!course) return;
-    var olds = course.querySelectorAll('.fl-plat, .fl-player, .fl-puff, .fl-blob, .fl-bg-rock, .fl-bg-ember, .fl-hazard-mark');
+    var olds = course.querySelectorAll('.fl-plat, .fl-player, .fl-puff, .fl-sparkle, .fl-blob, .fl-bg-rock, .fl-bg-ember, .fl-hazard-mark');
     for (var oi = 0; oi < olds.length; oi++) {
       try { course.removeChild(olds[oi]); } catch (e) { /* cosmetic */ }
     }
@@ -120514,6 +120697,15 @@ var FLGame = (function () {
     if (!me) return;
     var res = _engine.requestJump(_state, 0, platformId);
     if (res.ok) {
+      // /* LAVA-QUIT-MORE-ANIM */ takeoff puff from the
+      // platform being left (weight-scaled, like landings).
+      try {
+        var fromPlat = null;
+        for (var fp = 0; fp < _state.platforms.length; fp++) {
+          if (_state.platforms[fp].id === me.platformId) { fromPlat = _state.platforms[fp]; break; }
+        }
+        if (fromPlat) _addPuff(fromPlat.x + fromPlat.w / 2, fromPlat.y, 'takeoff', _rigCharId(me));
+      } catch (e3) { /* cosmetic */ }
       _dispatch('fl:jump', { player: 0, to: platformId });
       try {
         var audio = _audioModule();
@@ -120539,7 +120731,11 @@ var FLGame = (function () {
 
   // /* LAVA2 */ x/y are course coords (logical px); the puff
   // lives in the course so it scrolls with the world.
-  function _addPuff(x, y) {
+  // /* LAVA-QUIT-MORE-ANIM */ kind 'land' (default) is the
+  // bigger landing burst, 'takeoff' the smaller departure
+  // puff; both scale by weight class (HEAVY bigger/longer)
+  // and reuse the equipped ember-puff art when equipped.
+  function _addPuff(x, y, kind, charId) {
     try {
       var doc = _doc();
       if (!doc) return;
@@ -120558,6 +120754,19 @@ var FLGame = (function () {
           puff.style.backgroundImage = 'url("' + url + '")';
         }
       }
+      var pf = { scale: 1.25, ms: 450 };
+      try {
+        var A2 = _animModule();
+        if (A2 && typeof A2.puffFor === 'function') pf = A2.puffFor(charId || 'medium');
+      } catch (e) { /* defaults above */ }
+      if (kind === 'takeoff') { pf = { scale: pf.scale * 0.8, ms: Math.round(pf.ms * 0.8) }; }
+      try {
+        puff.style.width = Math.round(34 * pf.scale) + 'px';
+        puff.style.height = Math.round(14 * pf.scale) + 'px';
+        puff.style.marginLeft = Math.round(-17 * pf.scale) + 'px';
+        puff.style.marginTop = Math.round(-7 * pf.scale) + 'px';
+        puff.style.animationDuration = pf.ms + 'ms';
+      } catch (e2) { /* cosmetic */ }
       puff.style.left = x + 'px';
       puff.style.top = y + 'px';
       course.appendChild(puff);
@@ -120565,7 +120774,118 @@ var FLGame = (function () {
         try {
           if (puff.parentNode) puff.parentNode.removeChild(puff);
         } catch (e) { /* cosmetic */ }
-      }, 450);
+      }, pf.ms + 50);
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // /* LAVA-QUIT-MORE-ANIM */ Jump trail: one small fading
+  // puff along the jump arc (ember puffs / sparkles / bubbles
+  // when an effect is equipped, a subtle dust wisp otherwise).
+  // Throttled by the caller (TRAIL_INTERVAL_MS); fades fast
+  // and is never permanent. Skipped under reduced motion.
+  function _addTrailPuff(x, y, effectId) {
+    try {
+      if (_reducedMotion()) return;
+      var doc = _doc();
+      if (!doc) return;
+      var course = doc.getElementById('fl-course');
+      if (!course) return;
+      var A = _animModule();
+      var cls = (A && typeof A.trailClassFor === 'function')
+        ? A.trailClassFor(effectId) : 'fl-trail-dust';
+      var puff = _el('div', 'fl-puff fl-trail ' + cls);
+      puff.style.left = x + 'px';
+      puff.style.top = y + 'px';
+      course.appendChild(puff);
+      var life = (A && A.TRAIL_LIFE_MS) || 500;
+      _setTimer(function () {
+        try {
+          if (puff.parentNode) puff.parentNode.removeChild(puff);
+        } catch (e) { /* cosmetic */ }
+      }, life + 50);
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // /* LAVA-QUIT-MORE-ANIM */ Checkpoint sparkle burst: six
+  // small gold sparkles around the checkpoint platform, gone
+  // in ~600ms (on top of the existing 600ms celebrate flash).
+  function _burstSparkles(x, y) {
+    try {
+      if (_reducedMotion()) return;
+      var doc = _doc();
+      if (!doc) return;
+      var course = doc.getElementById('fl-course');
+      if (!course) return;
+      var A = _animModule();
+      var life = (A && A.CHECKPOINT_SPARKLE_MS) || 600;
+      for (var i = 0; i < 6; i++) {
+        var sp = _el('div', 'fl-sparkle');
+        var ang = (i / 6) * Math.PI * 2;
+        var r = 14 + (i % 3) * 8;
+        sp.style.left = Math.round(x + Math.cos(ang) * r) + 'px';
+        sp.style.top = Math.round(y - 6 + Math.sin(ang) * r * 0.6) + 'px';
+        course.appendChild(sp);
+        (function (el) {
+          _setTimer(function () {
+            try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) { /* cosmetic */ }
+          }, life + 50);
+        })(sp);
+      }
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // /* LAVA-QUIT-MORE-ANIM */ Win confetti: DOM particles in
+  // the arena (gold/ember colors, fall + fade), gone in ~2.4s.
+  // Called once, from the race-over transition branch, only
+  // when the human wins. Skipped under reduced motion.
+  function _burstConfetti() {
+    try {
+      if (_reducedMotion()) return;
+      var doc = _doc();
+      if (!doc) return;
+      var arena = doc.getElementById('fl-arena');
+      if (!arena) return;
+      var A = _animModule();
+      var count = (A && A.CONFETTI_COUNT) || 36;
+      for (var i = 0; i < count; i++) {
+        var piece = (A && typeof A.confettiPiece === 'function')
+          ? A.confettiPiece(i) : { leftPct: i * 3, delayMs: 0, sizePx: 8, color: '#ffd94d', durationMs: 1200, driftPx: 0 };
+        var cf = _el('div', 'fl-confetti');
+        cf.style.left = piece.leftPct + '%';
+        cf.style.background = piece.color;
+        cf.style.width = piece.sizePx + 'px';
+        cf.style.height = Math.round(piece.sizePx * 1.5) + 'px';
+        cf.style.animationDuration = piece.durationMs + 'ms';
+        cf.style.animationDelay = piece.delayMs + 'ms';
+        try { cf.style.setProperty('--fl-drift', piece.driftPx + 'px'); } catch (e) { /* cosmetic */ }
+        arena.appendChild(cf);
+        (function (el) {
+          _setTimer(function () {
+            try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e2) { /* cosmetic */ }
+          }, 2400);
+        })(cf);
+      }
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // /* LAVA-QUIT-MORE-ANIM */ Shove reaction: three dizzy
+  // stars above the rig + a quick rig shake, both gone in
+  // ~600ms (the slip pose itself is set by _sync via
+  // _slipUntil). Skipped under reduced motion (the slip pose
+  // still reads).
+  function _spawnShoveStars(pl, els) {
+    try {
+      if (_reducedMotion()) return;
+      if (!els || !els.wrap) return;
+      var old = els.wrap.querySelector ? els.wrap.querySelector('.fl-dizzy-stars') : null;
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var stars = _el('div', 'fl-dizzy-stars', '✶ ✶ ✶');
+      els.wrap.appendChild(stars);
+      var A = _animModule();
+      var life = (A && A.SHOVE_STARS_MS) || 600;
+      _setTimer(function () {
+        try { if (stars.parentNode) stars.parentNode.removeChild(stars); } catch (e) { /* cosmetic */ }
+      }, life + 50);
     } catch (e) { /* cosmetic */ }
   }
 
@@ -120681,6 +121001,21 @@ var FLGame = (function () {
           : (_mode === 'daily')
             ? !!(_dailyResult && _dailyResult.placement === 1)
             : !!(mw && mw.id === 0);
+        // /* LAVA-QUIT-MORE-ANIM */ win celebration variety:
+        // confetti in the arena + the winner happy-hops
+        // (celebrate pose + small bounce) in the arena and on
+        // the results hero. Once per race-over (this branch
+        // runs on the phase change only).
+        if (wonFlag) {
+          try {
+            _burstConfetti();
+            if (mw && _playerEls[mw.id] && _playerEls[mw.id].wrap) {
+              _playerEls[mw.id].wrap.classList.add('fl-happy-hop');
+            }
+            var heroEl = doc.getElementById('fl-match-hero');
+            if (heroEl) heroEl.classList.add('fl-happy-hop');
+          } catch (e4) { /* cosmetic */ }
+        }
         _dispatch(wonFlag ? 'fl:win' : 'fl:lose', { winner: st.winnerId });
         try {
           var a2 = _audioModule();
@@ -120859,6 +121194,34 @@ var FLGame = (function () {
       if (note.style.display !== wantNote) note.style.display = wantNote;
     }
 
+    // /* LAVA-QUIT-MORE-ANIM */ Footer Quit button (same
+    // mode-gating as the pause-overlay quit: Quick / League /
+    // Daily only, during a race). Guarded writes only — the
+    // key covers visibility + label, so _sync never churns
+    // the DOM (MutationObserver self-loop lesson).
+    try {
+      var A0 = _animModule();
+      var showQ = false, labelQ = 'Quit Race';
+      if (A0 && typeof A0.quitVisibleFor === 'function') {
+        showQ = A0.quitVisibleFor(_mode, _screen, st.phase);
+        labelQ = A0.quitLabelFor(_mode);
+      } else {
+        showQ = (_mode === 'quick' || _mode === 'league' || _mode === 'daily') &&
+          _screen === 'game' && st.phase === 'playing';
+        labelQ = (_mode === 'daily') ? 'Quit Daily' : 'Quit Race';
+      }
+      var quitKey = showQ + '|' + labelQ;
+      if (quitKey !== _prevQuitKey) {
+        _prevQuitKey = quitKey;
+        var qf = doc.getElementById('fl-quit-footer-btn');
+        if (qf) {
+          qf.style.display = showQ ? '' : 'none';
+          if (showQ && qf.textContent !== labelQ) qf.textContent = labelQ;
+          qf.setAttribute('aria-label', labelQ);
+        }
+      }
+    } catch (e) { /* cosmetic */ }
+
     // /* LAVA2B */ L3-M3 — Practice buttons (Start Lava + Range
     // toggle) show in Practice only. The 17-power tray is gone,
     // and with it the fl-practice root class (it only reserved
@@ -121014,6 +121377,10 @@ var FLGame = (function () {
           for (var si2 = 0; si2 < st.players.length; si2++) {
             if (ev.text.indexOf(st.players[si2].name) === 0) {
               _slipUntil[st.players[si2].id] = st.timeMs + 600;
+              // /* LAVA-QUIT-MORE-ANIM */ shove reaction:
+              // dizzy stars + a quick rig shake (~600ms).
+              _shoveShakeUntil[st.players[si2].id] = st.timeMs + 600;
+              try { _spawnShoveStars(st.players[si2], _playerEls[st.players[si2].id]); } catch (e) { /* cosmetic */ }
             }
           }
         }
@@ -121106,9 +121473,99 @@ var FLGame = (function () {
             }
           }
         }
+        // /* LAVA-QUIT-MORE-ANIM */ per-frame motion effects
+        // (all guarded / class-toggled; nothing permanent):
+        // jump trail, lava-close panic wobble, idle micro-life,
+        // monster-proximity flinch, shove shake.
+        try {
+          var A3 = _animModule();
+          // Jump trail: a fading puff along the arc, throttled
+          // to TRAIL_INTERVAL_MS (the equipped effect's trail,
+          // or a dust wisp with nothing equipped).
+          if (jumping && A3 && typeof A3.trailClassFor === 'function') {
+            var lastTrail = _trailLastMs[pl.id];
+            var interval = A3.TRAIL_INTERVAL_MS || 90;
+            if (lastTrail === undefined || (st.timeMs - lastTrail) >= interval) {
+              _trailLastMs[pl.id] = st.timeMs;
+              _addTrailPuff(px, py, (pl.id === 0) ? _equipped.effect : null);
+            }
+          }
+          // Lava-close panic: quick nervous wobble while the
+          // lava is close (existing lavaClose state).
+          var panic = !jumping && A3 && typeof A3.panicFor === 'function'
+            ? A3.panicFor(lavaClose, pl.alive, st.phase) : false;
+          els.wrap.classList.toggle('fl-panic', panic);
+          // Shove shake: on for the 600ms shove window.
+          els.wrap.classList.toggle('fl-shove-shake',
+            st.timeMs < (_shoveShakeUntil[pl.id] || 0));
+          // Idle micro-life: look-around / stretch on top of
+          // the bob, only while standing on a platform (never
+          // mid-jump), staggered per racer.
+          var idleCls = '';
+          if (!jumping && pl.alive && st.phase === 'playing' && A3 &&
+              typeof A3.idleMicroFor === 'function') {
+            var kind = A3.idleMicroFor(pl.id, st.timeMs);
+            idleCls = kind === 'none' ? '' : ('fl-idle-' + kind);
+          }
+          if (_idleCache[pl.id] !== idleCls) {
+            var prevIdle = _idleCache[pl.id];
+            _idleCache[pl.id] = idleCls;
+            if (prevIdle) { try { els.wrap.classList.remove(prevIdle); } catch (e5) { /* cosmetic */ } }
+            if (idleCls) { try { els.wrap.classList.add(idleCls); } catch (e6) { /* cosmetic */ } }
+          }
+          // Monster-proximity flinch: quick squash when a blob
+          // is within aggro range (~170px), hysteresis re-arm
+          // at 220px so a hovering blob does not retrigger.
+          var nearBlob = false;
+          var blobs = st.blobs || [];
+          var myPlat = null;
+          for (var bp = 0; bp < st.platforms.length; bp++) {
+            if (st.platforms[bp].id === pl.platformId) { myPlat = st.platforms[bp]; break; }
+          }
+          if (myPlat && pl.alive && !jumping) {
+            for (var bi = 0; bi < blobs.length; bi++) {
+              var bPlat = null;
+              for (var bq = 0; bq < st.platforms.length; bq++) {
+                if (st.platforms[bq].id === blobs[bi].platformId) { bPlat = st.platforms[bq]; break; }
+              }
+              if (!bPlat) continue;
+              var dx = (bPlat.x + bPlat.w / 2) - (myPlat.x + myPlat.w / 2);
+              var dy = bPlat.y - myPlat.y;
+              var dist = Math.sqrt(dx * dx + dy * dy);
+              if (A3 && typeof A3.flinchFor === 'function' ? A3.flinchFor(dist) : dist <= 170) {
+                nearBlob = true;
+                break;
+              }
+            }
+          }
+          if (nearBlob && !_prevBlobNear[pl.id]) {
+            _flinchUntil[pl.id] = st.timeMs + ((A3 && A3.FLINCH_MS) || 300);
+          }
+          if (!nearBlob) {
+            // Re-arm only once the blob is clearly clear.
+            var far = true;
+            if (myPlat) {
+              for (var bf = 0; bf < blobs.length; bf++) {
+                var fPlat = null;
+                for (var fq = 0; fq < st.platforms.length; fq++) {
+                  if (st.platforms[fq].id === blobs[bf].platformId) { fPlat = st.platforms[fq]; break; }
+                }
+                if (!fPlat) continue;
+                var fdx = (fPlat.x + fPlat.w / 2) - (myPlat.x + myPlat.w / 2);
+                var fdy = fPlat.y - myPlat.y;
+                if (Math.sqrt(fdx * fdx + fdy * fdy) <= 220) { far = false; break; }
+              }
+            }
+            if (far) _prevBlobNear[pl.id] = false;
+          } else {
+            _prevBlobNear[pl.id] = true;
+          }
+          els.wrap.classList.toggle('fl-flinch',
+            st.timeMs < (_flinchUntil[pl.id] || 0));
+        } catch (e7) { /* cosmetic */ }
         // Landing detection: jump just ended, still alive.
         if (_prevJumping[pl.id] && !jumping && pl.alive) {
-          _addPuff(px, py);
+          _addPuff(px, py, 'land', _rigCharId(pl));
           _dispatch('fl:land', { player: pl.id, platform: pl.platformId });
           if (pl.id === 0) {
             try {
@@ -121151,6 +121608,15 @@ var FLGame = (function () {
             // (+ bubbles 600ms when the bubbles effect is on).
             _celebrateUntil[0] = st.timeMs + 600;
             _bubblesUntil[0] = st.timeMs + 600;
+            // /* LAVA-QUIT-MORE-ANIM */ checkpoint sparkle
+            // burst at the checkpoint platform.
+            try {
+              var cpPlat = null;
+              for (var cp = 0; cp < st.platforms.length; cp++) {
+                if (st.platforms[cp].id === pl.platformId) { cpPlat = st.platforms[cp]; break; }
+              }
+              if (cpPlat) _burstSparkles(cpPlat.x + cpPlat.w / 2, cpPlat.y);
+            } catch (e8) { /* cosmetic */ }
           }
           if (pl.summitReached && !_prevSummit) {
             _prevSummit = true;
@@ -121872,6 +122338,17 @@ var FLGame = (function () {
     _screen = name;
     // M4: the menu always shows fresh progression state.
     if (name === 'menu') _refreshMenu();
+    // /* LAVA-QUIT-MORE-ANIM */ the footer Quit button is a
+    // race button: hide it on the menu (guarded, via the key,
+    // so a later race re-syncs it in _sync).
+    if (name === 'menu' && _prevQuitKey !== '') {
+      _prevQuitKey = '';
+      try {
+        var docM = _doc();
+        var qm = docM ? docM.getElementById('fl-quit-footer-btn') : null;
+        if (qm) qm.style.display = 'none';
+      } catch (e) { /* cosmetic */ }
+    }
     try {
       var doc = _doc();
       if (!doc || !_root) return false;
@@ -122839,6 +123316,108 @@ var FLAnim = (function () {
     return POSES.indexOf(want) >= 0 ? want : 'climb';
   }
 
+  // ------------------------------------------------------------
+  // LAVA-QUIT-MORE-ANIM (Nov 29, 2026): new motion/effects data.
+  // Pure helpers for the quit button + the new effects in
+  // FLGame. Nothing here changes a rule, a timing, or an earn
+  // rate. Weight classes, pose priority, and the momentary-only
+  // effects rule still hold; no 5th pose is invented.
+  var SHOVE_STARS_MS = 600;      // dizzy stars live ~600ms
+  var CHECKPOINT_SPARKLE_MS = 600; // checkpoint sparkle burst
+  var TRAIL_INTERVAL_MS = 90;    // jump-trail puff spacing
+  var TRAIL_LIFE_MS = 500;       // jump-trail puff fade
+  var CONFETTI_COUNT = 36;       // win confetti pieces
+  var FLINCH_RANGE_PX = 170;     // blob aggro range for a flinch
+  var FLINCH_MS = 300;           // flinch squash length
+  var IDLE_SLOT_MS = 4000;       // idle micro-life cycle
+  var IDLE_BEAT_MS = 700;        // idle micro-life beat length
+  var CONFETTI_COLORS = ['#ffd94d', '#ff8c2a', '#ff5a3c', '#fff3c4', '#ffb347'];
+
+  // Landing/takeoff puff scale + life by weight class (HEAVY
+  // bigger/longer). Accepts a weight class ('heavy'|'medium'|
+  // 'light') or a character id. Defensive copy.
+  function puffFor(idOrClass) {
+    var cls = (typeof idOrClass === 'string' &&
+      (idOrClass === 'heavy' || idOrClass === 'medium' || idOrClass === 'light'))
+      ? idOrClass : weightClassFor(idOrClass);
+    var table = {
+      heavy: { scale: 1.5, ms: 600 },
+      medium: { scale: 1.25, ms: 450 },
+      light: { scale: 1.1, ms: 400 }
+    };
+    var p = table[cls] || table.medium;
+    return { scale: p.scale, ms: p.ms };
+  }
+
+  // Jump-trail CSS class for an equipped effect id (or null):
+  // ember puffs / sparkles / bubbles when equipped, a subtle
+  // dust wisp when nothing is equipped.
+  function trailClassFor(effectId) {
+    if (effectId === 'fx-ember-puff') return 'fl-trail-ember';
+    if (effectId === 'fx-sparkles') return 'fl-trail-star';
+    if (effectId === 'fx-bubbles') return 'fl-trail-bubble';
+    if (effectId === 'fx-glow-ring') return 'fl-trail-star';
+    return 'fl-trail-dust';
+  }
+
+  // Idle micro-life: one quick beat per ~4s cycle, staggered per
+  // racer (player id offsets the cycle so racers do not all move
+  // at once). Returns 'look-left' | 'look-right' | 'stretch' |
+  // 'none'. Only the caller applies it, and only while the racer
+  // stands on a platform (never mid-jump).
+  function idleMicroFor(playerId, timeMs) {
+    var id = (typeof playerId === 'number' && isFinite(playerId)) ? playerId : 0;
+    var t = (typeof timeMs === 'number' && isFinite(timeMs)) ? timeMs : 0;
+    var offset = (id * 900) % IDLE_SLOT_MS;
+    var inCycle = (t + offset) % IDLE_SLOT_MS;
+    if (inCycle >= IDLE_BEAT_MS) return 'none';
+    var cycle = Math.floor((t + offset) / IDLE_SLOT_MS);
+    var kinds = ['look-left', 'look-right', 'stretch'];
+    return kinds[(id + cycle) % 3];
+  }
+
+  // Win confetti: deterministic piece i of CONFETTI_COUNT —
+  // left %, fall duration, delay, size, color, sideways drift.
+  function confettiColors() { return CONFETTI_COLORS.slice(); }
+
+  function confettiPiece(i) {
+    var n = (typeof i === 'number' && isFinite(i)) ? Math.floor(i) : 0;
+    if (n < 0) n = 0;
+    return {
+      leftPct: (n * 37) % 100,
+      delayMs: (n * 53) % 300,
+      sizePx: 6 + ((n * 7) % 7),
+      color: CONFETTI_COLORS[n % CONFETTI_COLORS.length],
+      durationMs: 900 + ((n * 113) % 700),
+      driftPx: ((n * 29) % 40) - 20
+    };
+  }
+
+  // Footer quit button: visible only during a race in Quick /
+  // League / Daily (same gating as the pause-overlay quit
+  // button), hidden in Endless / Practice and off the race
+  // screen (menu / race-over).
+  function quitVisibleFor(mode, screen, phase) {
+    if (screen !== 'game') return false;
+    if (phase && phase !== 'playing') return false;
+    return mode === 'quick' || mode === 'league' || mode === 'daily';
+  }
+
+  function quitLabelFor(mode) {
+    return mode === 'daily' ? 'Quit Daily' : 'Quit Race';
+  }
+
+  // Lava-close panic: the nervous wobble applies only while the
+  // lava is close, the climber is alive, and the race is playing.
+  function panicFor(lavaClose, alive, phase) {
+    return !!lavaClose && !!alive && phase === 'playing';
+  }
+
+  // Monster-proximity flinch: a blob within aggro range.
+  function flinchFor(distPx) {
+    return typeof distPx === 'number' && isFinite(distPx) && distPx <= FLINCH_RANGE_PX;
+  }
+
   function charIds() { return CHAR_IDS.slice(); }
 
   function poses() { return POSES.slice(); }
@@ -122951,7 +123530,24 @@ var FLAnim = (function () {
     cosmeticIds: cosmeticIds,
     cosmeticUrl: cosmeticUrl,
     anchorFor: anchorFor,
-    preloadFor: preloadFor
+    preloadFor: preloadFor,
+    // LAVA-QUIT-MORE-ANIM helpers (pure).
+    SHOVE_STARS_MS: SHOVE_STARS_MS,
+    CHECKPOINT_SPARKLE_MS: CHECKPOINT_SPARKLE_MS,
+    TRAIL_INTERVAL_MS: TRAIL_INTERVAL_MS,
+    TRAIL_LIFE_MS: TRAIL_LIFE_MS,
+    CONFETTI_COUNT: CONFETTI_COUNT,
+    FLINCH_RANGE_PX: FLINCH_RANGE_PX,
+    FLINCH_MS: FLINCH_MS,
+    puffFor: puffFor,
+    trailClassFor: trailClassFor,
+    idleMicroFor: idleMicroFor,
+    confettiColors: confettiColors,
+    confettiPiece: confettiPiece,
+    quitVisibleFor: quitVisibleFor,
+    quitLabelFor: quitLabelFor,
+    panicFor: panicFor,
+    flinchFor: flinchFor
   };
 })();
 
