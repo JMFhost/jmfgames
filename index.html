@@ -15225,6 +15225,122 @@ button.mr-setup-preview:focus-visible {
 #ph-screen[data-app-scale="150"] .ty-sq-right .ty-name {
   font-size: 5px;
 }
+
+/* --- Avatars + AI roster + realistic dice (Nov 28, 2026) ------------- */
+/* Players row adapts to 2-6 players (inline grid-template-columns in
+   render); 5-6 players shrink the faces so the row stays one line. */
+.ty-players[data-n="5"] .ty-face,
+.ty-players[data-n="6"] .ty-face { width: 26px; height: 26px; }
+.ty-players[data-n="6"] .ty-pname,
+.ty-players[data-n="6"] .ty-pmoney { font-size: 10px; }
+.ty-ptag {
+  display: block;
+  font-size: 8px;
+  color: #a7f3d0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ty-turn-face {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  vertical-align: -5px;
+  margin-right: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+/* The human's board token is a portrait chip of their avatar. */
+.ty-token-face { width: 12px; height: 12px; padding: 0; overflow: hidden; }
+.ty-token-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; border-radius: 50%; }
+
+/* 3D dice: two 40px cubes in a perspective stage. Faces are pip grids;
+   the cube is JS-driven (transform only) so the settle is exact. */
+.ty-dice { perspective: 320px; min-height: 44px; }
+.ty-die3d {
+  width: 40px; height: 40px;
+  position: relative;
+  transform-style: preserve-3d;
+  flex: none;
+}
+.ty-die3d .ty-f3d {
+  position: absolute; inset: 0;
+  background: #fff;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 5px;
+  box-sizing: border-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  backface-visibility: hidden;
+}
+.ty-die3d .ty-f3d i { border-radius: 50%; }
+.ty-die3d .ty-f3d i.on { background: #111827; }
+/* AI settle snap: a short transition onto the true faces. */
+.ty-die3d.ty-settle { transition: transform 0.12s ease-out; }
+/* Subtle board shake on a hard dice landing. */
+.ty-board.ty-shake { animation: ty-boardshake 0.18s ease-out; }
+@keyframes ty-boardshake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(1px, -1px); }
+  50% { transform: translate(-1px, 1px); }
+  75% { transform: translate(1px, 0); }
+  100% { transform: translate(0, 0); }
+}
+
+/* New-game setup sheet: avatar picker grid + AI roster list. */
+.ty-pick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
+.ty-pick {
+  border: 2px solid #d6cfb8;
+  border-radius: 10px;
+  background: #fff;
+  padding: 6px 2px;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+}
+.ty-pick.sel { border-color: #f59e0b; background: #fef3c7; }
+.ty-pick img {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+  margin: 0 auto 2px;
+}
+.ty-pick-name { display: block; font-size: 12px; font-weight: 700; color: #1f2937; }
+.ty-pick-blurb { display: block; font-size: 9px; color: #6b7280; line-height: 1.2; }
+.ty-quick { display: flex; gap: 6px; margin: 6px 0; }
+.ty-quick .ty-btn { flex: 1; padding: 6px 8px; font-size: 12px; }
+.ty-ai-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 220px; overflow-y: auto; }
+.ty-ai-row {
+  display: flex; align-items: center; gap: 8px;
+  border: 2px solid #d6cfb8;
+  border-radius: 10px;
+  background: #fff;
+  padding: 5px 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ty-ai-row.sel { border-color: #f59e0b; background: #fef3c7; }
+.ty-ai-row img {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  flex: none;
+}
+.ty-ai-meta { flex: 1; min-width: 0; }
+.ty-ai-name { display: block; font-size: 13px; font-weight: 700; color: #1f2937; }
+.ty-ai-tag { display: block; font-size: 10px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ty-ai-diff { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 8px; background: #e5e7eb; color: #374151; flex: none; }
+.ty-ai-diff.hard { background: #fecaca; color: #991b1b; }
+.ty-ai-diff.easy { background: #bbf7d0; color: #166534; }
+.ty-ai-check { font-size: 14px; font-weight: 800; color: #b45309; width: 16px; text-align: center; flex: none; }
 </style>
 <style>
 /* source: wq-game.css */
@@ -32509,9 +32625,10 @@ var BZSettings = (function () {
       'Tycoon Town is a property-trading board game built for touch. ' +
       'Roll the dice, buy the streets of a little town, build houses ' +
       'and hotels, and collect rent until you are the last solvent ' +
-      'player. Play against three rivals — Maya, Leo, and Rosa — with ' +
-      'Fortune and Town Event cards, jail, trades, and mortgages, ' +
-      'and your game auto-saves after every move.'));
+      'player. Choose from 10 avatars and pick 1 to 5 rivals from 20 ' +
+      'AI players — Maya, Leo, Rosa and 17 more, each with their own ' +
+      'personality — with Fortune and Town Event cards, jail, trades, ' +
+      'and mortgages, and your game auto-saves after every move.'));
     body.appendChild(_el('p', 'bz-about-text',
       'Word Quest is a word-search puzzle built for touch. Swipe or ' +
       'drag across the letters to find the hidden words across 12 ' +
@@ -146669,6 +146786,113 @@ var TycoonData = (function () {
     { effect: 'money', amount: 30, text: 'You are elected Mayor for a day. Collect $30.' }
   ];
 
+  // --- Player avatars + AI roster (Nov 28, 2026) -----------------------
+  // 10 human avatars (anime portraits, assets/tycoon/portraits/<id>.webp)
+  // and 20 AI players (maya/leo/rosa KEPT from the live roster + 17 new).
+  // Each AI tunes the SHARED engine policy through its personality
+  // parameters — never a separate rules engine. Fairness: same dice
+  // (shared seeded RNG), same money, same prices; personalities tune
+  // thresholds only. See STATUS.md for the design record.
+  //   buyEagerness 0-1 (how readily buys a landed-on property)
+  //   setPremium   multiplier on the set-completion value bonus (1.0 = baseline)
+  //   tradeGenerosity 0-1 (how close to fair value it accepts)
+  //   buildAggression 0-1 (how fast it builds houses/hotels)
+  //   jailPatience 0-2 (jail turns it sits before paying the fine)
+  //   risk 0-1 (willingness to run low on cash)
+  //   stationBonus 0-1 (extra eagerness for stations/utilities, Dex only)
+  //   cheapOnly (Lila: only buys underpriced properties)
+  //   evOnly (Ada: only buys when 20x base rent covers the price)
+  //   evenBuild (Hana: builds evenly — the engine already builds evenly;
+  //     the flag records the intent and gates narration)
+  var AVATARS = [
+    { id: 'alex',  name: 'Alex',  blurb: 'Confident city builder.',        color: '#0e7490', portrait: 'assets/tycoon/portraits/alex.webp' },
+    { id: 'priya', name: 'Priya', blurb: 'Sharp numbers whiz.',            color: '#7c3aed', portrait: 'assets/tycoon/portraits/priya.webp' },
+    { id: 'sam',   name: 'Sam',   blurb: 'Friendly neighborhood trader.',  color: '#0284c7', portrait: 'assets/tycoon/portraits/sam.webp' },
+    { id: 'nina',  name: 'Nina',  blurb: 'Lucky charm, always smiling.',   color: '#db2777', portrait: 'assets/tycoon/portraits/nina.webp' },
+    { id: 'oscar', name: 'Oscar', blurb: 'Old-school tycoon, bow tie.',    color: '#475569', portrait: 'assets/tycoon/portraits/oscar.webp' },
+    { id: 'zoe',   name: 'Zoe',   blurb: 'Fast-talking deal hunter.',      color: '#ea580c', portrait: 'assets/tycoon/portraits/zoe.webp' },
+    { id: 'eli',   name: 'Eli',   blurb: 'Quiet strategist.',              color: '#065f46', portrait: 'assets/tycoon/portraits/eli.webp' },
+    { id: 'mia',   name: 'Mia',   blurb: 'Cheerful rookie, big dreams.',   color: '#be185d', portrait: 'assets/tycoon/portraits/mia.webp' },
+    { id: 'jack',  name: 'Jack',  blurb: 'Risk-taking high roller.',       color: '#b91c1c', portrait: 'assets/tycoon/portraits/jack.webp' },
+    { id: 'ivy',   name: 'Ivy',   blurb: 'Green-thumbed property lover.',  color: '#4d7c0f', portrait: 'assets/tycoon/portraits/ivy.webp' }
+  ];
+
+  function _pers(o) {
+    // Fill personality defaults (0.5s, setPremium 1.0, jailPatience 2 —
+    // the legacy trio's values, so their behavior is byte-identical).
+    return {
+      buyEagerness: (o && typeof o.buyEagerness === 'number') ? o.buyEagerness : 0.5,
+      setPremium: (o && typeof o.setPremium === 'number') ? o.setPremium : 1.0,
+      tradeGenerosity: (o && typeof o.tradeGenerosity === 'number') ? o.tradeGenerosity : 0.5,
+      buildAggression: (o && typeof o.buildAggression === 'number') ? o.buildAggression : 0.5,
+      jailPatience: (o && typeof o.jailPatience === 'number') ? o.jailPatience : 2,
+      risk: (o && typeof o.risk === 'number') ? o.risk : 0.5,
+      stationBonus: (o && typeof o.stationBonus === 'number') ? o.stationBonus : 0,
+      cheapOnly: !!(o && o.cheapOnly),
+      evOnly: !!(o && o.evOnly),
+      evenBuild: !!(o && o.evenBuild)
+    };
+  }
+
+  var AI_ROSTER = [
+    { id: 'maya',   name: 'Maya',   tag: 'Steady all-rounder',                 color: '#9d2c4e', token: '◆', portrait: 'assets/tycoon/portraits/maya.webp',   difficulty: 'Medium', personality: _pers({}) },
+    { id: 'leo',    name: 'Leo',    tag: 'Bold builder',                       color: '#c2570b', token: '▲', portrait: 'assets/tycoon/portraits/leo.webp',    difficulty: 'Medium', personality: _pers({ buyEagerness: 0.7, buildAggression: 0.8 }) },
+    { id: 'rosa',   name: 'Rosa',   tag: 'Careful saver',                      color: '#2f7d32', token: '■', portrait: 'assets/tycoon/portraits/rosa.webp',   difficulty: 'Easy',   personality: _pers({ buyEagerness: 0.4, tradeGenerosity: 0.3, buildAggression: 0.35, risk: 0.3 }) },
+    { id: 'victor', name: 'Victor', tag: 'The Shark · overpays for sets',     color: '#7f1d1d', token: '★', portrait: 'assets/tycoon/portraits/victor.webp', difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.8, setPremium: 1.6, tradeGenerosity: 0.4, buildAggression: 0.6, jailPatience: 1, risk: 0.7 }) },
+    { id: 'grace',  name: 'Grace',  tag: 'Cautious saver · rarely buys',      color: '#64748b', token: '♥', portrait: 'assets/tycoon/portraits/grace.webp',  difficulty: 'Easy',   personality: _pers({ buyEagerness: 0.25, tradeGenerosity: 0.35, buildAggression: 0.3, risk: 0.2 }) },
+    { id: 'henry',  name: 'Henry',  tag: 'Builder · rushes houses',           color: '#92400e', token: '♣', portrait: 'assets/tycoon/portraits/henry.webp',  difficulty: 'Medium', personality: _pers({ buyEagerness: 0.6, buildAggression: 0.95, risk: 0.6 }) },
+    { id: 'ruby',   name: 'Ruby',   tag: 'Trader · loves a deal',             color: '#be123c', token: '♦', portrait: 'assets/tycoon/portraits/ruby.webp',   difficulty: 'Medium', personality: _pers({ buyEagerness: 0.6, tradeGenerosity: 0.8, risk: 0.6 }) },
+    { id: 'felix',  name: 'Felix',  tag: 'Gambler · risks it all',            color: '#6d28d9', token: '♠', portrait: 'assets/tycoon/portraits/felix.webp',  difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.95, tradeGenerosity: 0.6, buildAggression: 0.6, jailPatience: 0, risk: 0.9 }) },
+    { id: 'clara',  name: 'Clara',  tag: 'Patient · waits for the perfect set', color: '#0f766e', token: '✚', portrait: 'assets/tycoon/portraits/clara.webp', difficulty: 'Medium', personality: _pers({ buyEagerness: 0.35, setPremium: 1.4, tradeGenerosity: 0.4, buildAggression: 0.4, risk: 0.3 }) },
+    { id: 'omar',   name: 'Omar',   tag: 'Monopolist · pays anything for a set', color: '#1e3a8a', token: '✦', portrait: 'assets/tycoon/portraits/omar.webp', difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.85, setPremium: 1.8, tradeGenerosity: 0.3, buildAggression: 0.6, jailPatience: 1, risk: 0.7 }) },
+    { id: 'sophie', name: 'Sophie', tag: 'Balanced · steady all-rounder',     color: '#a16207', token: '✧', portrait: 'assets/tycoon/portraits/sophie.webp', difficulty: 'Easy',   personality: _pers({}) },
+    { id: 'dex',    name: 'Dex',    tag: 'Opportunist · stations & utilities first', color: '#0369a1', token: '⬢', portrait: 'assets/tycoon/portraits/dex.webp', difficulty: 'Medium', personality: _pers({ buyEagerness: 0.6, stationBonus: 0.35, risk: 0.6 }) },
+    { id: 'lila',   name: 'Lila',   tag: 'Deal-sniffer · only buys underpriced', color: '#9333ea', token: '◐', portrait: 'assets/tycoon/portraits/lila.webp', difficulty: 'Medium', personality: _pers({ buyEagerness: 0.3, tradeGenerosity: 0.6, risk: 0.4, cheapOnly: true }) },
+    { id: 'marcus', name: 'Marcus', tag: 'Hard bargainer · demands overvalue', color: '#44403c', token: '◑', portrait: 'assets/tycoon/portraits/marcus.webp', difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.55, tradeGenerosity: 0.15, risk: 0.4 }) },
+    { id: 'hana',   name: 'Hana',   tag: 'Careful planner · builds evenly',   color: '#15803d', token: '◒', portrait: 'assets/tycoon/portraits/hana.webp',   difficulty: 'Easy',   personality: _pers({ buildAggression: 0.6, risk: 0.4, evenBuild: true }) },
+    { id: 'theo',   name: 'Theo',   tag: 'Lucky daredevil · takes risks',   color: '#c2410c', token: '◓', portrait: 'assets/tycoon/portraits/theo.webp',   difficulty: 'Medium', personality: _pers({ buyEagerness: 0.6, jailPatience: 2, risk: 0.85 }) },
+    { id: 'nora',   name: 'Nora',   tag: 'Fair negotiator · accepts fair trades', color: '#7c2d12', token: '⬣', portrait: 'assets/tycoon/portraits/nora.webp', difficulty: 'Easy',   personality: _pers({ tradeGenerosity: 0.65 }) },
+    { id: 'carl',   name: 'Carl',   tag: 'Hoarder · never trades',            color: '#57534e', token: '✖', portrait: 'assets/tycoon/portraits/carl.webp',   difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.9, tradeGenerosity: 0.0, jailPatience: 1 }) },
+    { id: 'ethan',  name: 'Ethan',  tag: 'Young hotshot · builds fast, goes broke fast', color: '#b45309', token: '✱', portrait: 'assets/tycoon/portraits/ethan.webp', difficulty: 'Hard',   personality: _pers({ buyEagerness: 0.7, buildAggression: 0.9, jailPatience: 0, risk: 0.8 }) },
+    { id: 'ada',    name: 'Ada',    tag: 'Calculator · only buys positive expected value', color: '#1d4ed8', token: '✜', portrait: 'assets/tycoon/portraits/ada.webp', difficulty: 'Medium', personality: _pers({ risk: 0.3, evOnly: true }) }
+  ];
+
+  var DEFAULT_AVATAR_ID = 'alex';
+  var DEFAULT_AI_IDS = ['maya', 'leo', 'rosa'];
+  var MAX_AI = 5;
+
+  function avatarById(id) {
+    for (var i = 0; i < AVATARS.length; i++) if (AVATARS[i].id === id) return AVATARS[i];
+    return AVATARS[0];
+  }
+  function aiById(id) {
+    for (var i = 0; i < AI_ROSTER.length; i++) if (AI_ROSTER[i].id === id) return AI_ROSTER[i];
+    return null;
+  }
+  // Build the player defs for a new game: human seat keeps the legacy
+  // id 'you' (every call site keys the human by it) but takes the
+  // chosen avatar's name/color/portrait. aiIds is 1-5 AI ids.
+  function rosterPlayers(avatarId, aiIds) {
+    var av = avatarById(avatarId);
+    var out = [{
+      id: 'you', name: av.name, isAI: false, color: av.color, token: '●',
+      portrait: av.portrait, avatarId: av.id
+    }];
+    var seen = {};
+    (aiIds || []).slice(0, MAX_AI).forEach(function (id) {
+      if (seen[id]) return;
+      seen[id] = true;
+      var ai = aiById(id);
+      if (!ai) return;
+      out.push({
+        id: ai.id, name: ai.name, isAI: true, color: ai.color, token: ai.token,
+        portrait: ai.portrait, tag: ai.tag, difficulty: ai.difficulty,
+        personality: _pers(ai.personality)
+      });
+    });
+    return out;
+  }
+
   var PLAYERS = [
     { id: 'you',  name: 'You',  isAI: false, color: '#0e7490', token: '●', portrait: 'assets/tycoon/portraits/you.webp' },
     { id: 'maya', name: 'Maya', isAI: true,  color: '#9d2c4e', token: '◆', portrait: 'assets/tycoon/portraits/maya.webp' },
@@ -146744,6 +146968,14 @@ var TycoonData = (function () {
     FORTUNE_CARDS: FORTUNE_CARDS,
     EVENT_CARDS: EVENT_CARDS,
     PLAYERS: PLAYERS,
+    AVATARS: AVATARS,
+    AI_ROSTER: AI_ROSTER,
+    DEFAULT_AVATAR_ID: DEFAULT_AVATAR_ID,
+    DEFAULT_AI_IDS: DEFAULT_AI_IDS,
+    MAX_AI: MAX_AI,
+    avatarById: avatarById,
+    aiById: aiById,
+    rosterPlayers: rosterPlayers,
     ART: ART,
     AUDIO_FILES: AUDIO_FILES,
     squareAt: squareAt,
@@ -146800,6 +147032,18 @@ var TycoonEngine = (function () {
     return { state: t, value: ((r ^ (r >>> 14)) >>> 0) / 4294967296 };
   }
 
+  function _persOf(p) {
+    // Personality parameters for a player; human / legacy seats get the
+    // baseline (buyEagerness 0.5, setPremium 1.0, tradeGenerosity 0.5,
+    // buildAggression 0.5, jailPatience 2, risk 0.5) — the exact values
+    // the unparameterized policy used before Nov 28, 2026.
+    var d = { buyEagerness: 0.5, setPremium: 1.0, tradeGenerosity: 0.5, buildAggression: 0.5, jailPatience: 2, risk: 0.5, stationBonus: 0, cheapOnly: false, evOnly: false, evenBuild: false };
+    if (p && p.personality) {
+      for (var k in d) if (Object.prototype.hasOwnProperty.call(p.personality, k)) d[k] = p.personality[k];
+    }
+    return d;
+  }
+
   function createGame(seed, opts) {
     opts = opts || {};
     var s = (typeof seed === 'number' && isFinite(seed)) ? (seed | 0) : ((Math.random() * 2147483647) | 0);
@@ -146809,11 +147053,24 @@ var TycoonEngine = (function () {
       fortuneDeck: [], eventDeck: [], log: [], winner: null, turnCount: 0,
       doubleRentStation: false, utilityX10: false
     };
+    // Roster: opts.roster {avatarId, aiIds} builds 2-6 players from the
+    // avatar + AI rosters. No roster = the legacy 4 (You/Maya/Leo/Rosa),
+    // so old call sites and old saves behave exactly as before.
     var defs = D.PLAYERS;
+    if (opts.roster) {
+      game.roster = { avatarId: opts.roster.avatarId || D.DEFAULT_AVATAR_ID,
+        aiIds: (opts.roster.aiIds || D.DEFAULT_AI_IDS).slice() };
+      defs = D.rosterPlayers(game.roster.avatarId, game.roster.aiIds);
+    } else {
+      game.roster = { avatarId: null, aiIds: ['maya', 'leo', 'rosa'] };
+    }
     for (var i = 0; i < defs.length; i++) {
       game.players.push({
         id: defs[i].id, name: defs[i].name, isAI: !!defs[i].isAI,
         color: defs[i].color, token: defs[i].token, portrait: defs[i].portrait,
+        avatarId: defs[i].avatarId || null,
+        tag: defs[i].tag || null, difficulty: defs[i].difficulty || null,
+        personality: defs[i].personality ? JSON.parse(JSON.stringify(defs[i].personality)) : null,
         money: D.START_MONEY, pos: 0, inJail: false, jailTurns: 0,
         jailCards: 0, bankrupt: false
       });
@@ -146903,7 +147160,13 @@ var TycoonEngine = (function () {
       for (var i = 0; i < g.squares.length; i++) {
         if (g.squares[i] !== sq && game.owns[g.squares[i]] !== pid) missing++;
       }
-      if (missing === 0) v += Math.round(sqDef.price * 0.6);
+      // Set-completion bonus scales with the valuing player's
+      // setPremium (1.0 = the old flat 0.6x). Victor (1.6) and Omar
+      // (1.8) value a set-completing street far above its price.
+      if (missing === 0) {
+        var sp = _persOf(_player(game, pid)).setPremium;
+        v += Math.round(sqDef.price * 0.6 * sp);
+      }
     }
     if (game.mortgaged[sq]) v = Math.round(v * 0.6);
     return v;
@@ -147578,9 +147841,12 @@ var TycoonEngine = (function () {
   }
 
   // --- trades --------------------------------------------------------
-  // offer/ask: {props: [sq], cash: n}. Value rule (same for every AI):
-  // accept iff value(ask to me) <= value(offer to me) * 1.10, where
-  // value counts price + improvements + set-completion bonus.
+  // offer/ask: {props: [sq], cash: n}. Value rule (same for every AI,
+  // tuned by tradeGenerosity): accept iff value(ask to me) <=
+  // value(offer to me) * (1 + 0.2 * tradeGenerosity), where value counts
+  // price + improvements + set-completion bonus. At the baseline 0.5
+  // the factor is 1.10 — the old rule exactly. Carl (0.0) accepts only
+  // at or above full value; Ruby (0.8) accepts up to 1.16x.
   function _bundleValue(game, pid, bundle) {
     var v = bundle.cash || 0;
     (bundle.props || []).forEach(function (sq) { v += propertyValue(game, pid, sq); });
@@ -147591,7 +147857,32 @@ var TycoonEngine = (function () {
     // offer = what the OTHER side gives the AI; ask = what the AI gives up.
     var giveValue = _bundleValue(game, aiId, ask);
     var getValue = _bundleValue(game, aiId, offer);
-    return getValue * 1.10 >= giveValue;
+    var gen = _persOf(_player(game, aiId)).tradeGenerosity;
+    return getValue * (1 + 0.2 * gen) >= giveValue;
+  }
+
+  // Plain-language reason an AI declined the human's offer (shown in
+  // the trade sheet). Names the values so the player can improve it.
+  function aiDeclineReason(game, aiId, offer, ask) {
+    var ai = _player(game, aiId);
+    if (!ai) return 'They declined.';
+    var giveValue = _bundleValue(game, aiId, ask);
+    var getValue = _bundleValue(game, aiId, offer);
+    var gen = _persOf(ai).tradeGenerosity;
+    var flavor = '';
+    if (gen <= 0) flavor = ' ' + ai.name + ' never trades — he hoards everything he owns.';
+    else if (gen <= 0.2) flavor = ' ' + ai.name + ' is a hard bargainer and demands overvalue.';
+    else if (gen >= 0.65) flavor = ' ' + ai.name + ' is a fair negotiator — bring the offer closer to fair value and it will land.';
+    else if ((ask.props || []).length && (function () {
+      var sq = ask.props[0];
+      var d = D.SQUARES[sq];
+      return d && d.kind === 'street' && (function () {
+        var g = D.GROUPS[d.group], n = 0;
+        g.squares.forEach(function (s) { if (game.owns[s] === aiId || s === sq) n++; });
+        return n === g.squares.length;
+      })();
+    })()) flavor = ' That street would complete ' + ai.name + '\u2019s set, so it is worth more to them than its price.';
+    return ai.name + ' declined — your offer is worth $' + getValue + ' to them, but you asked for $' + giveValue + '.' + flavor;
   }
 
   function applyTrade(game, fromId, toId, offer, ask) {
@@ -147638,6 +147929,8 @@ var TycoonEngine = (function () {
   function aiFindTrade(game, aiId) {
     var ai = _player(game, aiId);
     if (!ai || ai.bankrupt) return null;
+    // Carl never trades (tradeGenerosity 0.0) — he hoards.
+    if (_persOf(ai).tradeGenerosity <= 0) return null;
     var groupIds = Object.keys(D.GROUPS);
     for (var gi = 0; gi < groupIds.length; gi++) {
       var g = D.GROUPS[groupIds[gi]];
@@ -147715,6 +148008,12 @@ var TycoonEngine = (function () {
   }
 
   function _aiBuild(game, p) {
+    // Build reserve scales with buildAggression: at the baseline 0.5
+    // the AI keeps $100 in hand (the old rule); Henry (0.95) builds
+    // down to $10, Grace (0.3) keeps $140. Returns houses built.
+    var pers = _persOf(p);
+    var reserve = Math.round(100 * (2 - 2 * pers.buildAggression));
+    var built = 0;
     var guard = 0;
     var changed = true;
     while (changed && guard++ < 30) {
@@ -147728,12 +148027,88 @@ var TycoonEngine = (function () {
         for (var i = 0; i < sqs.length; i++) {
           var sq = sqs[i];
           var sqDef = D.SQUARES[sq];
-          if (p.money - sqDef.houseCost < 100) continue;
+          if (p.money - sqDef.houseCost < reserve) continue;
           var r = build(game, p.id, sq);
-          if (r.ok) { changed = true; break; }
+          if (r.ok) { changed = true; built++; break; }
         }
       }
     }
+    // Fast builders narrate once (dedupe via _logNew keeps it to one
+    // line per turn at most).
+    if (built > 0 && pers.buildAggression >= 0.85) {
+      _logNew(game, [p.name + ' builds fast — houses while the cash is there.']);
+    }
+    return built;
+  }
+
+  // One-line personality narration for an AI buy/decline, so the
+  // player can SEE the personality in play. Returns '' when the
+  // baseline AI has nothing distinctive to say.
+  function _aiBuyWhy(game, p, sqDef, completes, bought) {
+    var pers = _persOf(p);
+    var name = p.name;
+    if (!bought) {
+      if (pers.cheapOnly) return name + ' passes on ' + sqDef.name + ' — not a bargain at that price.';
+      if (pers.evOnly) return name + ' passes on ' + sqDef.name + ' — the numbers don\u2019t add up.';
+      if (pers.buyEagerness <= 0.3) return name + ' passes on ' + sqDef.name + ' — saving for something better.';
+      if (pers.setPremium >= 1.4) return name + ' passes on ' + sqDef.name + ' — waiting for the perfect set.';
+      return name + ' passes on ' + sqDef.name + ' — too rich for the moment.';
+    }
+    if (completes && sqDef.kind === 'street') {
+      var gname = D.GROUPS[sqDef.group].name;
+      if (pers.setPremium >= 1.8) return name + ' pays $' + sqDef.price + ' to complete the ' + gname + ' set — he wants the whole set at any price.';
+      if (pers.setPremium >= 1.4) return name + ' pays $' + sqDef.price + ' to complete the ' + gname + ' set — he wants the whole set.';
+      return name + ' pays $' + sqDef.price + ' to complete the ' + gname + ' set.';
+    }
+    if ((sqDef.kind === 'station' || sqDef.kind === 'utility') && pers.stationBonus > 0)
+      return name + ' buys ' + sqDef.name + ' for $' + sqDef.price + ' — stations and utilities are his game.';
+    if (pers.buyEagerness >= 0.9) return name + ' buys ' + sqDef.name + ' for $' + sqDef.price + ' — he buys everything he lands on.';
+    if (pers.cheapOnly) return name + ' buys ' + sqDef.name + ' for $' + sqDef.price + ' — a bargain at that price.';
+    if (pers.evOnly) return name + ' buys ' + sqDef.name + ' for $' + sqDef.price + ' — the numbers check out.';
+    if (pers.buyEagerness >= 0.7) return name + ' buys ' + sqDef.name + ' for $' + sqDef.price + ' — bold as always.';
+    return '';
+  }
+
+  // Should this AI buy the property it just landed on? The shared
+  // policy, tuned by buyEagerness / risk (reserve) plus the special
+  // rules: Lila (cheapOnly) only buys underpriced, Ada (evOnly) only
+  // buys when 20x base rent covers the price, Dex (stationBonus)
+  // buys stations/utilities eagerly. At baseline (0.5/0.5) the reserve
+  // is $150 ($50 when the buy completes a set) — the old rule exactly.
+  function _aiShouldBuy(game, p, sqDef, completes) {
+    var pers = _persOf(p);
+    var price = sqDef.price;
+    if (!completes) {
+      if (pers.cheapOnly && price > 200) return { buy: false, reason: 'cheap' };
+      if (pers.evOnly && sqDef.kind === 'street' && sqDef.rents[0] * 20 < price) return { buy: false, reason: 'ev' };
+    }
+    var base = completes ? 50 : 150;
+    var reserve = Math.round(base * (2 - 2 * pers.buyEagerness) * (1 - 0.3 * (pers.risk - 0.5)));
+    if (sqDef.kind === 'station' || sqDef.kind === 'utility') {
+      reserve = Math.round(reserve * (1 - pers.stationBonus));
+    }
+    if (p.money - price >= reserve) return { buy: true, reason: '' };
+    return { buy: false, reason: 'cash' };
+  }
+
+  // One buy decision for an AI turn (shared by the roll path and the
+  // card-move path): the parameterized rule decides, the engine buys
+  // or declines, and the personality narrates WHY in the log.
+  function _aiHandleBuy(game, pid, events) {
+    var p = _player(game, pid);
+    var sqDef = D.SQUARES[p.pos];
+    var completes = sqDef.kind === 'street' && (function () {
+      var g = D.GROUPS[sqDef.group];
+      var n = 0;
+      g.squares.forEach(function (s) { if (game.owns[s] === pid || s === p.pos) n++; });
+      return n === g.squares.length;
+    })();
+    var dec = _aiShouldBuy(game, p, sqDef, completes);
+    var why = _aiBuyWhy(game, p, sqDef, completes, dec.buy);
+    var r = dec.buy ? buyProperty(game, pid) : declineBuy(game, pid);
+    events.push.apply(events, r.events || []);
+    if (why) { events.push(why); _log(game, why); }
+    _aiBuild(game, p);
   }
 
   function aiTakeTurn(game, pid) {
@@ -147760,38 +148135,29 @@ var TycoonEngine = (function () {
       if (game.phase === 'roll') {
         if (p.inJail) {
           if (p.jailCards > 0) { var u = useJailCard(game, pid); events = events.concat(u.events || []); }
-          else if (p.jailTurns >= 2 && p.money >= D.JAIL_FINE + 100) { var f = payJailFine(game, pid); events = events.concat(f.events || []); }
+          // Jail patience: pays the fine once jailTurns reaches the
+          // personality's patience (baseline 2 — the old rule). Felix
+          // and Ethan (0) pay at once; patient AIs sit it out.
+          else if (p.jailTurns >= _persOf(p).jailPatience && p.money >= D.JAIL_FINE + 100) {
+            var f = payJailFine(game, pid); events = events.concat(f.events || []);
+            if (_persOf(p).jailPatience === 0) {
+              var jwhy = p.name + ' has no patience for Jail — pays the fine and gets back to business.';
+              events.push(jwhy); _log(game, jwhy);
+            }
+          }
         }
         var roll = rollDice(game, pid);
         events = events.concat(roll.events || []);
         if (game.phase === 'debt') continue;
         if (game.phase === 'buy') {
-          var sqDef = D.SQUARES[p.pos];
-          var completes = sqDef.kind === 'street' && (function () {
-            var g = D.GROUPS[sqDef.group];
-            var n = 0;
-            g.squares.forEach(function (s) { if (game.owns[s] === pid || s === p.pos) n++; });
-            return n === g.squares.length;
-          })();
-          var reserve = completes ? 50 : 150;
-          if (p.money - sqDef.price >= reserve) {
-            var b = buyProperty(game, pid);
-            events = events.concat(b.events || []);
-          } else {
-            var d = declineBuy(game, pid);
-            events = events.concat(d.events || []);
-          }
-          _aiBuild(game, p);
+          _aiHandleBuy(game, pid, events);
           continue;
         }
         if (game.phase === 'roll') continue; // doubles: roll again
         if (game.phase === 'end') { _aiBuild(game, p); break; }
       }
       if (game.phase === 'buy') { // reached via a card move
-        var sq2 = D.SQUARES[p.pos];
-        if (p.money - sq2.price >= 150) { var b2 = buyProperty(game, pid); events = events.concat(b2.events || []); }
-        else { var d2 = declineBuy(game, pid); events = events.concat(d2.events || []); }
-        _aiBuild(game, p);
+        _aiHandleBuy(game, pid, events);
         continue;
       }
       if (game.phase === 'end') break;
@@ -147812,6 +148178,10 @@ var TycoonEngine = (function () {
         if (target && aiAcceptsTrade(game, trade.to, trade.offer, trade.ask)) {
           var t = applyTrade(game, pid, trade.to, trade.offer, trade.ask);
           events = events.concat(t.events || []);
+          var twhy = _persOf(target).tradeGenerosity >= 0.65 ?
+            target.name + ' accepts the trade — a fair deal is a good deal.' :
+            target.name + ' takes the trade — one step closer to a set.';
+          events.push(twhy); _log(game, twhy);
           _aiBuild(game, p);
         }
       }
@@ -147909,6 +148279,8 @@ var TycoonEngine = (function () {
     charge: charge,
     liquidationOptions: liquidationOptions,
     aiAcceptsTrade: aiAcceptsTrade,
+    aiDeclineReason: aiDeclineReason,
+    personalityOf: _persOf,
     applyTrade: applyTrade,
     aiFindTrade: aiFindTrade,
     aiTakeTurn: aiTakeTurn,
@@ -147944,8 +148316,10 @@ var TycoonSave = (function () {
 
   var SAVE_KEY = 'jmf-phone-tycoon-save-v1';
   var STATS_KEY = 'jmf-phone-tycoon-stats-v1';
+  var PROFILE_KEY = 'jmf-phone-tycoon-profile-v1';
 
   var DEFAULT_STATS = { games: 0, wins: 0, bestWorth: 0 };
+  var DEFAULT_PROFILE = { avatarId: 'alex', lastAiIds: ['maya', 'leo', 'rosa'] };
 
   function _win() {
     try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
@@ -147997,6 +148371,31 @@ var TycoonSave = (function () {
   function clearGame() { return _del(SAVE_KEY); }
   function hasSave() { return !!loadGame(); }
 
+  // Player profile (Nov 28, 2026): chosen avatar + last AI roster,
+  // so the setup sheet opens with the player's last picks. Avatar
+  // changes apply to the NEXT new game; the running game keeps its own.
+  function loadProfile() {
+    var saved = _get(PROFILE_KEY);
+    var out = _clone(DEFAULT_PROFILE) || { avatarId: 'alex', lastAiIds: ['maya', 'leo', 'rosa'] };
+    if (saved && typeof saved === 'object') {
+      if (typeof saved.avatarId === 'string' && saved.avatarId) out.avatarId = saved.avatarId;
+      if (Array.isArray(saved.lastAiIds) && saved.lastAiIds.length) {
+        out.lastAiIds = saved.lastAiIds.filter(function (id) { return typeof id === 'string'; }).slice(0, 5);
+        if (!out.lastAiIds.length) out.lastAiIds = ['maya', 'leo', 'rosa'];
+      }
+    }
+    return out;
+  }
+  function saveProfile(profile) {
+    if (!profile || typeof profile !== 'object') return false;
+    var out = { avatarId: 'alex', lastAiIds: ['maya', 'leo', 'rosa'] };
+    if (typeof profile.avatarId === 'string' && profile.avatarId) out.avatarId = profile.avatarId;
+    if (Array.isArray(profile.lastAiIds) && profile.lastAiIds.length) {
+      out.lastAiIds = profile.lastAiIds.filter(function (id) { return typeof id === 'string'; }).slice(0, 5);
+    }
+    return _set(PROFILE_KEY, out);
+  }
+
   function loadStats() { return _withDefaults(_get(STATS_KEY), DEFAULT_STATS); }
   function saveStats(stats) {
     if (!stats || typeof stats !== 'object') return false;
@@ -148019,17 +148418,21 @@ var TycoonSave = (function () {
     if (w && w.SaveRegistry) SR = w.SaveRegistry;
     else if (typeof SaveRegistry !== 'undefined' && SaveRegistry) SR = SaveRegistry;
     if (SR && typeof SR.register === 'function') {
-      SR.register({ id: 'tycoon', name: 'Tycoon Town', keys: [SAVE_KEY, STATS_KEY] });
+      SR.register({ id: 'tycoon', name: 'Tycoon Town', keys: [SAVE_KEY, STATS_KEY, PROFILE_KEY] });
     }
   } catch (e) { /* registry is best-effort */ }
 
   var api = {
     SAVE_KEY: SAVE_KEY,
     STATS_KEY: STATS_KEY,
+    PROFILE_KEY: PROFILE_KEY,
+    DEFAULT_PROFILE: DEFAULT_PROFILE,
     loadGame: loadGame,
     saveGame: saveGame,
     clearGame: clearGame,
     hasSave: hasSave,
+    loadProfile: loadProfile,
+    saveProfile: saveProfile,
     loadStats: loadStats,
     saveStats: saveStats,
     recordResult: recordResult
@@ -148270,6 +148673,21 @@ var TycoonGame = (function () {
   var _lastCard = null;
   var _lastJail = false;
   var _pulseSq = null;
+  // Realistic dice (Nov 28, 2026): CSS 3D cubes, JS-driven rAF tumble.
+  // Human tumble ~900ms (die 1 settles ~750ms, die 2 ~900ms — never in
+  // lockstep); AI tumble ~600ms (die 1 ~480ms, die 2 ~600ms) for pacing.
+  // The result is decided by the engine RNG at roll time (rollDice,
+  // unchanged); the animation only REVEALS it — settled faces always
+  // equal game.dice, and the piece moves only after the settle.
+  var _DICE_MS_HUMAN = 900;
+  var _DICE_MS_AI = 600;
+  var _rolling = false;
+  var _diceRaf = null;
+  // New-game setup sheet state (avatar + AI picks before Start).
+  var _setupAvatar = null;
+  var _setupAi = null;
+  var _setupOpen = false;
+  var _avatarNote = '';
 
   function _win() {
     try { return (typeof window !== 'undefined' && window) ? window : null; } catch (e) { return null; }
@@ -148310,6 +148728,15 @@ var TycoonGame = (function () {
     for (var i = 0; i < _game.players.length; i++) if (_game.players[i].id === id) return _game.players[i];
     return null;
   }
+  // Player profile (avatar + last AI roster), persisted under
+  // jmf-phone-tycoon-profile-v1. Falls back to Alex + Maya/Leo/Rosa.
+  function _profile() {
+    try {
+      if (SAVE && typeof SAVE.loadProfile === 'function') return SAVE.loadProfile();
+    } catch (e) { /* fall through */ }
+    return { avatarId: 'alex', lastAiIds: ['maya', 'leo', 'rosa'] };
+  }
+  function _human() { return _playerById('you'); }
 
   function _autosave() {
     try {
@@ -148389,7 +148816,13 @@ var TycoonGame = (function () {
     var tokens = '';
     _game.players.forEach(function (p) {
       if (!p.bankrupt && p.pos === i) {
-        tokens += '<span class="ty-token" style="background:' + p.color + '" title="' + _esc(p.name) + '">' + _esc(p.name.charAt(0)) + '</span>';
+        // The human's token is a portrait chip of their chosen avatar;
+        // AI tokens keep the initial-letter chip in their color.
+        if (p.id === 'you') {
+          tokens += '<span class="ty-token ty-token-face" title="' + _esc(p.name) + '"><img src="' + _esc(p.portrait) + '" alt=""></span>';
+        } else {
+          tokens += '<span class="ty-token" style="background:' + p.color + '" title="' + _esc(p.name) + '">' + _esc(p.name.charAt(0)) + '</span>';
+        }
       }
     });
     var price = (sq.price !== undefined) ? '<span class="ty-price">' + _money(sq.price) + '</span>' : '';
@@ -148409,6 +148842,7 @@ var TycoonGame = (function () {
         '<img class="ty-face" src="' + _esc(p.portrait) + '" alt="' + _esc(p.name) + '"' +
         ' onerror="this.style.display=\'none\'">' +
         '<span class="ty-pname">' + _esc(p.name) + (p.inJail ? ' 🔒' : '') + (p.jailCards ? ' 🃏' : '') + '</span>' +
+        (p.tag ? '<span class="ty-ptag" title="' + _esc(p.tag) + '">' + _esc(p.tag) + '</span>' : '') +
         '<span class="ty-pmoney">' + _money(p.money) + '</span>' +
         (p.bankrupt ? '<span class="ty-out">OUT</span>' : '') +
         '</div>';
@@ -148427,6 +148861,131 @@ var TycoonGame = (function () {
     var on = pips[n] || [];
     for (var i = 0; i < 9; i++) cells += '<i class="' + (on.indexOf(i) !== -1 ? 'on' : '') + '"></i>';
     return '<span class="ty-die">' + cells + '</span>';
+  }
+
+  // --- realistic dice: CSS 3D cubes (Nov 28, 2026) ----------------------
+  // Cube faces (40px cube, half = 20px). Opposite faces sum to 7, as
+  // on a real die: front 1 / back 6, right 3 / left 4, top 2 / bottom 5.
+  var _DIE_FACE_TRANSFORM = {
+    1: 'rotateY(0deg) translateZ(20px)',
+    6: 'rotateY(180deg) translateZ(20px)',
+    3: 'rotateY(90deg) translateZ(20px)',
+    4: 'rotateY(-90deg) translateZ(20px)',
+    2: 'rotateX(90deg) translateZ(20px)',
+    5: 'rotateX(-90deg) translateZ(20px)'
+  };
+  // Cube rotation that brings value v to the FRONT (the face the
+  // player reads). Verified against rendered screenshots (see gates).
+  function _faceRotation(v) {
+    return { 1: { x: 0, y: 0 }, 2: { x: -90, y: 0 }, 3: { x: 0, y: -90 },
+      4: { x: 0, y: 90 }, 5: { x: 90, y: 0 }, 6: { x: 0, y: 180 } }[v] || { x: 0, y: 0 };
+  }
+  function _pipCells(n) {
+    var pips = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+    var cells = '';
+    var on = pips[n] || [];
+    for (var i = 0; i < 9; i++) cells += '<i class="' + (on.indexOf(i) !== -1 ? 'on' : '') + '"></i>';
+    return cells;
+  }
+  function _die3dHtml(value, transform) {
+    var faces = '';
+    [1, 6, 3, 4, 2, 5].forEach(function (v) {
+      faces += '<span class="ty-f3d" data-face="' + v + '" style="transform:' + _DIE_FACE_TRANSFORM[v] + '">' + _pipCells(v) + '</span>';
+    });
+    return '<span class="ty-die3d" data-value="' + value + '"' +
+      (transform ? ' style="transform:' + transform + '"' : '') + '>' + faces + '</span>';
+  }
+  function _dice3dHtml(dice) {
+    var r1 = _faceRotation(dice[0]);
+    var r2 = _faceRotation(dice[1]);
+    return _die3dHtml(dice[0], 'translate(-4px, 0) rotateX(' + r1.x + 'deg) rotateY(' + r1.y + 'deg)') +
+      _die3dHtml(dice[1], 'translate(4px, 0) rotateX(' + r2.x + 'deg) rotateY(' + r2.y + 'deg)');
+  }
+  // Tumble two 3D cubes and settle on `dice` (already decided by the
+  // engine). Dice never move in lockstep: different spin counts, x
+  // paths, and settle times (die 2 settles last). Bounce SFX on each
+  // bounce (follows the Sound toggle via AUDIO.blip); a subtle board
+  // shake fires on the first hard landing. Calls done() at the settle.
+  function _animateDice(dice, durMs, done) {
+    var diceEl = _root ? _root.querySelector('#ty-dice') : null;
+    if (!diceEl || !dice || !dice[0]) { if (done) done(); return; }
+    if (_diceRaf) { try { cancelAnimationFrame(_diceRaf); } catch (e) { /* ignore */ } _diceRaf = null; }
+    // Fresh cubes at random start orientations.
+    diceEl.innerHTML = _die3dHtml(dice[0], '') + _die3dHtml(dice[1], '');
+    var cubes = diceEl.querySelectorAll('.ty-die3d');
+    if (cubes.length < 2) { if (done) done(); return; }
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var params = [0, 1].map(function (k) {
+      var fr = _faceRotation(dice[k]);
+      var kx = 2 + Math.floor(Math.random() * 2); // 2-3 full X spins
+      var ky = 2 + Math.floor(Math.random() * 2); // 2-3 full Y spins
+      if (k === 1) { kx += 1; ky += (Math.random() < 0.5 ? 0 : 1); } // die 2 tumbles differently
+      return {
+        sx: (Math.random() * 720 - 360), sy: (Math.random() * 720 - 360), sz: (Math.random() * 360 - 180),
+        ex: fr.x + 360 * kx, ey: fr.y + 360 * ky, ez: 0,
+        x0: 0, xMid: (k === 0 ? -1 : 1) * (8 + Math.random() * 8),
+        xEnd: k === 0 ? -4 : 4,
+        dur: k === 0 ? durMs * 0.83 : durMs, // die 1 settles first
+        bounced: 0, shaken: false
+      };
+    });
+    var boardEl = _root.querySelector('.ty-board');
+    function _tick(now) {
+      var elapsed = now - t0;
+      var allDone = true;
+      for (var k = 0; k < 2; k++) {
+        var prm = params[k];
+        var t = Math.min(1, elapsed / prm.dur);
+        if (t < 1) allDone = false;
+        var ease = 1 - Math.pow(1 - t, 3); // decelerate: visibly slows before stopping
+        var rx = prm.sx + (prm.ex - prm.sx) * ease;
+        var ry = prm.sy + (prm.ey - prm.sy) * ease;
+        var rz = prm.sz + (prm.ez - prm.sz) * ease;
+        var x = t < 0.5 ? prm.x0 + (prm.xMid - prm.x0) * (t / 0.5) : prm.xMid + (prm.xEnd - prm.xMid) * ((t - 0.5) / 0.5);
+        // Bounce: 3 hops, shrinking as the die slows; y=0 at each landing.
+        var y = -12 * Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t * 0.6);
+        var bounce = Math.floor(t * 3);
+        if (bounce > prm.bounced && bounce >= 1) {
+          prm.bounced = bounce;
+          if (AUDIO) { try { AUDIO.blip('dice'); } catch (e) { /* ignore */ } }
+          if (!prm.shaken && boardEl) {
+            prm.shaken = true;
+            boardEl.classList.remove('ty-shake');
+            void boardEl.offsetWidth; // restart the animation
+            boardEl.classList.add('ty-shake');
+          }
+        }
+        cubes[k].style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotateX(' + rx.toFixed(1) + 'deg) rotateY(' + ry.toFixed(1) + 'deg) rotateZ(' + rz.toFixed(1) + 'deg)';
+        cubes[k].setAttribute('data-value', String(dice[k]));
+      }
+      if (!allDone) {
+        _diceRaf = requestAnimationFrame(_tick);
+      } else {
+        _diceRaf = null;
+        // Exact final orientation (no easing residue).
+        for (var j = 0; j < 2; j++) {
+          var fr2 = _faceRotation(dice[j]);
+          cubes[j].style.transform = 'translate(' + (j === 0 ? -4 : 4) + 'px, 0) rotateX(' + fr2.x + 'deg) rotateY(' + fr2.y + 'deg)';
+        }
+        if (done) done();
+      }
+    }
+    _diceRaf = requestAnimationFrame(_tick);
+  }
+  // Snap the cubes already in the DOM onto the true result (AI turns:
+  // the engine rolls inside aiTakeTurn, so the tumble runs first and
+  // the cubes settle onto the decided faces before the piece moves).
+  function _settleDiceTo(dice) {
+    var diceEl = _root ? _root.querySelector('#ty-dice') : null;
+    if (!diceEl || !dice || !dice[0]) return;
+    var cubes = diceEl.querySelectorAll('.ty-die3d');
+    if (cubes.length < 2) return;
+    for (var k = 0; k < 2; k++) {
+      var fr = _faceRotation(dice[k]);
+      cubes[k].classList.add('ty-settle');
+      cubes[k].style.transform = 'translate(' + (k === 0 ? -4 : 4) + 'px, 0) rotateX(' + fr.x + 'deg) rotateY(' + fr.y + 'deg)';
+      cubes[k].setAttribute('data-value', String(dice[k]));
+    }
   }
 
   function _actionsHtml() {
@@ -148475,12 +149034,15 @@ var TycoonGame = (function () {
   function render() {
     if (!_root || !_game) return;
     var dice = _game.dice || [0, 0];
-    var diceHtml = (dice[0] ? _diceFace(dice[0]) + _diceFace(dice[1]) : '<span class="ty-die ty-die-idle">?</span><span class="ty-die ty-die-idle">?</span>');
+    // Rolled dice render as 3D cubes settled on the true faces; before
+    // the first roll the flat '?' dice show (as before).
+    var diceHtml = (dice[0] ? _dice3dHtml(dice) : '<span class="ty-die ty-die-idle">?</span><span class="ty-die ty-die-idle">?</span>');
     var squares = '';
     for (var i = 0; i < 40; i++) squares += _squareHtml(i);
     var c = _current();
     var turnText = _game.phase === 'over' ? 'Game over' :
       (c ? (c.isAI ? c.name + '’s turn' : 'Your turn') + ' — ' + _game.phase : '');
+    var turnFace = c ? '<img class="ty-turn-face" src="' + _esc(c.portrait) + '" alt="" onerror="this.style.display=\'none\'">' : '';
     // Board center: the illustrated town square behind a dark veil so
     // the dice, log, and buttons stay readable.
     var centerStyle = (D.ART && D.ART.board) ?
@@ -148498,14 +149060,14 @@ var TycoonGame = (function () {
       '<div class="ty-game">' +
         '<div class="ty-header">' +
           '<span class="ty-title">' + _esc(D.TITLE) + '</span>' +
-          '<span class="ty-turn">' + _esc(turnText) + '</span>' +
+          '<span class="ty-turn">' + turnFace + _esc(turnText) + '</span>' +
           '<span class="ty-headbtns">' +
             '<button type="button" class="ty-iconbtn" data-action="music" aria-label="Music">♪</button>' +
             '<button type="button" class="ty-iconbtn" data-action="rules" aria-label="Rules">?</button>' +
             '<button type="button" class="ty-iconbtn" data-action="menu" aria-label="Menu">☰</button>' +
           '</span>' +
         '</div>' +
-        '<div class="ty-players">' + _playersHtml() + '</div>' +
+        '<div class="ty-players" data-n="' + _game.players.length + '" style="grid-template-columns:repeat(' + _game.players.length + ',1fr)">' + _playersHtml() + '</div>' +
         '<div class="ty-boardwrap"><div class="ty-board">' + squares +
           '<div class="ty-center"' + centerStyle + '>' +
             '<div class="ty-dice" id="ty-dice">' + diceHtml + '</div>' +
@@ -148702,11 +149264,71 @@ var TycoonGame = (function () {
     var html = '<div class="ty-sheet-card"><button type="button" class="ty-sheet-x" data-action="close-sheet">✕</button><h2>Menu</h2>' +
       ((D.ART && D.ART.splash) ? '<img class="ty-menu-art" src="' + _esc(D.ART.splash) + '" alt="">' : '') +
       '<div class="ty-card-sub">Games played: ' + stats.games + ' · Won: ' + stats.wins + ' · Best net worth: ' + _money(stats.bestWorth) + '</div>' +
+      (_avatarNote ? '<div class="ty-card-sub">' + _esc(_avatarNote) + '</div>' : '') +
       '<button type="button" class="ty-btn ty-btn-primary" data-action="new-game">New Game</button>' +
+      '<button type="button" class="ty-btn" data-action="change-avatar">Change Avatar</button>' +
       (canSurrender ? '<button type="button" class="ty-btn ty-btn-danger" data-action="surrender">Surrender</button>' : '') +
       '<button type="button" class="ty-btn" data-action="rules">How to Play</button>' +
       '<button type="button" class="ty-btn ty-btn-danger" data-action="delete-save">Delete Save</button>' +
       '</div>';
+    _avatarNote = '';
+    _showSheet(html);
+  }
+
+  // --- new-game setup: avatar picker + AI roster (Nov 28, 2026) --------
+  function _setupSheet() {
+    var prof = _profile();
+    if (!_setupAvatar) _setupAvatar = prof.avatarId || D.DEFAULT_AVATAR_ID;
+    if (!_setupAi) _setupAi = (prof.lastAiIds && prof.lastAiIds.length ? prof.lastAiIds : D.DEFAULT_AI_IDS).slice();
+    var html = '<div class="ty-sheet-card"><button type="button" class="ty-sheet-x" data-action="close-sheet">✕</button><h2>New Game</h2>';
+    html += '<h3>Choose your avatar</h3><div class="ty-pick-grid">' +
+      D.AVATARS.map(function (av) {
+        return '<button type="button" class="ty-pick' + (_setupAvatar === av.id ? ' sel' : '') + '" data-action="pick-avatar" data-id="' + av.id + '">' +
+          '<img src="' + _esc(av.portrait) + '" alt="' + _esc(av.name) + '" onerror="this.style.display=\'none\'">' +
+          '<span class="ty-pick-name">' + _esc(av.name) + '</span>' +
+          '<span class="ty-pick-blurb">' + _esc(av.blurb) + '</span></button>';
+      }).join('') + '</div>';
+    html += '<h3>Choose your rivals — ' + _setupAi.length + ' of 5</h3>';
+    html += '<div class="ty-quick">' +
+      '<button type="button" class="ty-btn" data-action="quick-ai" data-kind="random">🎲 Random</button>' +
+      '<button type="button" class="ty-btn" data-action="quick-ai" data-kind="easy">😊 Easy mix</button>' +
+      '<button type="button" class="ty-btn" data-action="quick-ai" data-kind="hard">😤 Hard mix</button></div>';
+    html += '<div class="ty-ai-list">' +
+      D.AI_ROSTER.map(function (ai) {
+        var sel = _setupAi.indexOf(ai.id) !== -1;
+        return '<button type="button" class="ty-ai-row' + (sel ? ' sel' : '') + '" data-action="pick-ai" data-id="' + ai.id + '">' +
+          '<img src="' + _esc(ai.portrait) + '" alt="' + _esc(ai.name) + '" onerror="this.style.display=\'none\'">' +
+          '<span class="ty-ai-meta"><span class="ty-ai-name">' + _esc(ai.name) + '</span>' +
+          '<span class="ty-ai-tag">' + _esc(ai.tag) + '</span></span>' +
+          '<span class="ty-ai-diff ' + ai.difficulty.toLowerCase() + '">' + _esc(ai.difficulty) + '</span>' +
+          '<span class="ty-ai-check">' + (sel ? '✓' : '') + '</span></button>';
+      }).join('') + '</div>';
+    html += '<button type="button" class="ty-btn ty-btn-primary" data-action="start-game"' + (_setupAi.length ? '' : ' disabled') + '>Start Game</button>';
+    html += '<div class="ty-card-sub">1 human + up to 5 rivals. Every AI plays by the same rules as you — same dice, same money, same prices. Personalities only change how bold or careful they are, and you can see why they act in the log.</div></div>';
+    _setupOpen = true;
+    _showSheet(html);
+  }
+
+  // Avatar change from the menu: allowed anytime, applies to the NEXT
+  // new game. A mid-game change is blocked with the reason — the
+  // current game keeps its avatar.
+  function _avatarSheet() {
+    var prof = _profile();
+    var current = _game ? _human() : null;
+    var inGame = !!(_game && _game.phase !== 'over');
+    var html = '<div class="ty-sheet-card"><button type="button" class="ty-sheet-x" data-action="close-sheet">✕</button><h2>Change Avatar</h2>';
+    if (inGame && current) {
+      html += '<div class="ty-card-sub">Your avatar is set for this game (' + _esc(current.name) + ') — it will change next game.</div>';
+    } else {
+      html += '<div class="ty-card-sub">Pick your avatar for the next game.</div>';
+    }
+    html += '<div class="ty-pick-grid">' +
+      D.AVATARS.map(function (av) {
+        return '<button type="button" class="ty-pick' + (prof.avatarId === av.id ? ' sel' : '') + '" data-action="pick-avatar-next" data-id="' + av.id + '">' +
+          '<img src="' + _esc(av.portrait) + '" alt="' + _esc(av.name) + '" onerror="this.style.display=\'none\'">' +
+          '<span class="ty-pick-name">' + _esc(av.name) + '</span>' +
+          '<span class="ty-pick-blurb">' + _esc(av.blurb) + '</span></button>';
+      }).join('') + '</div></div>';
     _showSheet(html);
   }
 
@@ -148776,8 +149398,19 @@ var TycoonGame = (function () {
     if (!_game || _game.phase === 'over') { _aiRunning = false; return; }
     var c = _current();
     if (!c || !c.isAI || c.bankrupt) { _aiRunning = false; render(); return; }
-    var r;
-    try { r = E.aiTakeTurn(_game, c.id); } catch (e) { _aiRunning = false; return; }
+    // AI rolls get the same visible tumble, sped up for pacing
+    // (~600ms vs the human ~900ms). The engine roll happens inside
+    // aiTakeTurn, so the tumble runs first and the cubes then settle
+    // onto the TRUE faces before the piece moves.
+    _animateDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], _DICE_MS_AI, function () {
+      var r;
+      try { r = E.aiTakeTurn(_game, c.id); } catch (e) { _aiRunning = false; return; }
+      if (_game.dice && _game.dice[0]) _settleDiceTo(_game.dice);
+      setTimeout(function () { _aiStepAfter(r); }, 140);
+    });
+  }
+
+  function _aiStepAfter(r) {
     _noteEvents(r.events);
     _pulseSq = null;
     _autosave();
@@ -148818,28 +149451,23 @@ var TycoonGame = (function () {
   }
 
   function _doRoll() {
-    if (!_isHumanTurn() || _game.phase !== 'roll') return;
+    if (!_isHumanTurn() || _game.phase !== 'roll' || _rolling) return;
+    _rolling = true;
     _lastCard = null;
     _lastJail = false;
     _pulseSq = null;
     var c = _current();
-    var diceEl = _root.querySelector('#ty-dice');
-    if (diceEl) diceEl.classList.add('ty-rolling');
-    var ticks = 0;
-    if (_diceTimer) clearInterval(_diceTimer);
-    _diceTimer = setInterval(function () {
-      ticks++;
-      if (diceEl) diceEl.innerHTML = _diceFace(1 + Math.floor(Math.random() * 6)) + _diceFace(1 + Math.floor(Math.random() * 6));
-      if (ticks >= 6) {
-        clearInterval(_diceTimer);
-        _diceTimer = null;
-        if (diceEl) diceEl.classList.remove('ty-rolling');
-        var r;
-        try { r = E.rollDice(_game, c.id); } catch (e) { return; }
-        if (AUDIO) { try { AUDIO.blip(r.dice && r.dice[0] === r.dice[1] ? 'cash' : 'dice'); } catch (e) { /* ignore */ } }
-        _afterAction(r.events, null);
-      }
-    }, 90);
+    // The result is decided by the engine RNG NOW (rollDice, unchanged)
+    // — the tumble only REVEALS it. Nothing re-renders until the
+    // settle, so the piece moves only after the dice stop.
+    var r;
+    try { r = E.rollDice(_game, c.id); } catch (e) { _rolling = false; return; }
+    if (!r.ok) { _rolling = false; return; }
+    _animateDice(r.dice, _DICE_MS_HUMAN, function () {
+      _rolling = false;
+      if (AUDIO) { try { AUDIO.blip(r.dice && r.dice[0] === r.dice[1] ? 'cash' : 'dice'); } catch (e) { /* ignore */ } }
+      _afterAction(r.events, null);
+    });
   }
 
   function _onTap(ev) {
@@ -148862,7 +149490,61 @@ var TycoonGame = (function () {
       case 'square':
         if (typeof sq === 'number' && !isNaN(sq)) _propertySheet(sq);
         break;
-      case 'close-sheet': _hideSheet(); break;
+      case 'close-sheet': _setupOpen = false; _hideSheet(); break;
+      case 'pick-avatar': {
+        _setupAvatar = t.getAttribute('data-id');
+        _setupSheet();
+        break;
+      }
+      case 'pick-ai': {
+        var aiId = t.getAttribute('data-id');
+        if (!_setupAi) _setupAi = [];
+        var ix = _setupAi.indexOf(aiId);
+        if (ix !== -1) _setupAi.splice(ix, 1);
+        else if (_setupAi.length < 5) _setupAi.push(aiId);
+        _setupSheet();
+        break;
+      }
+      case 'quick-ai': {
+        var kind = t.getAttribute('data-kind');
+        if (kind === 'random') {
+          var pool = D.AI_ROSTER.map(function (a) { return a.id; });
+          for (var qi = pool.length - 1; qi > 0; qi--) {
+            var qj = Math.floor(Math.random() * (qi + 1));
+            var qt = pool[qi]; pool[qi] = pool[qj]; pool[qj] = qt;
+          }
+          _setupAi = pool.slice(0, 3);
+        } else if (kind === 'easy') {
+          _setupAi = D.AI_ROSTER.filter(function (a) { return a.difficulty === 'Easy'; }).slice(0, 3).map(function (a) { return a.id; });
+        } else if (kind === 'hard') {
+          _setupAi = D.AI_ROSTER.filter(function (a) { return a.difficulty === 'Hard'; }).slice(0, 3).map(function (a) { return a.id; });
+        }
+        _setupSheet();
+        break;
+      }
+      case 'start-game': {
+        if (!_setupAi || !_setupAi.length) break;
+        var prof = _profile();
+        var roster = { avatarId: _setupAvatar || prof.avatarId, aiIds: _setupAi.slice() };
+        try { if (SAVE) SAVE.saveProfile({ avatarId: roster.avatarId, lastAiIds: roster.aiIds }); } catch (e) { /* ignore */ }
+        _setupOpen = false;
+        _hideSheet();
+        newGame(null, { skipSetup: true, roster: roster });
+        break;
+      }
+      case 'change-avatar': _avatarSheet(); break;
+      case 'pick-avatar-next': {
+        var nextAv = t.getAttribute('data-id');
+        var prof2 = _profile();
+        try { if (SAVE) SAVE.saveProfile({ avatarId: nextAv, lastAiIds: prof2.lastAiIds }); } catch (e) { /* ignore */ }
+        _setupAvatar = nextAv;
+        var avDef = D.avatarById(nextAv);
+        _avatarNote = 'Avatar set to ' + avDef.name + ' — it will be used from your next game.' +
+          (_game && _game.phase !== 'over' ? ' This game keeps its current avatar.' : '');
+        _hideSheet();
+        _menuSheet();
+        break;
+      }
       case 'roll': _doRoll(); break;
       case 'buy': {
         _pulseSq = _current() ? _current().pos : null;
@@ -148966,7 +149648,9 @@ var TycoonGame = (function () {
           _hideSheet();
           _afterAction(tr.events, 'cash');
         } else {
-          if (result) result.textContent = target.name + ' declined — your offer is worth less than what you asked for. (A street that completes their set is worth more to them.)';
+          var declineMsg = (E.aiDeclineReason ? E.aiDeclineReason(_game, who.value, offer, ask) : null) ||
+            (target.name + ' declined — your offer is worth less than what you asked for. (A street that completes their set is worth more to them.)');
+          if (result) result.textContent = declineMsg;
           if (AUDIO) { try { AUDIO.blip('bad'); } catch (e) { /* ignore */ } }
         }
         break;
@@ -148999,15 +149683,28 @@ var TycoonGame = (function () {
   }
 
   // --- lifecycle -----------------------------------------------------------
-  function newGame(seed) {
+  // newGame() opens the setup sheet (avatar + AI picks) unless
+  // opts.skipSetup is set (SaveRegistry reinit / Start button), in
+  // which case it starts immediately with the given (or profile) roster.
+  function newGame(seed, opts) {
+    opts = opts || {};
+    if (!opts.skipSetup) {
+      _setupAvatar = null;
+      _setupAi = null;
+      _setupSheet();
+      return null;
+    }
     _overRecorded = false;
     _lastCard = null;
     _lastJail = false;
     _pulseSq = null;
     _aiRunning = false;
+    _rolling = false;
+    if (_diceRaf) { try { cancelAnimationFrame(_diceRaf); } catch (e) { /* ignore */ } _diceRaf = null; }
     if (_aiTimer) { clearTimeout(_aiTimer); _aiTimer = null; }
     try { if (SAVE) SAVE.clearGame(); } catch (e) { /* ignore */ }
-    _game = E.createGame(seed);
+    var roster = opts.roster || (function () { var p = _profile(); return { avatarId: p.avatarId, aiIds: p.lastAiIds }; })();
+    _game = E.createGame(seed, { roster: roster });
     _autosave();
     render();
     return _game;
@@ -149017,8 +149714,16 @@ var TycoonGame = (function () {
     try {
       if (SAVE) {
         var saved = SAVE.loadGame();
-        if (saved && saved.players && saved.players.length === 4) {
+        // Legacy 4-player saves AND new 2-6 player saves both load.
+        // Legacy keeps You + you.webp exactly; new saves carry the
+        // roster (avatarId + AI ids) in game.roster.
+        if (saved && saved.players && saved.players.length >= 2 && saved.players.length <= 6) {
           _game = E.deserialize(saved);
+          if (!_game.roster) {
+            var aiIds = _game.players.filter(function (p) { return p.isAI; }).map(function (p) { return p.id; });
+            var av = _game.players[0] ? _game.players[0].avatarId : null;
+            _game.roster = { avatarId: av || null, aiIds: aiIds };
+          }
           _overRecorded = _game.phase === 'over';
           render();
           return true;
@@ -149038,9 +149743,18 @@ var TycoonGame = (function () {
       });
     } catch (e) { /* ignore */ }
     if (!_game) {
-      if (!loadSaved()) {
-        _game = E.createGame();
+      var hadSave = loadSaved();
+      if (!hadSave) {
+        // No save: a game with the profile roster exists underneath,
+        // and the setup sheet opens over it for the first pick.
+        var prof = _profile();
+        _game = E.createGame(undefined, { roster: { avatarId: prof.avatarId, aiIds: prof.lastAiIds } });
         _autosave();
+        render();
+        _setupAvatar = null; _setupAi = null;
+        _setupSheet();
+        _started = true;
+        return true;
       }
     }
     render();
@@ -149052,6 +149766,7 @@ var TycoonGame = (function () {
     if (!_started) return;
     if (AUDIO) { try { AUDIO.ensureStarted(); } catch (e) { /* ignore */ } }
     render();
+    if (_setupOpen) _setupSheet();
     _maybeRunAi();
   }
 
@@ -149059,6 +149774,8 @@ var TycoonGame = (function () {
     if (_aiTimer) { clearTimeout(_aiTimer); _aiTimer = null; }
     _aiRunning = false;
     if (_diceTimer) { clearInterval(_diceTimer); _diceTimer = null; }
+    if (_diceRaf) { try { cancelAnimationFrame(_diceRaf); } catch (e) { /* ignore */ } _diceRaf = null; }
+    _rolling = false;
     // Pause the Tycoon track and hand music back to the shared system.
     if (AUDIO) { try { AUDIO.stop(); } catch (e) { /* ignore */ } }
     _autosave();
@@ -149066,9 +149783,11 @@ var TycoonGame = (function () {
 
   // Deterministic full-game simulation (proof/test hook): plays a fresh
   // seeded game with the AI policy for every seat and returns the
-  // winner + turn count. Does not touch the live game.
-  function debugFastForward(seed) {
-    var g = E.createGame(typeof seed === 'number' ? seed : 1);
+  // winner + turn count. Does not touch the live game. opts.roster
+  // builds the game from the avatar + AI rosters instead of the
+  // legacy 4.
+  function debugFastForward(seed, roster) {
+    var g = E.createGame(typeof seed === 'number' ? seed : 1, roster ? { roster: roster } : undefined);
     var r = E.fastForward(g, 1500);
     return { winner: r.winner, turns: g.turnCount, log: g.log.slice(-10) };
   }
@@ -149081,6 +149800,8 @@ var TycoonGame = (function () {
     newGame: newGame,
     loadSaved: loadSaved,
     debugFastForward: debugFastForward,
+    // Dice pacing (ms): human tumble / AI tumble (die 1 settles first).
+    diceMs: { human: _DICE_MS_HUMAN, ai: _DICE_MS_AI },
     _game: function () { return _game; }
   };
 
