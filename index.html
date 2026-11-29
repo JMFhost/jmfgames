@@ -11125,47 +11125,84 @@ button.mr-setup-preview:focus-visible {
   pointer-events: none;
 }
 
-/* players: tokens positioned by JS in % (left/top of center).
-   Token/name sizes scale with the arena via --fl-arena-scale (set
-   by FLGame.measureAndClampContainer), floored so they stay
-   legible at 320px. */
+/* players (LAVA-ANIM): animated chibi rigs positioned by JS
+   (left/top of the platform center). The rig is 46x58 logical px:
+   a 46x48 rig box with the 44px sprite bottom-anchored (feet on
+   the platform top) and the 9px name below the feet. margin-top
+   -48px puts the feet exactly on the platform — verified in the
+   browser proof at 390x844 and 360x568 (see STATUS.md). The
+   circular token is gone; the accent survives as a drop-shadow
+   glow set inline on .fl-rig. overflow: visible — the wizard hat
+   extends 12px above the rig. */
 .fl-player {
   position: absolute;
-  width: max(20px, calc(30px * var(--fl-arena-scale, 1)));
-  height: max(28px, calc(40px * var(--fl-arena-scale, 1)));
-  margin-left: calc(max(20px, calc(30px * var(--fl-arena-scale, 1))) / -2);
-  margin-top: max(-26px, calc(-26px * var(--fl-arena-scale, 1)));
+  width: max(32px, calc(46px * var(--fl-arena-scale, 1)));
+  height: max(40px, calc(58px * var(--fl-arena-scale, 1)));
+  margin-left: calc(max(32px, calc(46px * var(--fl-arena-scale, 1))) / -2);
+  margin-top: max(-34px, calc(-48px * var(--fl-arena-scale, 1)));
   z-index: 5;
-  /* Tokens are tappable — tap a rival's token to jump onto
+  /* Rigs are tappable — tap a rival's rig to jump onto
      their platform. The wrap forwards to _onPlayerTap. */
   pointer-events: auto;
   transition: none;
   text-align: center;
+  overflow: visible;
 }
-.fl-token {
-  width: max(18px, calc(28px * var(--fl-arena-scale, 1)));
-  height: max(18px, calc(28px * var(--fl-arena-scale, 1)));
+/* Weight classes (RIG.md §5, visual only): squash on jump,
+   idle-bob amplitude/period. Set as a class on .fl-player. */
+.fl-weight-heavy { --fl-squash: 0.78; --fl-bob: 1.5px; --fl-bob-ms: 420ms; }
+.fl-weight-medium { --fl-squash: 0.85; --fl-bob: 2px; --fl-bob-ms: 340ms; }
+.fl-weight-light { --fl-squash: 0.92; --fl-bob: 2.5px; --fl-bob-ms: 260ms; }
+.fl-rig {
+  position: relative;
+  width: 46px;
+  height: 48px;
   margin: 0 auto;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: max(10px, calc(14px * var(--fl-arena-scale, 1)));
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  overflow: visible;
+  /* Idle climb bob (paused while jumping / hidden tab / reduced
+     motion — see below). translateY only; the squash lives on
+     the sprite so the two never fight. */
+  animation: fl-bob var(--fl-bob-ms, 340ms) ease-in-out infinite alternate;
 }
-.fl-player.fl-jumping .fl-token { animation: fl-squash 0.35s ease-out; }
+@keyframes fl-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--fl-bob, 2px) * -1)); }
+}
+.fl-player.fl-jumping .fl-rig { animation: none; }
+.fl-sprite {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  height: 44px;
+  width: auto;
+  max-width: 46px;
+  z-index: 5;
+  display: block;
+  pointer-events: none;
+}
+/* LIGHT climbers get +2px jump lift (RIG.md §5) — on the rig, so
+   it composes with the sprite's squash animation. */
+.fl-weight-light.fl-jumping .fl-rig { transform: translateY(-2px); }
+.fl-cos {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  pointer-events: none;
+  height: auto;
+}
+.fl-player.fl-jumping .fl-sprite { animation: fl-squash 0.35s ease-out; }
+/* Chilled jumps take 0.7s (engine arc) — the squash matches. */
+.fl-player.fl-chilled.fl-jumping .fl-sprite { animation-duration: 0.7s; }
 @keyframes fl-squash {
-  0% { transform: scale(1, 1); }
-  40% { transform: scale(1.15, 0.85); }
-  100% { transform: scale(1, 1); }
+  0% { transform: translateX(-50%) scale(1, 1); }
+  40% { transform: translateX(-50%) scale(1.15, var(--fl-squash, 0.85)); }
+  100% { transform: translateX(-50%) scale(1, 1); }
 }
-.fl-player.fl-frozen .fl-token {
-  border-color: #9fd8ff;
+.fl-player.fl-frozen .fl-rig {
   box-shadow: 0 0 10px rgba(120, 200, 255, 0.9);
+  border-radius: 8px;
 }
 .fl-name {
   margin-top: 1px;
@@ -11173,10 +11210,18 @@ button.mr-setup-preview:focus-visible {
   line-height: 1.1;
   font-weight: 700;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  /* LAVA-ANIM: the name sits on the platform top (gold
+     checkpoints especially) — the 0 0 3px #000 shadow keeps it
+     readable there. It overlaps only the platform's top edge;
+     the platform's sides stay visible. */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 3px #000;
   white-space: nowrap;
+  position: relative;
+  z-index: 6;
 }
 .fl-player.fl-eliminated { display: none; }
+/* Tab hidden: freeze rig motion (FLGame toggles .fl-paused). */
+.fl-paused .fl-rig, .fl-paused .fl-sprite { animation-play-state: paused; }
 
 /* landing puff */
 .fl-puff {
@@ -11194,6 +11239,19 @@ button.mr-setup-preview:focus-visible {
 @keyframes fl-puff {
   from { transform: scale(0.5); opacity: 1; }
   to { transform: scale(1.6); opacity: 0; }
+}
+/* LAVA-ANIM: the equipped ember-puff effect draws the art puff
+   (30x26, under the feet) instead of the plain CSS ellipse. */
+.fl-puff.fl-puff-fx {
+  width: 30px;
+  height: 26px;
+  margin-left: -15px;
+  margin-top: -13px;
+  border-radius: 0;
+  background-color: transparent;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center bottom;
 }
 
 /* ---------- feed ---------- */
@@ -11575,10 +11633,13 @@ button.mr-setup-preview:focus-visible {
   opacity: 0.75;
   filter: brightness(0.9);
 }
-.fl-player.fl-bitten .fl-token {
+/* LAVA-ANIM: the bite flash now runs on the rig (the token is
+   gone). The flash is information and stays under reduced
+   motion (static); the animation goes. */
+.fl-player.fl-bitten .fl-rig {
   animation: fl-bitten-flash 0.3s ease-in-out 3;
-  border-color: #ff5a3c;
   box-shadow: 0 0 12px rgba(255, 60, 20, 0.95);
+  border-radius: 8px;
 }
 @keyframes fl-bitten-flash {
   0%, 100% { filter: none; }
@@ -11589,7 +11650,7 @@ button.mr-setup-preview:focus-visible {
      the "!" and the bite flash are information and stay. */
   .fl-blob-chasing { animation: none; transform: scale(1.1); }
   .fl-blob-lunging { animation: none; transform: scale(1.25, 1); }
-  .fl-player.fl-bitten .fl-token { animation: none; }
+  .fl-player.fl-bitten .fl-rig { animation: none; }
 }
 
 /* LAVA-HAZARDS — Endless backdrop (Nov 21, 2026): code-only
@@ -11825,19 +11886,9 @@ button.mr-setup-preview:focus-visible {
 .fl-plat.fl-wobble {
   transform: rotate(var(--fl-tilt, 0deg));
 }
-/* Portrait tokens: the <img> fills the token circle; the accent
-   ring comes from FLPortraits.paramsFor (or the equipped skin). */
-.fl-token.fl-has-portrait {
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid #f5a623;
-}
-.fl-token.fl-has-portrait img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+/* LAVA-ANIM: the portrait-token rules are retired with the token.
+   Bust portraits still render in the picker grid, rival book, and
+   picker preview (plain <img>s, no token circle). */
 /* Practice jump-range overlay ring (220px logical diameter). */
 .fl-range-ring {
   position: absolute;
@@ -12078,25 +12129,20 @@ button.mr-setup-preview:focus-visible {
 }
 
 /* Rescue bubble: the 2.0s stun after a fall — a cyan bubble
-   ring around the token. */
-.fl-player.fl-bubble .fl-token {
-  border-color: #9fd8ff;
+   ring around the rig. */
+.fl-player.fl-bubble .fl-rig {
   box-shadow: 0 0 0 3px rgba(120, 200, 255, 0.55), 0 0 18px rgba(120, 200, 255, 0.95);
+  border-radius: 8px;
 }
 
 /* Fixed logical-px sizes inside the viewport (the viewport
    transform scales them; the v34 --fl-arena-scale calc sizes
    would double-scale). */
 .fl-viewport .fl-player {
-  width: 30px;
-  height: 40px;
-  margin-left: -15px;
-  margin-top: -26px;
-}
-.fl-viewport .fl-token {
-  width: 28px;
-  height: 28px;
-  font-size: 14px;
+  width: 46px;
+  height: 58px;
+  margin-left: -23px;
+  margin-top: -48px;
 }
 .fl-viewport .fl-name {
   font-size: 9px;
@@ -12144,6 +12190,111 @@ button.mr-setup-preview:focus-visible {
 #ph-screen[data-app-scale="150"] #fl-menu {
   justify-content: flex-start;
   padding-top: 113px;
+}
+
+/* ============================================================
+   LAVA-ANIM — animated chibi rigs + cosmetics shop (Nov 28, 2026)
+   ============================================================ */
+
+/* 2x rig preview (shop preview + results hero): the 46x48 rig
+   scaled from its bottom-center so the feet stay on the floor.
+   flex-end puts the rig's LAYOUT box at the wrapper's bottom, so
+   the scale grows upward INTO the wrapper instead of above it. */
+.fl-rig-scale2 {
+  width: 92px;
+  height: 96px;
+  margin: 0 auto;
+  position: relative;
+  overflow: visible;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.fl-rig-scale2 .fl-rig {
+  transform: scale(2);
+  transform-origin: bottom center;
+  animation: none;
+  flex-shrink: 0;
+}
+/* Shop preview box (top of the shop sheet). padding-top 34px
+   leaves room for the 2x wizard hat (24px above the rig). */
+.fl-shop-preview {
+  background: #3f2c21;
+  border: 1px solid rgba(255, 180, 80, 0.35);
+  border-radius: 10px;
+  padding: 34px 10px 6px;
+  margin: 10px 0;
+  text-align: center;
+}
+.fl-shop-preview-name {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe1b0;
+}
+/* Shop item: art thumb on the left, body on the right. */
+.fl-shop-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.fl-shop-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.fl-shop-thumb-theme {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffb3d9 0%, #4a4a6e 100%);
+  border: 1px solid rgba(255, 180, 80, 0.5);
+}
+.fl-shop-item-body { flex: 1; min-width: 0; }
+.fl-shop-tag {
+  font-size: 11px;
+  color: #ffcf99;
+  font-style: italic;
+}
+/* Avatar picker preview: 120x150 bust card with the equipped
+   cosmetics overlaid at the RIG.md picker anchors. */
+.fl-avatar-preview {
+  position: relative;
+  width: 120px;
+  height: 150px;
+  margin: 10px auto;
+}
+.fl-avatar-preview .fl-avatar-preview-img {
+  width: 120px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+.fl-pick-cos {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: auto;
+  pointer-events: none;
+}
+/* Results hero: the winner's celebrate rig, 2x, above the title.
+   padding-top leaves room for the 2x wizard hat above the rig. */
+.fl-match-hero { text-align: center; padding-top: 28px; }
+.fl-hero-name {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffe1b0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 3px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* LAVA-ANIM — the idle bob + squash are decoration and go;
+     pose swaps (climb/jump/slip/celebrate) are information and
+     stay (they are src swaps, not motion). */
+  .fl-rig { animation: none; }
+  .fl-player.fl-jumping .fl-sprite { animation: none; }
 }
 </style>
 <style>
@@ -32587,7 +32738,10 @@ var BZSettings = (function () {
     body.appendChild(_el('p', 'bz-about-text',
       'Floor Is Lava is a climb race built for touch. Tap to jump from ' +
       'platform to platform and keep climbing while the lava rises ' +
-      'below — the last survivor wins. Climb 25 stages, each with its ' +
+      'below — the last survivor wins. Your climber is a fully animated ' +
+      'character now — climbing, jumping, slipping, and celebrating — ' +
+      'and the cosmetics shop sells hats, outfits, and effects that ' +
+      'show on your character while you climb. Climb 25 stages, each with its ' +
       'own giant themed background, from Volcano Crater to Sky Summit. ' +
       'Face four monster types — Lava Blobs, Ember Imps, Frost Wisps, ' +
       'and Storm Bats — and rivals that get harder as you advance. ' +
@@ -116256,7 +116410,7 @@ if (typeof globalThis !== 'undefined') {
 //     daily: { lastDate, streak, best, played[] }, // M4: Daily streak calendar
 //     badges: [],                          // M4: arena badges (League wins)
 //     rivalBook: {},                       // M4: per-rival {played, won}
-//     shop: { owned: [], equipped: {skin, trail, theme, pose} }, // M4: cosmetics
+//     shop: { owned: [], equipped: {hat, face, outfit, back, effect, theme} }, // M4: cosmetics (LAVA-ANIM: slots replaced — see normalizeSave migration)
 //     matchHistory: [{ result, arena, rivals, at }] (cap 20, M4 fills)
 //     lastMatch: null | { seed, roundWins, matchWinner, at } }
 // load() never returns null: a missing, corrupt, or newer-version
@@ -116359,7 +116513,7 @@ var FLSave = (function () {
       daily: { lastDate: '', streak: 0, best: 0, played: [] },
       badges: [],
       rivalBook: {},
-      shop: { owned: [], equipped: { skin: null, trail: null, theme: null, pose: null } },
+      shop: { owned: [], equipped: { hat: null, face: null, outfit: null, back: null, effect: null, theme: null } },
       matchHistory: [],
       lastMatch: null
     };
@@ -116504,19 +116658,81 @@ var FLSave = (function () {
         }
       }
     }
+    // /* LAVA-ANIM */ Shop migration (Nov 28, 2026): the old
+    // catalog sold skins (token-ring recolors), trails (puff
+    // recolors), and poses (did nothing visible). The new catalog
+    // sells real on-character cosmetics in slots
+    // {hat, face, outfit, back, effect, theme}. Old purchases are
+    // NEVER silently dropped:
+    //   skin-ember-cape  -> outfit-ember-cape (owned)
+    //   skin-frost-trim  -> outfit-frost-jacket (owned; picker/results-only)
+    //   skin-golden-ember -> outfit-golden-trim (owned)
+    //   trail-ember      -> fx-ember-puff (owned)
+    //   trail-bubble     -> fx-bubbles (owned)
+    //   trail-star       -> fx-sparkles (owned)
+    //   pose-wave/bow/lava-dance -> REFUNDED at purchase price
+    //     (60/90/180 coins — the poses never rendered anything, so
+    //     there is no equivalent item to grant; the coins go back)
+    //   theme-candy/midnight -> theme slot, verbatim
+    // Equipped old items migrate the same way, but only when the
+    // item is actually owned. Unknown old ids are dropped (they
+    // were never sold). Migration is idempotent: a migrated save
+    // holds only new ids, so re-normalizing refunds nothing twice.
+    // A save with no shop block loads with the new defaults.
     if (_isPlainObject(raw.shop)) {
-      if (Array.isArray(raw.shop.owned)) {
-        d.shop.owned = raw.shop.owned.filter(function (x) {
-          return typeof x === 'string' && x.length > 0;
-        });
-      }
-      if (_isPlainObject(raw.shop.equipped)) {
-        var kinds = ['skin', 'trail', 'theme', 'pose'];
-        for (var ki = 0; ki < kinds.length; ki++) {
-          var kv = raw.shop.equipped[kinds[ki]];
-          d.shop.equipped[kinds[ki]] = (typeof kv === 'string' && kv.length > 0)
-            ? kv : null;
+      var SHOP_MIGRATE = {
+        'skin-ember-cape': 'outfit-ember-cape',
+        'skin-frost-trim': 'outfit-frost-jacket',
+        'skin-golden-ember': 'outfit-golden-trim',
+        'trail-ember': 'fx-ember-puff',
+        'trail-bubble': 'fx-bubbles',
+        'trail-star': 'fx-sparkles'
+      };
+      var POSE_REFUND = { 'pose-wave': 60, 'pose-bow': 90, 'pose-lava-dance': 180 };
+      var NEW_ID = /^(hat-|acc-|outfit-|fx-|theme-)/;
+      var rawOwned = Array.isArray(raw.shop.owned) ? raw.shop.owned : [];
+      var migratedOwned = [];
+      var refund = 0;
+      for (var oi = 0; oi < rawOwned.length; oi++) {
+        var oid = rawOwned[oi];
+        if (typeof oid !== 'string' || !oid.length) continue;
+        if (Object.prototype.hasOwnProperty.call(SHOP_MIGRATE, oid)) {
+          var nid = SHOP_MIGRATE[oid];
+          if (migratedOwned.indexOf(nid) < 0) migratedOwned.push(nid);
+        } else if (Object.prototype.hasOwnProperty.call(POSE_REFUND, oid)) {
+          refund += POSE_REFUND[oid];
+        } else if (NEW_ID.test(oid)) {
+          if (migratedOwned.indexOf(oid) < 0) migratedOwned.push(oid);
         }
+        // anything else: an unknown old id — dropped, never sold.
+      }
+      d.shop.owned = migratedOwned;
+      d.coins = _num0(d.coins) + refund;
+      if (_isPlainObject(raw.shop.equipped)) {
+        var eq = raw.shop.equipped;
+        var newEq = { hat: null, face: null, outfit: null, back: null, effect: null, theme: null };
+        var newKinds = ['hat', 'face', 'outfit', 'back', 'effect', 'theme'];
+        for (var nki = 0; nki < newKinds.length; nki++) {
+          var nk = newKinds[nki];
+          var nv = eq[nk];
+          if (typeof nv === 'string' && nv.length > 0 &&
+              migratedOwned.indexOf(nv) >= 0) newEq[nk] = nv;
+        }
+        // Old equipped keys, migrated only when the item is owned.
+        if (typeof eq.skin === 'string' &&
+            Object.prototype.hasOwnProperty.call(SHOP_MIGRATE, eq.skin) &&
+            rawOwned.indexOf(eq.skin) >= 0) {
+          newEq.outfit = SHOP_MIGRATE[eq.skin];
+        }
+        if (typeof eq.trail === 'string' &&
+            Object.prototype.hasOwnProperty.call(SHOP_MIGRATE, eq.trail) &&
+            rawOwned.indexOf(eq.trail) >= 0) {
+          newEq.effect = SHOP_MIGRATE[eq.trail];
+        }
+        if (typeof eq.theme === 'string' && eq.theme.length > 0 &&
+            migratedOwned.indexOf(eq.theme) >= 0) newEq.theme = eq.theme;
+        // pose equipped: refunded above, equips nothing.
+        d.shop.equipped = newEq;
       }
     }
     if (Array.isArray(raw.matchHistory)) {
@@ -116885,9 +117101,11 @@ try {
 //     (any stars) stays unlocked. Quick Match can be played on
 //     any unlocked arena; Daily rotates through unlocked
 //     arenas by weekday.
-//   - Shop (cosmetics only): skins, jump trails, platform themes,
-//     victory poses. Buying requires the coins and deducts them;
-//     equipping requires ownership. Nothing changes gameplay.
+//   - Shop (cosmetics only): hats, face items, outfits, a back
+//     item, momentary effects, platform themes. Every wearable
+//     renders on the animated character (race, picker, results —
+//     see FLAnim for the per-item visibility); nothing changes
+//     gameplay.
 
 var FLModes = (function () {
   'use strict';
@@ -117006,22 +117224,43 @@ var FLModes = (function () {
     'Magma Runner', 'Boil Survivor', 'Ember Master', 'Lava Legend'
   ];
 
-  // Shop catalog: cosmetics only. kind: skin | trail | theme | pose.
-  // accent (skins) recolors the player's token ring; trail colors
-  // the landing puff; theme recolors the platforms; pose shows on
-  // the match-over screen. None of them changes any rule.
+  // /* LAVA-ANIM */ Shop catalog (Nov 28, 2026): real cosmetics
+  // that render ON the animated character. kind is the equip slot:
+  // hat | face | outfit | back | effect | theme. One item per slot.
+  //   - hat x4, face x2, outfit x5 (incl. the scarf, a neck/shoulder
+  //     garment sharing the outfit slot), back x1, effect x4 = 16
+  //     wearable items + 2 platform themes = 18 items, 1670 coins
+  //     for the full set.
+  //   - raceVisible false = picker/results only (frost jacket +
+  //     scarf: at 44px race scale they swallow the torso/arms,
+  //     RIG.md §6.1). pickerVisible false = race only (backpack:
+  //     no seat on a shoulders-up bust). Effects are momentary:
+  //     ember puff on landing, sparkles/glow ring on a win,
+  //     bubbles while chilled or on a checkpoint — never permanent.
+  //   - Prices vs the real economy (+10 played, +30 win, +50
+  //     Endless best, +20 daily): cheapest 60 coins = 6 played
+  //     matches, or 2 wins; full set 1670 = 42 wins at 40/win
+  //     (faster with the daily +20 and Endless-best +50). Looks
+  //     only: nothing here changes speed, jump, score, or AI.
   var SHOP = [
-    { id: 'skin-ember-cape', name: 'Ember Cape', kind: 'skin', price: 100, accent: '#ff7a1a', desc: 'A cape that glows like cooling lava.' },
-    { id: 'skin-frost-trim', name: 'Frost Trim', kind: 'skin', price: 150, accent: '#7dd8ff', desc: 'Cool blue trim for a hot arena.' },
-    { id: 'skin-golden-ember', name: 'Golden Ember', kind: 'skin', price: 300, accent: '#ffd94d', desc: 'Pure gold. Pure confidence.' },
-    { id: 'trail-ember', name: 'Ember Trail', kind: 'trail', price: 80, desc: 'Landing puffs spark like embers.' },
-    { id: 'trail-bubble', name: 'Bubble Trail', kind: 'trail', price: 120, desc: 'Landing puffs pop like bubbles.' },
-    { id: 'trail-star', name: 'Star Trail', kind: 'trail', price: 200, desc: 'Landing puffs burst into stars.' },
-    { id: 'theme-candy', name: 'Candy Theme', kind: 'theme', price: 100, desc: 'Gummy-pink platforms, anywhere.' },
-    { id: 'theme-midnight', name: 'Midnight Theme', kind: 'theme', price: 150, desc: 'Dark platforms under a cold moon.' },
-    { id: 'pose-wave', name: 'Wave Pose', kind: 'pose', price: 60, desc: 'Wave to the crowd from the last platform.' },
-    { id: 'pose-bow', name: 'Bow Pose', kind: 'pose', price: 90, desc: 'A deep bow. The lava applauds.' },
-    { id: 'pose-lava-dance', name: 'Lava Dance', kind: 'pose', price: 180, desc: 'Dance on the edge of the boil.' }
+    { id: 'hat-lava-crown', name: 'Lava Crown', kind: 'hat', price: 140, desc: 'A crown of living flame. Sits on your climber\'s head in every race.' },
+    { id: 'hat-wizard', name: 'Wizard Hat', kind: 'hat', price: 100, desc: 'A tall pointed hat. It pokes 12px above the rig — nothing up there to hit.' },
+    { id: 'hat-beanie', name: 'Beanie', kind: 'hat', price: 60, desc: 'A warm beanie with a pom-pom. Cheap, cheerful, always on.' },
+    { id: 'hat-headband', name: 'Headband', kind: 'hat', price: 60, desc: 'A sweatband at the hairline. For climbers who mean it.' },
+    { id: 'acc-star-shades', name: 'Star Shades', kind: 'face', price: 60, desc: 'Star-shaped sunglasses over the eyes, in every race.' },
+    { id: 'acc-goggles', name: 'Goggles', kind: 'face', price: 70, desc: 'Round climbing goggles over the eyes, in every race.' },
+    { id: 'outfit-ember-cape', name: 'Ember Cape', kind: 'outfit', price: 90, desc: 'A red cape that peeks out behind your climber as you climb.' },
+    { id: 'outfit-frost-jacket', name: 'Frost Jacket', kind: 'outfit', price: 120, desc: 'A puffy frost-blue jacket. Picker & results only — too bulky to climb in.' },
+    { id: 'outfit-golden-trim', name: 'Golden Trim', kind: 'outfit', price: 160, desc: 'A golden sash across the chest, in every race.' },
+    { id: 'outfit-harness', name: 'Harness', kind: 'outfit', price: 80, desc: 'Climbing harness straps over the torso, in every race.' },
+    { id: 'acc-scarf', name: 'Striped Scarf', kind: 'outfit', price: 70, desc: 'A warm striped scarf. Picker & results only — it covers the whole torso at race size.' },
+    { id: 'acc-backpack', name: 'Backpack', kind: 'back', price: 80, desc: 'A trusty pack peeking out behind you. Race only — it has no seat on a bust portrait.' },
+    { id: 'fx-ember-puff', name: 'Ember Puff', kind: 'effect', price: 60, desc: 'A puff of embers under your feet on every landing.' },
+    { id: 'fx-sparkles', name: 'Sparkles', kind: 'effect', price: 100, desc: 'Sparkles burst above your head when you win. Win only — never left on.' },
+    { id: 'fx-glow-ring', name: 'Glow Ring', kind: 'effect', price: 120, desc: 'A golden halo ring around you when you win. Win only — never left on.' },
+    { id: 'fx-bubbles', name: 'Bubbles', kind: 'effect', price: 80, desc: 'Bubbles drift up while you are chilled, or when you bank a checkpoint.' },
+    { id: 'theme-candy', name: 'Candy Theme', kind: 'theme', price: 90, desc: 'Gummy-pink platforms, anywhere.' },
+    { id: 'theme-midnight', name: 'Midnight Theme', kind: 'theme', price: 130, desc: 'Dark platforms under a cold moon.' }
   ];
 
   function _num0(v) {
@@ -117297,7 +117536,7 @@ var FLModes = (function () {
   function buyCosmetic(save, id) {
     var item = shopItem(id);
     var next = _clone(save || {});
-    if (!next.shop) next.shop = { owned: [], equipped: { skin: null, trail: null, theme: null, pose: null } };
+    if (!next.shop) next.shop = { owned: [], equipped: { hat: null, face: null, outfit: null, back: null, effect: null, theme: null } };
     if (!Array.isArray(next.shop.owned)) next.shop.owned = [];
     if (!item) return { save: next, ok: false, reason: 'no-item' };
     if (next.shop.owned.indexOf(id) >= 0) return { save: next, ok: false, reason: 'owned' };
@@ -117310,8 +117549,22 @@ var FLModes = (function () {
   function equipCosmetic(save, id) {
     var item = shopItem(id);
     var next = _clone(save || {});
-    if (!next.shop) next.shop = { owned: [], equipped: { skin: null, trail: null, theme: null, pose: null } };
-    if (!next.shop.equipped) next.shop.equipped = { skin: null, trail: null, theme: null, pose: null };
+    if (!next.shop) next.shop = { owned: [], equipped: { hat: null, face: null, outfit: null, back: null, effect: null, theme: null } };
+    if (!next.shop.equipped) next.shop.equipped = { hat: null, face: null, outfit: null, back: null, effect: null, theme: null };
+    // /* LAVA-ANIM */ an old-format equipped block ({skin, trail,
+    // theme, pose}) that bypassed FLSave.normalizeSave gets its
+    // new keys filled in and its old keys dropped (the old ids
+    // are not valid new items, so they equip nothing — the
+    // migration itself lives in FLSave.normalizeSave).
+    var _kinds = ['hat', 'face', 'outfit', 'back', 'effect', 'theme'];
+    for (var _ki = 0; _ki < _kinds.length; _ki++) {
+      if (!Object.prototype.hasOwnProperty.call(next.shop.equipped, _kinds[_ki])) {
+        next.shop.equipped[_kinds[_ki]] = null;
+      }
+    }
+    delete next.shop.equipped.skin;
+    delete next.shop.equipped.trail;
+    delete next.shop.equipped.pose;
     if (!item) return { save: next, ok: false, reason: 'no-item' };
     if (!isOwned(next, id)) return { save: next, ok: false, reason: 'not-owned' };
     next.shop.equipped[item.kind] = id;
@@ -117598,8 +117851,7 @@ if (typeof globalThis !== 'undefined') {
 // no POWER button, no item boxes, no held powers, no arming —
 // the race is decided by climbing alone. Spectate/
 // fast-forward persists once the player is out. M5 swaps the
-// .fl-token contents for anime portraits without rework (see
-// API-CONTRACT.md, asset contract).
+// rig (see RIG.md in the work tree).
 
 var FLGame = (function () {
   'use strict';
@@ -117608,7 +117860,6 @@ var FLGame = (function () {
   var SHEET_GUARD_MS = 350; // backdrop clicks within this of opening are ignored (promotion-picker lesson).
 
   var TOKEN_COLORS = ['#f5a623', '#4fc3f7', '#81c784', '#f06292'];
-  var TOKEN_LETTERS = ['Y', 'P', 'M', 'S']; // replaced by portraits in M5.
 
   var _root = null;
   var _mount = null;
@@ -117637,7 +117888,6 @@ var FLGame = (function () {
   var _platGeomCache = {}; // id -> 'wPct|lPct' (drives swing motion)
   var _platHeatCache = {}; // id -> heat % (stove meter)
   var _platTiltCache = {}; // id -> tilt deg (wobble)
-  var _tokenExprCache = {}; // player id -> portrait expression
   var _prevFfKey = ''; // fast-forward button state key
   var _prevTrayKey = ''; // /* LAVA2B */ practice buttons visibility key
 
@@ -117682,9 +117932,17 @@ var FLGame = (function () {
   var _hazardMarkEls = {}; // /* LAVA-HAZARDS */ platform id -> telegraph marker
   var _hazardFxCache = ''; // /* LAVA-HAZARDS */ hazard fx key: type|state|seq
   var _prevLavaWarn = false; // edge flag for the fl:lava-warning event
-  var _equippedSkin = null;
-  var _equippedTrail = null;
-  var _equippedPose = null;
+  var _equipped = { hat: null, face: null, outfit: null, back: null, effect: null, theme: null };
+  // /* LAVA-ANIM */ rig state: current pose per player (guarded
+  // writes — the sprite src only changes on a pose change), slip /
+  // celebrate / bubbles windows (ms, engine clock), and the event
+  // scan cursor for shove detection (slip pose on a shove).
+  var _poseCache = {}; // player id -> pose
+  var _slipUntil = {}; // player id -> timeMs
+  var _celebrateUntil = {}; // player id -> timeMs
+  var _bubblesUntil = {}; // player id -> timeMs
+  var _eventScanIdx = 0;
+  var _visListenerOn = false;
 
   var _lavaCache = -1; // lavaY (course px) last applied to the lava div
   /* LAVA2 */ var _lavaLabelCache = ''; // lava/finish label + fill key
@@ -118319,6 +118577,11 @@ var FLGame = (function () {
     return (m && typeof m === 'object') ? m : null;
   }
 
+  function _animModule() {
+    var m = _global('FLAnim');
+    return (m && typeof m === 'object') ? m : null;
+  }
+
   function _statsLoad() {
     try {
       var m = _saveModule();
@@ -118526,37 +118789,78 @@ var FLGame = (function () {
   }
 
   // Equipped cosmetics (read once per match start + on equip).
+  // /* LAVA-ANIM */ new slots: {hat, face, outfit, back, effect,
+  // theme}. Old saves arrive already migrated (FLSave.normalizeSave
+  // maps skin->outfit, trail->effect, refunds poses); anything
+  // unrecognised here equips nothing. The theme still recolors the
+  // platforms; the other slots render on the climber rig.
   function _applyEquipped() {
     try {
       var saved = _saveLoad();
       var eq = (saved && saved.shop && saved.shop.equipped) ? saved.shop.equipped : {};
-      _equippedSkin = eq.skin || null;
-      _equippedTrail = eq.trail || null;
-      _equippedPose = eq.pose || null;
+      _equipped = {
+        hat: (typeof eq.hat === 'string' && eq.hat) ? eq.hat : null,
+        face: (typeof eq.face === 'string' && eq.face) ? eq.face : null,
+        outfit: (typeof eq.outfit === 'string' && eq.outfit) ? eq.outfit : null,
+        back: (typeof eq.back === 'string' && eq.back) ? eq.back : null,
+        effect: (typeof eq.effect === 'string' && eq.effect) ? eq.effect : null,
+        theme: (typeof eq.theme === 'string' && eq.theme) ? eq.theme : null
+      };
       var doc = _doc();
       if (doc && _root) {
         var arena = doc.getElementById('fl-arena');
         if (arena) {
           try {
             arena.classList.remove('fl-theme-candy', 'fl-theme-midnight');
-            if (eq.theme === 'theme-candy') arena.classList.add('fl-theme-candy');
-            else if (eq.theme === 'theme-midnight') arena.classList.add('fl-theme-midnight');
+            if (_equipped.theme === 'theme-candy') arena.classList.add('fl-theme-candy');
+            else if (_equipped.theme === 'theme-midnight') arena.classList.add('fl-theme-midnight');
           } catch (e) { /* cosmetic */ }
         }
       }
+      // A live rig (equip from the pause menu is impossible, but a
+      // re-apply after a shop equip + rematch must still refresh).
+      try {
+        if (_state) {
+          for (var pi = 0; pi < _state.players.length; pi++) {
+            _applyCosmeticsToPlayer(_state.players[pi]);
+          }
+        }
+      } catch (e2) { /* best-effort */ }
     } catch (e) { /* best-effort */ }
   }
 
-  // Token ring accent for a player: rival accent from FLPortraits,
-  // the human's equipped skin accent, else the avatar accent, else
-  // the M1 token color.
+  // Equipped cosmetics for one racer, as a slot->item map (or an
+  // empty map). Only the human (id 0) wears shop cosmetics;
+  // rivals climb in their own outfits.
+  function _cosmeticsFor(pl) {
+    var out = {};
+    if (!pl || pl.id !== 0) return out;
+    var slots = ['hat', 'face', 'outfit', 'back', 'effect'];
+    for (var i = 0; i < slots.length; i++) {
+      if (_equipped[slots[i]]) out[slots[i]] = _equipped[slots[i]];
+    }
+    return out;
+  }
+
+  // (Re)build one player's cosmetic layers from _equipped (human
+  // only). Race-invisible items (frost jacket, scarf) render
+  // nothing in the race; the backpack renders only in the race.
+  // Effect layers start hidden — _sync shows them only in their
+  // moment (landing puff is drawn by _addPuff instead).
+  function _applyCosmeticsToPlayer(pl) {
+    try {
+      var els = _playerEls[pl.id];
+      if (!els || !els.cos) return;
+      _fillRigCosmetics(els, _cosmeticsFor(pl), false);
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // Token glow accent for a player: the avatar/rival accent from
+  // FLPortraits, else the M1 token color. /* LAVA-ANIM */ the old
+  // equipped-skin accent is gone with the skins — the accent now
+  // survives as the sprite's drop-shadow glow.
   function _tokenAccent(pl) {
     try {
-      var modes = _modesModule();
-      if (pl.id === 0 && _equippedSkin && modes) {
-        var item = modes.shopItem(_equippedSkin);
-        if (item && item.accent) return item.accent;
-      }
       var P = _portraitsModule();
       if (P && typeof P.paramsFor === 'function') {
         var id = pl.id === 0 ? _playerAvatarId() : pl.rivalId;
@@ -118569,42 +118873,132 @@ var FLGame = (function () {
     return TOKEN_COLORS[pl.id] || '#888';
   }
 
-  // Portrait <img> markup for a player at an expression, or null
-  // when portraits are unavailable / the id is unknown (the caller
-  // falls back to the M1 letter token).
-  function _portraitMarkup(pl, expr) {
+  // Character id for the rig of a player: the human's chosen
+  // avatar, the rival's id, or 'pip' when the human never picked
+  // an avatar (the picker defaults to no selection; Pip is the
+  // first rival and reads clearly at race scale).
+  function _rigCharId(pl) {
     try {
-      var P = _portraitsModule();
-      if (!P || typeof P.portraitHTML !== 'function') return null;
-      var id = pl.id === 0 ? _playerAvatarId() : pl.rivalId;
-      if (!id || (typeof P.hasPortrait === 'function' && !P.hasPortrait(id))) return null;
-      return P.portraitHTML(id, expr || 'neutral');
+      if (pl.id === 0) return _playerAvatarId() || 'pip';
+      return pl.rivalId || 'pip';
     } catch (e) {
-      return null;
+      return 'pip';
     }
   }
 
-  // (Re)render one player's token: portrait when available, letter
-  // otherwise. Guarded by _tokenExprCache at the call site.
-  function _setToken(pl, expr) {
+  // Build one racer's rig element: the chibi sprite + cosmetic
+  // layers in RIG.md §6 z-order (glow ring behind, cape, backpack,
+  // sprite, torso, hat, face, sparkles/bubbles above). The sprite
+  // <img> swaps src on pose change (_setPose); cosmetic <img>s are
+  // filled by _applyCosmeticsToPlayer. Returns {rig, sprite, cos}.
+  function _buildRigEl(pl, pose) {
+    var A = _animModule();
+    var charId = _rigCharId(pl);
+    var rig = _el('div', 'fl-rig');
+    var mk = function (cls) {
+      var img = _el('img', cls);
+      img.setAttribute('alt', '');
+      img.setAttribute('aria-hidden', 'true');
+      img.setAttribute('draggable', 'false');
+      rig.appendChild(img);
+      return img;
+    };
+    // Layer order = DOM order (z-index set inline per anchor).
+    var cos = {};
+    cos.effectGlow = mk('fl-cos fl-cos-effect'); // glow ring (z 1)
+    cos.outfitBehind = mk('fl-cos fl-cos-outfit'); // cape (z 2)
+    cos.back = mk('fl-cos fl-cos-back'); // backpack (z 3)
+    var sprite = mk('fl-sprite');
+    if (A) {
+      var url = A.poseUrl(charId, pose || 'climb');
+      if (url) sprite.setAttribute('src', url);
+    }
+    cos.outfit = mk('fl-cos fl-cos-outfit'); // torso (z 6)
+    cos.hat = mk('fl-cos fl-cos-hat'); // z 7
+    cos.face = mk('fl-cos fl-cos-face'); // z 8
+    cos.effect = mk('fl-cos fl-cos-effect'); // sparkles/bubbles (z 9)
+    // Cosmetic slots map onto layers: outfit uses the behind layer
+    // for the cape, the torso layer otherwise; effect uses the
+    // glow layer for the ring, the top layer otherwise. The slot
+    // fill below hides the unused twin.
+    return { rig: rig, sprite: sprite, cos: cos, charId: charId };
+  }
+
+  // Fill a rig's cosmetic layers for a slot map. Twin layers (cape
+  // vs torso, glow vs top effect) are resolved by the item's
+  // anchor z: z<=2 -> behind layer, z==1 -> glow layer, else the
+  // main layer for that slot. Unused twins stay hidden. Effects
+  // stay hidden unless showEffects (static previews: the results
+  // hero shows its win effect; the live race shows effects only
+  // in their moment via _sync).
+  function _fillRigCosmetics(built, cosMap, showEffects) {
+    try {
+      var A = _animModule();
+      if (!A || !built) return;
+      var cos = built.cos;
+      var hide = function (img) {
+        if (!img) return;
+        try {
+          img.removeAttribute('src');
+          img.style.display = 'none';
+        } catch (e) { /* cosmetic */ }
+      };
+      hide(cos.effectGlow);
+      hide(cos.outfitBehind);
+      hide(cos.back);
+      hide(cos.outfit);
+      hide(cos.hat);
+      hide(cos.face);
+      hide(cos.effect);
+      var slots = ['hat', 'face', 'outfit', 'back', 'effect'];
+      for (var i = 0; i < slots.length; i++) {
+        var slot = slots[i];
+        var id = cosMap[slot];
+        if (!id) continue;
+        var meta = A.cosmetic(id);
+        if (!meta || !meta.race) continue; // race-invisible: nothing
+        var target = null;
+        if (slot === 'outfit') target = (meta.race.z <= 2) ? cos.outfitBehind : cos.outfit;
+        else if (slot === 'effect') target = (meta.race.z <= 1) ? cos.effectGlow : cos.effect;
+        else target = cos[slot];
+        if (!target) continue;
+        var src = A.cosmeticUrl(id);
+        if (target.getAttribute('src') !== src) target.setAttribute('src', src);
+        target.style.width = meta.race.w + 'px';
+        target.style.top = meta.race.top + 'px';
+        target.style.zIndex = String(meta.race.z);
+        target.style.marginLeft = (meta.race.ml ? meta.race.ml + 'px' : '0px');
+        target.style.display = (slot === 'effect')
+          ? ((showEffects && meta.momentary === 'win') ? '' : 'none')
+          : '';
+      }
+    } catch (e) { /* cosmetic */ }
+  }
+
+  // (Re)render one player's pose: swap the sprite src on a pose
+  // change (guarded by _poseCache), set the weight class, the
+  // drop-shadow glow (accent), and the defeated grayscale. The
+  // engine arc moves the wrap; this only swaps what the climber
+  // looks like.
+  function _setPose(pl, pose) {
     try {
       var els = _playerEls[pl.id];
-      if (!els || !els.token) return;
-      var html = _portraitMarkup(pl, expr);
-      if (html) {
-        els.token.innerHTML = html;
-        try {
-          els.token.classList.add('fl-has-portrait');
-          els.token.style.borderColor = _tokenAccent(pl);
-          els.token.style.background = 'transparent';
-        } catch (e) { /* cosmetic */ }
+      if (!els || !els.sprite) return;
+      var A = _animModule();
+      if (_poseCache[pl.id] === pose && els.sprite.getAttribute('src')) {
+        // Still refresh the glow (accent never changes mid-race,
+        // but the defeated filter does — handled below).
       } else {
-        els.token.textContent = TOKEN_LETTERS[pl.id] || '?';
-        try {
-          els.token.classList.remove('fl-has-portrait');
-          els.token.style.background = TOKEN_COLORS[pl.id] || '#888';
-        } catch (e2) { /* cosmetic */ }
+        _poseCache[pl.id] = pose;
+        if (A) {
+          var url = A.poseUrl(els.charId || _rigCharId(pl), pose);
+          if (url) els.sprite.setAttribute('src', url);
+        }
       }
+      var accent = _tokenAccent(pl);
+      var filter = 'drop-shadow(0 0 3px ' + accent + ')';
+      if (!pl.alive) filter += ' grayscale(0.6) brightness(0.75)';
+      if (els.rig && els.rig.style.filter !== filter) els.rig.style.filter = filter;
     } catch (e) { /* cosmetic */ }
   }
 
@@ -118686,6 +119080,45 @@ var FLGame = (function () {
   }
 
   // ------------------------------------------------------------ M4 sheets
+  // Rig preview as an HTML string (for innerHTML sheets): the
+  // chibi sprite + cosmetic layers in z order. Effects show only
+  // when showEffects and their moment is 'win' (results hero);
+  // the shop preview hides them (they are momentary).
+  function _rigPreviewHTML(charId, pose, cosMap, showEffects) {
+    var A = _animModule();
+    var url = A ? A.poseUrl(charId, pose || 'climb') : '';
+    var layers = [];
+    var slots = ['hat', 'face', 'outfit', 'back', 'effect'];
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      var id = cosMap ? cosMap[slot] : null;
+      if (!id || !A) continue;
+      var meta = A.cosmetic(id);
+      if (!meta || !meta.race) continue;
+      var show = true;
+      if (slot === 'effect') show = !!(showEffects && meta.momentary === 'win');
+      layers.push({
+        z: meta.race.z,
+        html: '<img class="fl-cos" src="' + _escapeHtml(A.cosmeticUrl(id)) + '"' +
+          ' style="width:' + meta.race.w + 'px;top:' + meta.race.top + 'px;z-index:' + meta.race.z +
+          ';margin-left:' + (meta.race.ml ? meta.race.ml + 'px' : '0px') +
+          (show ? '' : ';display:none') + '"' +
+          ' alt="" aria-hidden="true" draggable="false">'
+      });
+    }
+    layers.sort(function (a, b) { return a.z - b.z; });
+    var out = '<div class="fl-rig">';
+    for (var j = 0; j < layers.length; j++) {
+      if (layers[j].z < 5) out += layers[j].html;
+    }
+    out += '<img class="fl-sprite" src="' + _escapeHtml(url) + '" alt="" aria-hidden="true" draggable="false">';
+    for (var k = 0; k < layers.length; k++) {
+      if (layers[k].z >= 5) out += layers[k].html;
+    }
+    out += '</div>';
+    return out;
+  }
+
   // Avatar picker: Male/Female choice + name entry + the 6 shipped
   // avatars (3 per gender, 3 expressions each — neutral shown).
   // Saved only on Save (never overwritten by updates).
@@ -118698,11 +119131,12 @@ var FLGame = (function () {
     var avatar = _playerAvatarId();
     var name = (saved.player && saved.player.name) || 'You';
     var html = '<h2>Choose Your Avatar</h2>' +
-      '<p>Your avatar shows on your platform marker, the League profile, and the results screen.</p>' +
+      '<p>Your avatar is a fully animated climber now — pick one and see it below with your equipped cosmetics on.</p>' +
       '<p><label>Gender: <span id="fl-av-gender-label">' + (gender === 'female' ? 'Female' : 'Male') + '</span></label></p>' +
       '<p><button type="button" class="fl-btn fl-btn-ghost" data-av-gender="male">Male</button> ' +
       '<button type="button" class="fl-btn fl-btn-ghost" data-av-gender="female">Female</button></p>' +
       '<p><label>Name: <input id="fl-av-name" type="text" maxlength="24" value="' + _escapeHtml(name) + '"></label></p>' +
+      '<div class="fl-avatar-preview" id="fl-avatar-preview"></div>' +
       '<div class="fl-avatar-grid" id="fl-avatar-grid"></div>';
     var sheet = _showSheet(html, {
       closeLabel: 'Save Avatar',
@@ -118750,9 +119184,38 @@ var FLGame = (function () {
             var id2 = t.getAttribute('data-av-id');
             sheet._avAvatar = id2;
             renderGrid();
+            renderPreview();
           } catch (e) { /* never throw */ }
         });
       }
+    };
+    // /* LAVA-ANIM */ picker preview: the selected avatar's bust
+    // portrait with the equipped cosmetics overlaid at the RIG.md
+    // picker anchors (hat/face/outfit/effect — the backpack has no
+    // seat on a bust, the landing/chill effects have no picker
+    // moment). Beanie/headband + sparkles/glow-ring anchors were
+    // ESTIMATED in RIG.md and proofed in the browser smoke.
+    var renderPreview = function () {
+      var prev = sheet.querySelector('#fl-avatar-preview');
+      if (!prev) return;
+      var A = _animModule();
+      var id = sheet._avAvatar;
+      var out = (P && typeof P.portraitHTML === 'function' && id)
+        ? P.portraitHTML(id, 'neutral', { cls: 'fl-avatar-preview-img' }) : '';
+      var saved2 = _saveLoad();
+      var eq = (saved2 && saved2.shop && saved2.shop.equipped) ? saved2.shop.equipped : {};
+      if (A && id) {
+        var slots = ['hat', 'face', 'outfit', 'effect'];
+        for (var ci = 0; ci < slots.length; ci++) {
+          var cid = eq[slots[ci]];
+          if (!cid) continue;
+          var meta = A.cosmetic(cid);
+          if (!meta || !meta.picker) continue;
+          out += '<img class="fl-pick-cos" src="' + _escapeHtml(A.cosmeticUrl(cid)) +
+            '" style="width:' + meta.picker.w + 'px;top:' + meta.picker.top + 'px" alt="" aria-hidden="true" draggable="false">';
+        }
+      }
+      prev.innerHTML = out;
     };
     var gbtns = sheet.querySelectorAll('button[data-av-gender]');
     for (var gi = 0; gi < gbtns.length; gi++) {
@@ -118763,30 +119226,78 @@ var FLGame = (function () {
           var lbl = sheet.querySelector('#fl-av-gender-label');
           if (lbl) lbl.textContent = sheet._avGender === 'female' ? 'Female' : 'Male';
           renderGrid();
+          renderPreview();
         } catch (e) { /* never throw */ }
       });
     }
     renderGrid();
+    renderPreview();
   }
 
   // Shop: Lava Coins only, cosmetics only. Buy deducts coins and
-  // persists; Equip applies the cosmetic (skin ring, trail puff,
-  // platform theme, victory pose).
+  // persists; Equip applies the cosmetic on the animated character
+  // (race + picker + results — see the tag on each item). The
+  // preview at the top shows your current character with the
+  // equipped items on.
   function _showShopSheet() {
     var saved = _saveLoad();
     if (!saved) return;
     var modes = _modesModule();
     if (!modes) return;
+    var A = _animModule();
     var items = modes.shopCatalog();
     var out = '<h2>Shop — Lava Coins</h2>' +
       '<p>You have <b>' + (saved.coins || 0) + ' coins</b>. Coins are earned in play only — match rewards, daily streaks, Endless bests. Cosmetics only: nothing here changes gameplay.</p>';
+    // Preview: your character, as it climbs, with equipped items.
+    var charId = _playerAvatarId() || 'pip';
+    var eqMap = {};
+    var eq0 = (saved.shop && saved.shop.equipped) ? saved.shop.equipped : {};
+    var slots0 = ['hat', 'face', 'outfit', 'back', 'effect'];
+    for (var s0 = 0; s0 < slots0.length; s0++) {
+      if (eq0[slots0[s0]]) eqMap[slots0[s0]] = eq0[slots0[s0]];
+    }
+    out += '<div class="fl-shop-preview"><div class="fl-rig-scale2">' +
+      _rigPreviewHTML(charId, 'climb', eqMap, false) +
+      '</div><div class="fl-shop-preview-name">' +
+      _escapeHtml((saved.player && saved.player.name) || 'You') +
+      ' — your climber</div></div>';
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var owned = modes.isOwned(saved, it.id);
       var equipped = saved.shop && saved.shop.equipped &&
         saved.shop.equipped[it.kind] === it.id;
-      out += '<div class="fl-shop-item"><b>' + _escapeHtml(it.name) + '</b> <span>(' +
-        _escapeHtml(it.kind) + ')</span><br><span>' + _escapeHtml(it.desc) + '</span><br>';
+      // Visibility tag: honest about where the item shows.
+      var tag = '';
+      if (it.kind === 'theme') {
+        tag = 'Platforms — every race';
+      } else if (A) {
+        var meta = A.cosmetic(it.id);
+        if (!meta) {
+          tag = 'Shows on your character';
+        } else if (!meta.raceVisible) {
+          tag = 'Picker &amp; results only';
+        } else if (!meta.pickerVisible) {
+          tag = 'Race only';
+        } else if (meta.momentary === 'landing') {
+          tag = 'Shows on every landing';
+        } else if (meta.momentary === 'win') {
+          tag = 'Shows when you win';
+        } else if (meta.momentary === 'chilled') {
+          tag = 'Shows while chilled / on checkpoints';
+        } else {
+          tag = 'Shows in races, picker &amp; results';
+        }
+      }
+      var thumb = '';
+      if (A && it.kind !== 'theme') {
+        var turl = A.cosmeticUrl(it.id);
+        if (turl) thumb = '<img class="fl-shop-thumb" src="' + _escapeHtml(turl) + '" alt="" aria-hidden="true" draggable="false">';
+      } else {
+        thumb = '<span class="fl-shop-thumb fl-shop-thumb-theme" aria-hidden="true"></span>';
+      }
+      out += '<div class="fl-shop-item">' + thumb + '<div class="fl-shop-item-body"><b>' + _escapeHtml(it.name) + '</b> <span>(' +
+        _escapeHtml(it.kind) + ')</span><br><span>' + _escapeHtml(it.desc) + '</span><br>' +
+        '<span class="fl-shop-tag">' + tag + '</span><br>';
       if (equipped) {
         out += '<span>Equipped ✓</span>';
       } else if (owned) {
@@ -118797,7 +119308,7 @@ var FLGame = (function () {
           _escapeHtml(it.id) + '"' + (saved.coins < it.price ? ' disabled' : '') + '>Buy — ' +
           it.price + ' coins</button>';
       }
-      out += '</div>';
+      out += '</div></div>';
     }
     var sheet = _showSheet(out, { closeLabel: 'Done' });
     if (!sheet) return;
@@ -119046,6 +119557,16 @@ var FLGame = (function () {
 
   function startMatch(opts) {
     if (!_engine) return false;
+    // /* LAVA-QUIT-FIX */ Dismiss any sheet left open from the
+    // previous race/menu state FIRST — e.g. the "Quit this race?"
+    // confirm opened and never confirmed. Without this, startMatch
+    // builds the new race under the stale sheet and it overlays
+    // the new race and its win screen. _hideSheet is idempotent
+    // (no-op when nothing is open) and every sheet in Lava goes
+    // through it, so this also covers any other stale Lava sheet.
+    // (The Daily "already played" sheet below is shown AFTER this
+    // point, so it is unaffected.)
+    try { _hideSheet(); } catch (e) { /* never throw */ }
     opts = opts || {};
     var saved = _saveLoad();
     var modes = _modesModule();
@@ -119131,7 +119652,13 @@ var FLGame = (function () {
     _platGeomCache = {};
     _platHeatCache = {};
     _platTiltCache = {};
-    _tokenExprCache = {};
+    // /* LAVA-ANIM */ fresh race, fresh rig state; preload the
+    // <=4 characters' 4 poses (never the whole 120-file set).
+    _poseCache = {};
+    _slipUntil = {};
+    _celebrateUntil = {};
+    _bubblesUntil = {};
+    _eventScanIdx = 0;
     _prevFfKey = '';
     _prevTrayKey = '';
     _blobEls = {};
@@ -119150,6 +119677,18 @@ var FLGame = (function () {
     _scoreCache = '';
     _feedCache = '';
     _applyEquipped();
+    // /* LAVA-ANIM */ preload the match's characters (human avatar
+    // + 3 rivals, or fewer in solo modes) — 4 poses each.
+    try {
+      var A0 = _animModule();
+      if (A0 && _state && _state.players) {
+        var preloadIds = [];
+        for (var pi0 = 0; pi0 < _state.players.length; pi0++) {
+          preloadIds.push(_rigCharId(_state.players[pi0]));
+        }
+        A0.preloadFor(preloadIds);
+      }
+    } catch (e) { /* preload is best-effort */ }
     _buildArenaDom();
     showScreen('game');
     measureAndClampContainer();
@@ -119590,12 +120129,16 @@ var FLGame = (function () {
       (function (pl) {
         var wrap = _el('div', 'fl-player');
         wrap.id = 'fl-player-' + pl.id;
-        var token = _el('div', 'fl-token', TOKEN_LETTERS[pl.id] || '?');
-        token.style.background = TOKEN_COLORS[pl.id] || '#888';
-        wrap.appendChild(token);
+        // /* LAVA-ANIM */ the racer is a full-body chibi rig
+        // (46x58, feet on the platform), not a circular token.
+        var A = _animModule();
+        var wcls = A ? A.weightClassFor(_rigCharId(pl)) : 'medium';
+        try { wrap.classList.add('fl-weight-' + wcls); } catch (e) { /* cosmetic */ }
+        var built = _buildRigEl(pl, 'climb');
+        wrap.appendChild(built.rig);
         var nm = _el('div', 'fl-name', pl.name);
         wrap.appendChild(nm);
-        // Tap a rival's token to jump onto their platform
+        // Tap a rival's rig to jump onto their platform
         // (see _onPlayerTap).
         wrap.addEventListener('pointerdown', function (ev) {
           try {
@@ -119604,11 +120147,15 @@ var FLGame = (function () {
           } catch (e) { /* never throw */ }
         });
         course.appendChild(wrap);
-        _playerEls[pl.id] = { wrap: wrap, token: token, name: nm };
+        _playerEls[pl.id] = { wrap: wrap, rig: built.rig, sprite: built.sprite, cos: built.cos, name: nm, charId: built.charId };
         // M4: swap the letter token for the anime portrait
         // (neutral in play; determined/defeated follow in _sync).
-        _tokenExprCache[pl.id] = 'neutral';
-        _setToken(pl, 'neutral');
+        // /* LAVA-ANIM */ poses carry the state now: climb in
+        // play, jump on the arc, slip on a shove/fall, celebrate
+        // on a win — see _sync.
+        _poseCache[pl.id] = 'climb';
+        _applyCosmeticsToPlayer(pl);
+        _setPose(pl, 'climb');
       })(_state.players[j]);
     }
   }
@@ -119678,9 +120225,17 @@ var FLGame = (function () {
       var course = doc.getElementById('fl-course');
       if (!course) return;
       var puff = _el('div', 'fl-puff');
-      // M4: equipped jump trail recolors the landing puff.
-      if (_equippedTrail) {
-        try { puff.classList.add('fl-trail-' + _equippedTrail.replace('trail-', '')); } catch (e) { /* cosmetic */ }
+      // /* LAVA-ANIM */ the equipped ember-puff effect draws the
+      // art puff under the feet on landing; otherwise the plain
+      // CSS puff. Other effects are momentary elsewhere (sparkles
+      // / glow on a win, bubbles while chilled).
+      if (_equipped.effect === 'fx-ember-puff') {
+        var A = _animModule();
+        var url = A ? A.cosmeticUrl('fx-ember-puff') : null;
+        if (url) {
+          puff.classList.add('fl-puff-fx');
+          puff.style.backgroundImage = 'url("' + url + '")';
+        }
       }
       puff.style.left = x + 'px';
       puff.style.top = y + 'px';
@@ -119775,6 +120330,30 @@ var FLGame = (function () {
             return _escapeHtml(l);
           }).join('<br>');
         }
+        // /* LAVA-ANIM */ results hero: the winner's celebrate-
+        // pose rig (with the human's equipped cosmetics when the
+        // human won), so the shop items show on the results
+        // screen too. Rebuilt every race-over (the old hero is
+        // removed first); win effects show, landing/chill
+        // effects stay hidden.
+        try {
+          var moEl = doc.getElementById('fl-match-over');
+          if (moEl) {
+            var oldHero = doc.getElementById('fl-match-hero');
+            if (oldHero && oldHero.parentNode) oldHero.parentNode.removeChild(oldHero);
+            if (mw) {
+              var hero = _el('div', 'fl-match-hero');
+              hero.id = 'fl-match-hero';
+              var heroBuilt = _buildRigEl(mw, 'celebrate');
+              _fillRigCosmetics(heroBuilt, _cosmeticsFor(mw), true);
+              var heroScale = _el('div', 'fl-rig-scale2');
+              heroScale.appendChild(heroBuilt.rig);
+              hero.appendChild(heroScale);
+              hero.appendChild(_el('div', 'fl-hero-name', mw.name));
+              if (mt && mt.parentNode) mt.parentNode.insertBefore(hero, mt);
+            }
+          }
+        } catch (e3) { /* cosmetic */ }
         showScreen('race-over');
         var wonFlag = (_mode === 'endless')
           ? !!(_endlessResult && _endlessResult.newBest)
@@ -120103,6 +120682,24 @@ var FLGame = (function () {
     _syncBackdrop(st);
     _syncHazards(st);
 
+    // /* LAVA-ANIM */ shove detection: a new 'got shoved' event
+    // puts that racer in the slip pose for 600ms. (Events are
+    // capped and shift; a scan cursor past the end just skips.)
+    if (st.events) {
+      if (_eventScanIdx > st.events.length) _eventScanIdx = st.events.length;
+      for (var ei = _eventScanIdx; ei < st.events.length; ei++) {
+        var ev = st.events[ei];
+        if (ev && typeof ev.text === 'string' && ev.text.indexOf('got shoved') >= 0) {
+          for (var si2 = 0; si2 < st.players.length; si2++) {
+            if (ev.text.indexOf(st.players[si2].name) === 0) {
+              _slipUntil[st.players[si2].id] = st.timeMs + 600;
+            }
+          }
+        }
+      }
+      _eventScanIdx = st.events.length;
+    }
+
     // Players: positions (arc interpolation while jumping) + states.
     for (var qi = 0; qi < st.players.length; qi++) {
       (function (pl) {
@@ -120142,21 +120739,51 @@ var FLGame = (function () {
         els.wrap.style.left = px.toFixed(2) + 'px';
         els.wrap.style.top = py.toFixed(2) + 'px';
         var jumping = !!pl.jumping;
+        var chilled = st.timeMs < (pl.chillUntil || 0);
         try {
           els.wrap.classList.toggle('fl-jumping', jumping);
           els.wrap.classList.toggle('fl-frozen', st.timeMs < pl.frozenUntil);
+          els.wrap.classList.toggle('fl-chilled', chilled);
           els.wrap.classList.toggle('fl-eliminated', !pl.alive);
         } catch (e) { /* cosmetic */ }
-        // M4: portrait expressions — neutral in play, determined
-        // on a round/match win, defeated on elimination. Guarded:
-        // the token's innerHTML is only rebuilt when the
-        // expression actually changes.
-        var expr = !pl.alive ? 'defeated'
-          : ((st.phase !== 'playing' && st.winnerId === pl.id)
-            ? 'determined' : 'neutral');
-        if (_tokenExprCache[pl.id] !== expr) {
-          _tokenExprCache[pl.id] = expr;
-          _setToken(pl, expr);
+        // /* LAVA-ANIM */ pose carries the state now (no more
+        // neutral/determined/defeated portrait swaps): climb in
+        // play, jump on the arc, slip on a shove/stun/fall,
+        // celebrate for the winner at race-over or for 600ms on
+        // a checkpoint. Guarded: the sprite src only changes
+        // when the pose actually changes.
+        var A = _animModule();
+        if (A) {
+          var pose = A.poseForState({
+            alive: pl.alive,
+            jumping: jumping,
+            frozenUntil: pl.frozenUntil || 0,
+            slipUntil: _slipUntil[pl.id] || 0,
+            celebrateUntil: _celebrateUntil[pl.id] || 0,
+            winner: st.winnerId === pl.id,
+            phase: st.phase,
+            timeMs: st.timeMs
+          });
+          _setPose(pl, pose);
+          // Momentary effects: sparkles/glow ring show only on a
+          // win/celebrate; bubbles show while chilled or for 600ms
+          // after a checkpoint. Never left on.
+          var effId = (pl.id === 0) ? _equipped.effect : null;
+          if (effId && els.cos) {
+            var meta = A.cosmetic(effId);
+            var showFx = false;
+            if (meta) {
+              if (meta.momentary === 'win') showFx = (pose === 'celebrate');
+              else if (meta.momentary === 'chilled') {
+                showFx = chilled || st.timeMs < (_bubblesUntil[pl.id] || 0);
+              }
+            }
+            var fxEl = (meta && meta.race && meta.race.z <= 1) ? els.cos.effectGlow : els.cos.effect;
+            if (fxEl) {
+              var wantFx = showFx ? '' : 'none';
+              if (fxEl.style.display !== wantFx) fxEl.style.display = wantFx;
+            }
+          }
         }
         // Landing detection: jump just ended, still alive.
         if (_prevJumping[pl.id] && !jumping && pl.alive) {
@@ -120199,6 +120826,10 @@ var FLGame = (function () {
             _prevCheckpoint = pl.checkpointCount;
             _toast('CHECKPOINT — ' + pl.heightM.toFixed(1) + ' m');
             _dispatch('fl:checkpoint', { checkpoint: pl.checkpointCount, heightM: pl.heightM });
+            // /* LAVA-ANIM */ checkpoint flash: celebrate 600ms
+            // (+ bubbles 600ms when the bubbles effect is on).
+            _celebrateUntil[0] = st.timeMs + 600;
+            _bubblesUntil[0] = st.timeMs + 600;
           }
           if (pl.summitReached && !_prevSummit) {
             _prevSummit = true;
@@ -121216,6 +121847,20 @@ var FLGame = (function () {
       }
     } catch (e) { /* listeners are best-effort */ }
     _startLoop();
+    // /* LAVA-ANIM */ pause rig motion while the tab is hidden
+    // (bob/squash animations freeze; the rAF loop already stops).
+    try {
+      var doc0 = _doc();
+      if (doc0 && !_visListenerOn) {
+        _visListenerOn = true;
+        doc0.addEventListener('visibilitychange', function () {
+          try {
+            if (!_root) return;
+            _root.classList.toggle('fl-paused', !!doc0.hidden);
+          } catch (e) { /* cosmetic */ }
+        });
+      }
+    } catch (e2) { /* best-effort */ }
     try {
       if (win) {
         var prior = (win.__FL__ && typeof win.__FL__ === 'object') ? win.__FL__ : {};
@@ -121751,6 +122396,251 @@ var FLPortraits = (function () {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = FLPortraits;
 if (typeof window !== 'undefined') window.FLPortraits = FLPortraits;
+</script>
+<script>
+// source: fl-anim.js
+// FLAnim — Floor Is Lava animation rig + cosmetics compositing data
+// (LAVA-ANIM, Nov 28, 2026).
+//
+// The race token is gone: every racer is a full-body anime chibi
+// (assets/lava/characters/<id>-<pose>.webp, 4 poses x 30 characters)
+// standing 44px tall with its feet on the platform. This module owns
+// ONLY the rig data: pose URLs, weight classes, pose-for-state
+// mapping, and the per-item compositing anchors from RIG.md §6.
+// FLGame owns the DOM; FLEngine owns every rule. Nothing here
+// changes a rule, a timing, or an earn rate.
+//
+// Anchors: race anchors are exact px inside the 46x48 rig box at
+// 1.0 arena scale (RIG.md §6, render-proofed); picker anchors are
+// px inside the 120x150 bust card. Beanie/headband picker anchors
+// and picker sparkles/glow-ring were ESTIMATED in RIG.md — Worker 2
+// proofed them in the browser smoke (see STATUS.md) and the
+// corrected numbers below are the proofed ones.
+//
+// UMD: global FLAnim + module.exports. No DOM at load; preloadFor
+// touches Image only in a browser, and only for the characters in
+// a match (<=4 x 4 poses) — never all 120 files.
+
+var FLAnim = (function () {
+  'use strict';
+
+  var CHAR_BASE = 'assets/lava/characters/';
+  var COS_BASE = 'assets/lava/cosmetics/';
+  var POSES = ['climb', 'jump', 'slip', 'celebrate'];
+
+  var CHAR_IDS = [
+    'pip', 'momo', 'sable', 'kaito', 'yuki', 'rin',
+    'male-ash', 'male-brook', 'male-cedar', 'male-gabe', 'male-jude',
+    'male-kai', 'male-nico', 'male-rex', 'male-luca', 'male-arlo',
+    'male-zane', 'male-liam',
+    'female-ivy', 'female-lark', 'female-maren', 'female-belle',
+    'female-flora', 'female-iris', 'female-grace', 'female-hazel',
+    'female-luna', 'female-sara', 'female-mika', 'female-yuna'
+  ];
+
+  // Weight classes (RIG.md §5) — visual only: squash on jump,
+  // settle time, idle bob amplitude/period, landing dip, and the
+  // LIGHT-only +2px jump lift (applied as a CSS translate on the
+  // sprite while jumping; the engine arc is untouched).
+  var WEIGHTS = {
+    heavy: { squash: 0.78, settleMs: 260, bobPx: 1.5, bobMs: 420, dipPx: 3, liftPx: 0 },
+    medium: { squash: 0.85, settleMs: 180, bobPx: 2, bobMs: 340, dipPx: 2, liftPx: 0 },
+    light: { squash: 0.92, settleMs: 120, bobPx: 2.5, bobMs: 260, dipPx: 1, liftPx: 2 }
+  };
+  var HEAVY = ['sable', 'kaito', 'male-cedar', 'male-rex', 'male-zane'];
+  var LIGHT = ['pip', 'momo', 'rin', 'male-kai', 'female-lark', 'female-luna',
+    'female-mika', 'female-yuna'];
+
+  // Cosmetics (RIG.md §6). race: {w, top, z, ml?} in px inside the
+  // 46x48 rig box, or null when the item is cut from the race.
+  // picker: {w, top} in px inside the 120x150 bust card, or null
+  // when the item has no seat on a bust. momentary: when the effect
+  // shows ('landing' | 'win' | 'chilled' | null = always while
+  // equipped). raceVisible/pickerVisible are derived from the
+  // anchors (null anchor = invisible in that context) and are
+  // exposed so the shop can say so honestly.
+  var COSMETICS = {
+    'hat-lava-crown': { file: 'hat-lava-crown.webp', slot: 'hat',
+      race: { w: 32, top: -2, z: 7 }, picker: { w: 66, top: 0 }, momentary: null },
+    'hat-wizard': { file: 'hat-wizard.webp', slot: 'hat',
+      race: { w: 30, top: -12, z: 7 }, picker: { w: 62, top: -8 }, momentary: null },
+    'hat-beanie': { file: 'hat-beanie.webp', slot: 'hat',
+      race: { w: 28, top: -4, z: 7 }, picker: { w: 66, top: -2 }, momentary: null },
+    'hat-headband': { file: 'hat-headband.webp', slot: 'hat',
+      race: { w: 28, top: 4, z: 7 }, picker: { w: 64, top: 28 }, momentary: null },
+    'acc-star-shades': { file: 'acc-star-shades.webp', slot: 'face',
+      race: { w: 26, top: 8, z: 8 }, picker: { w: 70, top: 52 }, momentary: null },
+    'acc-goggles': { file: 'acc-goggles.webp', slot: 'face',
+      race: { w: 26, top: 8, z: 8 }, picker: { w: 72, top: 52 }, momentary: null },
+    'outfit-ember-cape': { file: 'outfit-ember-cape.webp', slot: 'outfit',
+      race: { w: 40, top: 6, z: 2 }, picker: { w: 120, top: 100 }, momentary: null },
+    'outfit-frost-jacket': { file: 'outfit-frost-jacket.webp', slot: 'outfit',
+      race: null, picker: { w: 120, top: 96 }, momentary: null },
+    'outfit-golden-trim': { file: 'outfit-golden-trim.webp', slot: 'outfit',
+      race: { w: 34, top: 14, z: 6 }, picker: { w: 120, top: 100 }, momentary: null },
+    'outfit-harness': { file: 'outfit-harness.webp', slot: 'outfit',
+      race: { w: 30, top: 13, z: 6 }, picker: { w: 90, top: 100 }, momentary: null },
+    // Scarf: outfit slot (a neck/shoulder garment, worn with the
+    // outfit). Picker/results only — at race scale the loop covers
+    // the whole torso (RIG.md §6.1); the neck-band retry also
+    // failed and was deleted. It shares the outfit slot, so
+    // equipping it unequips a jacket/cape/trim/harness.
+    'acc-scarf': { file: 'acc-scarf.webp', slot: 'outfit',
+      race: null, picker: { w: 100, top: 102 }, momentary: null },
+    // Backpack: race only — a full pack has nowhere to sit on a
+    // shoulders-up bust (RIG.md §6.1).
+    'acc-backpack': { file: 'acc-backpack.webp', slot: 'back',
+      race: { w: 20, top: 16, z: 3, ml: -14 }, picker: null, momentary: null },
+    'fx-ember-puff': { file: 'fx-ember-puff.webp', slot: 'effect',
+      race: { w: 30, top: 40, z: 4 }, picker: null, momentary: 'landing' },
+    'fx-sparkles': { file: 'fx-sparkles.webp', slot: 'effect',
+      race: { w: 30, top: -12, z: 9 }, picker: { w: 60, top: -6 }, momentary: 'win' },
+    'fx-glow-ring': { file: 'fx-glow-ring.webp', slot: 'effect',
+      race: { w: 52, top: -4, z: 1 }, picker: { w: 130, top: -4 }, momentary: 'win' },
+    'fx-bubbles': { file: 'fx-bubbles.webp', slot: 'effect',
+      race: { w: 18, top: -4, z: 9, ml: 12 }, picker: null, momentary: 'chilled' }
+  };
+
+  function _clone(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function _canonicalId(id) {
+    if (typeof id !== 'string') return null;
+    var want = id.replace(/^\s+|\s+$/g, '').toLowerCase();
+    if (!want) return null;
+    return CHAR_IDS.indexOf(want) >= 0 ? want : null;
+  }
+
+  function _normPose(pose) {
+    if (typeof pose !== 'string') return 'climb';
+    var want = pose.replace(/^\s+|\s+$/g, '').toLowerCase();
+    return POSES.indexOf(want) >= 0 ? want : 'climb';
+  }
+
+  function charIds() { return CHAR_IDS.slice(); }
+
+  function poses() { return POSES.slice(); }
+
+  function hasCharacter(id) { return _canonicalId(id) !== null; }
+
+  // Asset URL for a character + pose, or null for an unknown id.
+  // Pose defaults to climb for anything unknown.
+  function poseUrl(id, pose) {
+    var canonical = _canonicalId(id);
+    if (!canonical) return null;
+    return CHAR_BASE + canonical + '-' + _normPose(pose) + '.webp';
+  }
+
+  function weightClassFor(id) {
+    var canonical = _canonicalId(id);
+    if (!canonical) return 'medium';
+    if (HEAVY.indexOf(canonical) >= 0) return 'heavy';
+    if (LIGHT.indexOf(canonical) >= 0) return 'light';
+    return 'medium';
+  }
+
+  // Defensive copy of one weight class's numbers.
+  function weightFor(id) {
+    return _clone(WEIGHTS[weightClassFor(id)]);
+  }
+
+  function weightClasses() { return _clone(WEIGHTS); }
+
+  // Pose for a racer's state (pure; FLGame feeds it engine state).
+  // s: {alive, jumping, frozenUntil, slipUntil, celebrateUntil,
+  //     winner, phase, timeMs}. Priority: defeated > jumping >
+  // stunned/shoved > celebrate > climb. A winner celebrates at
+  // race-over; a checkpoint flash sets celebrateUntil (600ms).
+  function poseForState(s) {
+    s = s || {};
+    var t = (typeof s.timeMs === 'number' && isFinite(s.timeMs)) ? s.timeMs : 0;
+    if (s.alive === false) return 'slip';
+    if (s.jumping) return 'jump';
+    if (typeof s.frozenUntil === 'number' && t < s.frozenUntil) return 'slip';
+    if (typeof s.slipUntil === 'number' && t < s.slipUntil) return 'slip';
+    if (s.winner && s.phase && s.phase !== 'playing') return 'celebrate';
+    if (typeof s.celebrateUntil === 'number' && t < s.celebrateUntil) return 'celebrate';
+    return 'climb';
+  }
+
+  // Cosmetic metadata (defensive copy) or null for an unknown id.
+  function cosmetic(id) {
+    if (typeof id !== 'string') return null;
+    if (!Object.prototype.hasOwnProperty.call(COSMETICS, id)) return null;
+    var c = _clone(COSMETICS[id]);
+    c.id = id;
+    c.url = COS_BASE + c.file;
+    c.raceVisible = !!c.race;
+    c.pickerVisible = !!c.picker;
+    return c;
+  }
+
+  function cosmeticIds() { return Object.keys(COSMETICS); }
+
+  function cosmeticUrl(id) {
+    var c = cosmetic(id);
+    return c ? c.url : null;
+  }
+
+  // Anchor for an item in a context ('race' | 'picker'), or null
+  // when the item does not render there. Defensive copy.
+  function anchorFor(id, ctx) {
+    var c = cosmetic(id);
+    if (!c) return null;
+    if (ctx === 'picker') return c.picker ? _clone(c.picker) : null;
+    return c.race ? _clone(c.race) : null;
+  }
+
+  // Preload the 4 poses for each character id in a match (<=4
+  // characters). Browser only; a no-op in node. Never preloads
+  // the whole 120-file set.
+  function preloadFor(ids) {
+    try {
+      if (typeof Image === 'undefined') return 0;
+      if (!Array.isArray(ids)) return 0;
+      var n = 0;
+      for (var i = 0; i < ids.length; i++) {
+        var canonical = _canonicalId(ids[i]);
+        if (!canonical) continue;
+        for (var p = 0; p < POSES.length; p++) {
+          var img = new Image();
+          img.src = poseUrl(canonical, POSES[p]);
+          n++;
+        }
+      }
+      return n;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  return {
+    CHAR_BASE: CHAR_BASE,
+    COS_BASE: COS_BASE,
+    charIds: charIds,
+    poses: poses,
+    hasCharacter: hasCharacter,
+    poseUrl: poseUrl,
+    weightClassFor: weightClassFor,
+    weightFor: weightFor,
+    weightClasses: weightClasses,
+    poseForState: poseForState,
+    cosmetic: cosmetic,
+    cosmeticIds: cosmeticIds,
+    cosmeticUrl: cosmeticUrl,
+    anchorFor: anchorFor,
+    preloadFor: preloadFor
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = FLAnim;
+if (typeof window !== 'undefined' && window) {
+  try { window.FLAnim = FLAnim; } catch (e) { /* best-effort */ }
+}
+if (typeof globalThis !== 'undefined') {
+  try { globalThis.FLAnim = FLAnim; } catch (e) { /* best-effort */ }
+}
 </script>
 <script>
 // source: fl-wire.js
