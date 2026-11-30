@@ -107076,9 +107076,12 @@ var MRGame = (function () {
   }
 
   /* Normalized world view: {id, name, gradeLabel, story, palette,
-     bossName, bossId, spellId (effect), spellDefId, backdropKey,
-     bossIntro, skills: [{id, label}]}. MRData is the source of
-     truth; the fallback table mirrors it. */
+     bossName, bossId, spellId (effect), spellName, spellDefId,
+     backdropKey, bossIntro, skills: [{id, label}]}. MRData is the
+     source of truth; the fallback table mirrors it. spellName is
+     the display name of the world's spell (M3: the Story Map read
+     world.spellName, which no builder ever set, so every card
+     rendered "Spell: undefined"). */
   function _worlds() {
     var d = _data();
     if (d && Array.isArray(d.WORLDS) && d.WORLDS.length === 6) {
@@ -107100,6 +107103,7 @@ var MRGame = (function () {
           bossName: boss ? boss.name : fb.bossName,
           bossId: String(w.bossId || fb.bossId),
           spellId: spell ? spell.effect : fb.spellId,
+          spellName: spell ? spell.name : _spellByEffect(fb.spellId).name,
           spellDefId: String(w.spellId || ''),
           backdropKey: _backdropKey(w.id),
           bossIntro: boss ? boss.storyBefore : fb.bossIntro,
@@ -107115,7 +107119,8 @@ var MRGame = (function () {
       return {
         id: w.id, name: w.name, gradeLabel: w.gradeLabel, story: w.story,
         palette: null, bossName: w.bossName, bossId: w.bossId,
-        spellId: w.spellId, spellDefId: 'spell-' + w.spellId,
+        spellId: w.spellId, spellName: _spellByEffect(w.spellId).name,
+        spellDefId: 'spell-' + w.spellId,
         backdropKey: w.backdropKey, bossIntro: w.bossIntro, bossStoryAfter: '',
         skills: w.skills.map(function (sid) {
           return { id: sid, label: FALLBACK_SKILL_NAMES[sid] || sid };
@@ -110568,6 +110573,20 @@ var MRGame = (function () {
   function render() {
     var ui = _uiMod();
     if (!_root || !ui) return;
+    /* M1 defense: if the hero-name input is focused, a rebuild must
+       never drop its focus or the text typed so far. Capture the
+       live value + selection now; restore them on the rebuilt node
+       below. (The Snake keydown guard + refreshToggles fix close
+       the proven triggers; this keeps any other render path safe.) */
+    var focusVal = null, selStart = null, selEnd = null;
+    try {
+      var ae = (typeof document !== 'undefined' && document) ? document.activeElement : null;
+      if (ae && ae.id === 'mr-hero-name' && _root.contains(ae)) {
+        focusVal = ae.value;
+        selStart = ae.selectionStart;
+        selEnd = ae.selectionEnd;
+      }
+    } catch (e) { /* focus capture is best-effort */ }
     try {
       ui.clear(_root);
       var vm = _buildVm();
@@ -110577,6 +110596,19 @@ var MRGame = (function () {
       if (sheetEl) {
         _root.appendChild(sheetEl);
         if (vm.sheet === 'scratch') _wireScratch();
+      }
+      if (focusVal !== null) {
+        try {
+          var ni = _root.querySelector('#mr-hero-name');
+          if (ni) {
+            if (ni.value !== focusVal) ni.value = focusVal;
+            _draftName = focusVal;
+            ni.focus();
+            if (selStart !== null && ni.setSelectionRange) {
+              try { ni.setSelectionRange(selStart, selEnd); } catch (e2) { /* ignore */ }
+            }
+          }
+        } catch (e) { /* focus restore is best-effort */ }
       }
     } catch (e) {
       try {
@@ -111144,7 +111176,27 @@ var MRGame = (function () {
   }
 
   function refreshToggles() {
-    render();
+    /* Re-mark the music/sound toggle buttons in place. A full
+       render() here rebuilds the active screen — destroying a
+       focused input mid-typing (M1: the hero name field) whenever
+       any settings change arrives (e.g. Snake's 'm' mute toggle
+       dispatching bz:settings-changed). Toggle rows are the only
+       thing this hook exists to update, so update only them. */
+    try {
+      if (!_root || typeof _root.querySelectorAll !== 'function') return;
+      var musicOn = _musicOn();
+      var soundOn = _soundOn();
+      var nodes = _root.querySelectorAll('[data-action="toggle-music"]');
+      for (var i = 0; i < nodes.length; i++) {
+        nodes[i].textContent = musicOn ? 'Music: On' : 'Music: Off';
+        nodes[i].setAttribute('aria-pressed', musicOn ? 'true' : 'false');
+      }
+      nodes = _root.querySelectorAll('[data-action="toggle-sound"]');
+      for (var j = 0; j < nodes.length; j++) {
+        nodes[j].textContent = soundOn ? 'Sound: On' : 'Sound: Off';
+        nodes[j].setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+      }
+    } catch (e) { /* re-marking must never throw */ }
   }
 
   var api = {
@@ -148019,6 +148071,20 @@ var _uiBound=false;
 function bindUi(){
 if(_uiBound)return;_uiBound=true;
 document.addEventListener('keydown',function(e){
+/* M1 (Nov 25, 2026): this listener is document-global and bound once
+   at boot, so without guards it steals keys from every other app.
+   WASD/arrows were preventDefaulted inside text fields (the Math
+   Realms hero-name field lost 'a'/'d'/'w'/'s'), 'm' toggled Snake's
+   mute — which dispatches bz:settings-changed and makes Math Realms
+   rebuild its screen, dropping the focused input entirely ("Milo"
+   typed to nothing). Two guards, same pattern as Blockfall's
+   _onKeyDown visibility guard: ignore keys typed into an editable
+   field, and ignore keys while Snake's section is not the open app
+   (the shell marks it with the 'active' class). */
+var _t=e.target;
+if(_t&&(_t.tagName==='INPUT'||_t.tagName==='TEXTAREA'||_t.tagName==='SELECT'||_t.isContentEditable))return;
+var _sec=null;try{_sec=document.getElementById('app-snake');}catch(_e){}
+if(_sec&&_sec.classList&&typeof _sec.classList.contains==='function'&&!_sec.classList.contains('active'))return;
 var k=e.key;
 if(KEYD[k]){e.preventDefault();queueDir(KEYD[k][0],KEYD[k][1]);}
 else if(k==='Enter'){if(state==='over')newRun();else if(state==='menu')play();}
@@ -156969,6 +157035,21 @@ var FeatherGame = (function () {
         if (typeof window !== 'undefined' && window.addEventListener) {
           window.addEventListener('keydown', function (ev) {
             try {
+              /* Cross-game key guard (M1 family): this handler is
+                 window-global and FF's mount stays connected while
+                 other apps are open, so without guards every 'm'/'p'
+                 press site-wide toggled FF mute/pause (proven: typing
+                 'Milo' in Math Realms flipped the shared sound via
+                 AUDIO.setSound -> bz:settings-changed -> Snake
+                 syncAudio). Ignore keys typed into editable fields,
+                 and ignore all keys while FF is not the open app
+                 (the shell marks the open app's section 'active').
+                 If the section is missing, behave as before. */
+              var _t = ev.target;
+              if (_t && (_t.tagName === 'INPUT' || _t.tagName === 'TEXTAREA' || _t.tagName === 'SELECT' || _t.isContentEditable)) return;
+              var _sec = null;
+              try { _sec = document.getElementById('app-featherflight'); } catch (_e) {}
+              if (_sec && _sec.classList && !_sec.classList.contains('active')) return;
               if (!mount || !mount.isConnected) return;
               var k = ev.key || '';
               if (k === ' ' || k === 'ArrowUp') {
