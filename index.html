@@ -988,6 +988,13 @@ body {
   color: rgba(255, 255, 255, 0.75);
 }
 
+.ph-home-footer-title a {
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 7px 2px;
+}
+
 .ph-home-footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -20922,14 +20929,6 @@ button.mr-setup-preview:focus-visible {
             <span class="ph-icon-label">Tic-Tac-Toe</span>
           </button>
           <!-- /TIC-TAC-TOE -->
-          <button type="button" class="ph-app-icon" data-app="about" aria-label="About">
-            <span class="ph-icon ph-icon-about" aria-hidden="true"><span class="ph-about-mark">i</span></span>
-            <span class="ph-icon-label">About</span>
-          </button>
-          <button type="button" class="ph-app-icon" data-app="settings" aria-label="Settings">
-            <span class="ph-icon ph-icon-sliders" aria-hidden="true"><span class="ph-slider-stack"><span class="ph-slider-row"><i></i></span><span class="ph-slider-row"><i></i></span><span class="ph-slider-row"><i></i></span></span></span>
-            <span class="ph-icon-label">Settings</span>
-          </button>
         </div>
         <!-- HOME AD BANNER (Nov 21, 2026): slim strip at the bottom of the
              HOME screen only, pinned 44px above the bottom (the kept
@@ -20962,7 +20961,7 @@ button.mr-setup-preview:focus-visible {
              opens the in-app panel via PhoneShell.openApp('settings')
              (see onHomeClick in shell.js). -->
         <footer id="ph-home-footer" class="ph-home-footer" aria-label="Site links">
-          <p class="ph-home-footer-title">Game Guides</p>
+          <p class="ph-home-footer-title"><a href="/games/">Game Guides</a></p>
           <nav class="ph-home-footer-links" aria-label="Game guides">
             <a href="/games/block-zen.html">Block Zen</a>
             <a href="/games/virtual-pet.html">Virtual Pet</a>
@@ -21450,10 +21449,12 @@ if (typeof window !== 'undefined') {
   /* The player name lives in the shared settings store; the shell only
      reads it to render the lock screen, never writes it. */
   var SETTINGS_KEY = 'jmf-phone-settings-v1';
-  /* Default home order: every icon alphabetical by display name
-     (case-insensitive), games and utilities in one list. This list must
-     match what sortHomeAlphabetical computes from the registered titles. */
-  var DEFAULT_HOME_ORDER = ['about', 'angrymonkeys', 'blockzen', 'blockfall', 'chess', 'chessquest', 'embermath', 'featherflight', 'lava', 'invesim', 'kindlekeep', 'chickenchasers', 'settings', 'snake', 'solitaire', 'tictactoe', 'virtualpet', 'wordquest'];
+  /* Default home order: the 20 game icons, alphabetical by display name
+     (case-insensitive). About and Settings have no tiles (Nov 29, 2026):
+     About is reached from the footer link, Settings from the footer
+     button. This list must match what sortHomeAlphabetical computes from
+     the registered titles. */
+  var DEFAULT_HOME_ORDER = ['angrymonkeys', 'blockzen', 'blockfall', 'chess', 'chessquest', 'embermath', 'featherflight', 'lava', 'invesim', 'kindlekeep', 'chickenchasers', 'snake', 'solitaire', 'tictactoe', 'virtualpet', 'wordquest'];
   /* The pre-alphabetical default (games first, then utilities). A stored
      order identical to this list means the player never reorganized. */
   var LEGACY_DEFAULT_HOME_ORDER = ['angrymonkeys', 'blockfall', 'blockzen', 'chess', 'chessquest', 'invesim', 'kindlekeep', 'solitaire', 'about', 'settings'];
@@ -23010,7 +23011,18 @@ if (typeof window !== 'undefined') {
       saveHomeOrder(finalOrder);
       return finalOrder;
     }
-    return applyHomeOrder(resolveHomeOrder(stored, known));
+    /* Self-heal (Nov 29, 2026): persist the resolved order when it differs
+       from what was stored — stale ids (e.g. about/settings, whose tiles
+       were removed) are dropped by resolveHomeOrder, and newly added apps
+       are inserted alphabetically. A deliberate stored order resolves to
+       itself, so nothing is rewritten for players who arranged their
+       icons; the stored order just never keeps referencing icons that no
+       longer exist. */
+    var resolved = resolveHomeOrder(stored, known);
+    var applied2 = applyHomeOrder(resolved);
+    var finalOrder2 = applied2.length ? applied2 : resolved;
+    if (!sameIdOrder(stored, finalOrder2)) saveHomeOrder(finalOrder2);
+    return finalOrder2;
   }
 
   function setHomeOrder(order) {
