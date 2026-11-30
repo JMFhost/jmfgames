@@ -127,30 +127,60 @@ body {
   pointer-events: none;
 }
 
+/* ---------- Status-bar center cluster ---------- */
+
+/* CENTER CLUSTER (Nov 29, 2026 — Jesse: the Music and Sound toggle
+   buttons become icons next to the home button in the top status
+   bar). Absolutely centered in the bar, so the home button — the
+   middle item — stays exactly centered; the music icon sits left of
+   it, the sound icon right of it. The cluster spans 132px (3×36px +
+   2×12px gaps) inside the bar's own 48px height (centered at 24px:
+   spans 6px-42px) and never covers game titles or HUD. The 12px gaps
+   give the three buttons breathing room and push the resolve boundary
+   to the gap midpoints (6px from each button), so a tap aimed at
+   music/sound must miss by ~24px toward home before it can resolve
+   to home. There is no true dead zone between adjacent buttons —
+   Chromium touch adjustment resolves a tap within ~10px of a button
+   onto the nearest one (probed: the whole gap resolves to one button
+   or the other, boundary at the midpoint). Taps >=12px outside the
+   cluster do fall through to the game below. The bar is
+   pointer-events: none, so the cluster re-enables nothing itself —
+   each button re-enables pointer events for itself only, exactly
+   like the home button did before. While locked the whole bar is
+   covered by #ph-lock (z-index 50) and the buttons are JS-guarded
+   (see shell.js), so the cluster is inert behind the lock. */
+#ph-status-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
 /* ---------- Status-bar home button ---------- */
 
 /* HOME BUTTON (Nov 28, 2026 — Jesse: the D-pad sits directly above the
    old 44px bottom home-indicator strip, and taps near the D-pad's
    bottom edge kept exiting to home; the strip is removed and home
    lives here instead, centered between the clock and the signal /
-   battery icons, on every screen including home). Absolute centering
-   (left 50% + translateX) keeps it truly centered regardless of the
-   clock/icons widths. 36x36px tap target, 20x20 house glyph (Material
-   "home" path, viewBox 24) in currentColor white with a drop-shadow
-   matching the bar's text-shadow, so it reads as part of the status
-   bar. The button sits inside the bar's own 48px height (centered at
-   24px: spans 6px-42px) and never covers game titles or HUD. The bar
-   is pointer-events: none, so the button re-enables them for itself
-   only. Tapping it while already home is a no-op (goHome is
-   idempotent); while locked it is inert (see shell.js — the lock
-   screen at z-index 50 also covers it physically). */
+   battery icons, on every screen including home). Nov 29, 2026: the
+   button is now the middle item of #ph-status-center (music left,
+   sound right), so its absolute centering moved to the cluster — the
+   button itself is a plain 36x36px flex item. 20x20 house glyph
+   (Material "home" path, viewBox 24) in currentColor white with a
+   drop-shadow matching the bar's text-shadow, so it reads as part of
+   the status bar. The bar is pointer-events: none, so the button
+   re-enables them for itself only. Tapping it while already home is
+   a no-op (goHome is idempotent); while locked it is inert (see
+   shell.js — the lock screen at z-index 50 also covers it
+   physically). */
 #ph-status-home {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   width: 36px;
   height: 36px;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -170,6 +200,60 @@ body {
 
 #ph-status-home:active {
   opacity: 0.7;
+}
+
+/* ---------- Status-bar Music/Sound icon buttons ---------- */
+
+/* STATUS AUDIO ICONS (Nov 29, 2026 — Jesse: the Music and Sound toggle
+   buttons become icons next to the home button). Same 36x36px size
+   family and same clean look as the home button: transparent
+   background, white currentColor, 20x20 inline SVG glyph (music note
+   / speaker), same drop-shadow, pointer-events re-enabled for the
+   button only. ON state: full white icon. OFF state: dimmed to 45%
+   opacity AND a diagonal slash across the glyph (the .ph-audio-slash
+   path inside the SVG, shown only when the button lacks .on), so ON
+   vs OFF reads instantly at phone size. The class is driven by
+   shell.js from the same persisted settings as the Settings rows
+   and the games' header toggles. */
+.ph-status-audio-btn {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ph-status-audio-btn svg {
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+.ph-status-audio-btn:active {
+  opacity: 0.7;
+}
+
+.ph-status-audio-btn:not(.on) {
+  opacity: 0.45;
+}
+
+.ph-audio-slash {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.ph-status-audio-btn:not(.on) .ph-audio-slash {
+  display: block;
 }
 
 .ph-status-icons {
@@ -21314,15 +21398,33 @@ button.mr-setup-preview:focus-visible {
     <div id="ph-screen">
       <div id="ph-statusbar">
         <span id="ph-status-clock"></span>
-        <!-- HOME BUTTON (Nov 28, 2026): moved here from the bottom
-             home strip (removed) — Jesse kept exiting
-             mid-game because the D-pad sits directly above the old
-             44px bottom strip. The button is centered between the
-             clock and the signal/battery icons (see shell.css
-             #ph-status-home) and shows on every screen, home included. -->
-        <button id="ph-status-home" type="button" aria-label="Home">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-        </button>
+        <!-- STATUS-BAR CENTER CLUSTER (Nov 29, 2026 — Jesse: turn the
+             Music and Sound toggle buttons into icons next to the home
+             button in the top status bar). The cluster is absolutely
+             centered in the bar (home stays exactly centered; the music
+             icon sits left of it, the sound icon right of it) inside
+             the bar's own 48px height — no added overlap, no game
+             titles/HUD covered. The two audio buttons are inline SVG
+             (music note / speaker); OFF shows a slash + dimming (see
+             shell.css). Shows on every screen, home included; inert
+             while locked, exactly like the home button (see shell.js). -->
+        <div id="ph-status-center">
+          <button id="ph-status-music" class="ph-status-audio-btn on" type="button" role="switch" aria-checked="true" aria-label="Music" data-ph-audio-toggle="music">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/><path class="ph-audio-slash" d="M4.5 4.5 L19.5 19.5"/></svg>
+          </button>
+          <!-- HOME BUTTON (Nov 28, 2026): moved here from the bottom
+               home strip (removed) — Jesse kept exiting
+               mid-game because the D-pad sits directly above the old
+               44px bottom strip. The button is the middle item of the
+               center cluster (see shell.css #ph-status-center) and
+               shows on every screen, home included. -->
+          <button id="ph-status-home" type="button" aria-label="Home">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          </button>
+          <button id="ph-status-sound" class="ph-status-audio-btn on" type="button" role="switch" aria-checked="true" aria-label="Sound" data-ph-audio-toggle="sound">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/><path class="ph-audio-slash" d="M4.5 4.5 L19.5 19.5"/></svg>
+          </button>
+        </div>
         <span class="ph-status-icons">
           <span class="ph-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <span class="ph-battery" aria-hidden="true"><span class="ph-battery-fill"></span></span>
@@ -21360,7 +21462,6 @@ button.mr-setup-preview:focus-visible {
         </div>
       </div>
       <main id="ph-home">
-        <div id="ph-home-audio" class="ph-home-audio"></div>
         <div class="ph-home-grid">
           <button type="button" class="ph-app-icon" data-app="angrymonkeys" aria-label="Angry Monkeys">
             <span class="ph-icon" style="background:linear-gradient(150deg,#e8912d 0%,#b45a1b 100%)" aria-hidden="true"><svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" focusable="false"><circle cx="10" cy="20" r="7" fill="#6b4423"/><circle cx="10" cy="20" r="3.5" fill="#d9a066"/><circle cx="38" cy="20" r="7" fill="#6b4423"/><circle cx="38" cy="20" r="3.5" fill="#d9a066"/><circle cx="24" cy="26" r="15" fill="#7a4a21"/><ellipse cx="24" cy="28" rx="10" ry="9" fill="#e8b57d"/><circle cx="20" cy="25" r="2" fill="#2b1a0e"/><circle cx="28" cy="25" r="2" fill="#2b1a0e"/><ellipse cx="24" cy="32.5" rx="6" ry="4.5" fill="#f2cf9e"/><ellipse cx="24" cy="30.5" rx="2" ry="1.4" fill="#5d3a17"/><path d="M20 34.5 Q24 37.5 28 34.5" stroke="#5d3a17" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span>
@@ -22283,6 +22384,119 @@ if (typeof window !== 'undefined') {
       return true;
     } catch (e) {
       return false;
+    }
+  }
+
+  /* Status-bar Music/Sound icons (Nov 29, 2026 — Jesse: the Music and
+     Sound toggle buttons become icons next to the home button in the
+     top status bar). The two static buttons in #ph-status-center are
+     wired here with the SAME persisted settings (BZAudio + BZSettings,
+     same save keys) and the SAME two-way live sync
+     ('bz:settings-changed') as the shared injectAudioToggles buttons,
+     so flipping one anywhere (Settings rows, a game's header pills)
+     re-marks these icons and vice versa. ON = full white icon;
+     OFF = dimmed + slash (see shell.css). LOCK GUARD: inert while
+     locked, exactly like the home button — `unlocked` is false until
+     the swipe-up unlock, and the lock screen (z-index 50) also
+     physically covers the bar. Never throws; with no audio module,
+     no document, or no buttons, it quietly does nothing. */
+  function _initStatusAudioToggles() {
+    try {
+      if (typeof document === 'undefined' || !document ||
+          typeof document.getElementById !== 'function') return;
+      var audio = _resolveAudio();
+      var settings = _resolveSettings();
+      var win = _resolveShellWindow();
+      var eventName = 'bz:settings-changed';
+      try {
+        if (settings && typeof settings.SETTINGS_CHANGED_EVENT === 'string') {
+          eventName = settings.SETTINGS_CHANGED_EVENT;
+        }
+      } catch (e) { /* default event name stands */ }
+      function readState(key) {
+        try {
+          if (settings && typeof settings.readSettings === 'function') {
+            var value = settings.readSettings()[key];
+            if (typeof value === 'boolean') return value;
+          }
+        } catch (e) { /* fall through to the audio getter */ }
+        try {
+          if (audio) {
+            if (key === 'music' && typeof audio.isMusicOn === 'function') return !!audio.isMusicOn();
+            if (key === 'sound' && typeof audio.isSoundOn === 'function') return !!audio.isSoundOn();
+          }
+        } catch (e) { /* fall through to the default */ }
+        return true;
+      }
+      function wire(key) {
+        var btn = null;
+        try {
+          btn = document.getElementById(key === 'music' ? 'ph-status-music' : 'ph-status-sound');
+        } catch (e) { btn = null; }
+        if (!btn) return;
+        var setter = key === 'music' ? 'setMusic' : 'setSound';
+        var available = !!(audio && typeof audio[setter] === 'function');
+        function mark(on) {
+          try {
+            if (btn.classList) btn.classList.toggle('on', !!on);
+          } catch (e) { /* silent */ }
+          try { btn.setAttribute('aria-checked', on ? 'true' : 'false'); } catch (e) { /* silent */ }
+        }
+        mark(readState(key));
+        if (!available) {
+          try { btn.disabled = true; } catch (e) { /* silent */ }
+          try { btn.setAttribute('aria-disabled', 'true'); } catch (e) { /* silent */ }
+        }
+        try {
+          if (btn.addEventListener) {
+            btn.addEventListener('click', function () {
+              try {
+                if (!unlocked) return;
+                if (!available) return;
+                // Flip from the stored truth, not a stale closure, so
+                // a missed sync event can never double-flip.
+                var next = !readState(key);
+                try { audio[setter](next); } catch (e) { /* audio failure: still persist */ }
+                try {
+                  if (settings && typeof settings.writeSettings === 'function') {
+                    var patch = {};
+                    patch[key] = next;
+                    settings.writeSettings(patch);
+                  }
+                } catch (e2) { /* persistence failure must not break the button */ }
+                mark(next);
+              } catch (e3) {
+                /* a click handler must never throw */
+              }
+            });
+          }
+        } catch (e) { /* a button without listeners still renders */ }
+        // Two-way live sync: any settings write dispatches the event
+        // and the button re-marks from the stored truth. The listener
+        // self-removes once the button disconnects.
+        try {
+          if (win && typeof win.addEventListener === 'function') {
+            var onSettingsChanged = function () {
+              try {
+                if (typeof btn.isConnected === 'boolean' && !btn.isConnected) {
+                  try {
+                    if (typeof win.removeEventListener === 'function') {
+                      win.removeEventListener(eventName, onSettingsChanged);
+                    }
+                  } catch (e2) { /* silent */ }
+                  return;
+                }
+                mark(readState(key));
+              } catch (e3) { /* never throw */ }
+            };
+            win.addEventListener(eventName, onSettingsChanged);
+          }
+        } catch (e) { /* the button works without the sync listener */ }
+      }
+      wire('music');
+      wire('sound');
+    } catch (e) {
+      /* status-bar audio is best-effort */
     }
   }
 
@@ -24651,9 +24865,13 @@ if (typeof window !== 'undefined') {
     /* Render the home grid in the resolved (stored or default) order. */
     try { renderHomeOrder(); } catch (e) { /* home order is best-effort */ }
 
-    /* Home audio row (Nov 21, 2026): Music/Sound toggles on the app
-       screen, not just in Settings. Same shared toggles as the games. */
-    try { injectAudioToggles($('ph-home-audio'), {}); } catch (e) { /* best-effort */ }
+    /* Status-bar Music/Sound icons (Nov 29, 2026 — Jesse: the toggles
+       moved out of the home-screen row into the top status bar, next
+       to the home button — one pair for every screen, home included.
+       The home row (#ph-home-audio) is removed; the games' header
+       pills and the Settings rows keep working through the same
+       settings and live-sync both ways). */
+    try { _initStatusAudioToggles(); } catch (e) { /* best-effort */ }
 
     /* Home ad banner (Nov 21, 2026): visibility watch for the ad unit
        (empty since the previous network removal Nov 29, 2026; AdSense on
