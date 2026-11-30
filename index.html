@@ -33254,7 +33254,7 @@ var BZSettings = (function () {
       'out. Three drops through and the village burns down. Pick from ' +
       'six mages, fight off attacking monsters as well as the fire ' +
       'rain, and a rare golden drop turns into a cleansing rain that ' +
-      'clears the whole sky. Six difficulty levels from Very Easy to ' +
+      'clears the whole sky. Seven difficulty levels from Baby to ' +
       'Super Hard, all free from the start.'));
     body.appendChild(_el('p', 'bz-about-text',
       'Virtual Pet is a colorful digital pet game built for touch. ' +
@@ -157477,8 +157477,9 @@ var EMData = (function () {
 
   /* Difficulty levels (all free from the start) — they replace the
      old Easy/Medium/Hard picker, and since Nov 27, 2026 they carry
-     difficulty names (Very Easy … Super Hard) instead of grade
-     names. The INTERNAL ids stay kinder/first/second/third/fourth/
+     difficulty names (Baby … Super Hard, with Baby added Nov 30,
+     2026 as the easiest level) instead of grade
+     names. The INTERNAL ids stay baby/kinder/first/second/third/
      fifth on purpose: old saves store those ids and load with the
      right tier selected, no migration needed. fallSpeed is the
      fraction of the field height a drop crosses per second at level
@@ -157495,17 +157496,29 @@ var EMData = (function () {
             a = divisor x quotient (always divides evenly)
      Bands are Jesse's spec (Nov 26, 2026 — the shipped bands were
      wrong), filed under the difficulty names since Nov 27, 2026:
-     Very Easy + 0–20; Easy +/− up to 100; Medium +/− up to 1000;
-     Hard ×/÷ up to 50; Very Hard ×/÷ up to 200; Super Hard all four
-     ops up to 1000. Pacing is deliberately gentle on the big-number
-     difficulties: a 3-digit sum takes longer to work out and type
-     than a 1-digit one, so Medium/Super Hard fall slower and spawn
-     further apart than the old build's faster-is-harder ladder. A
-     drop takes ~0.82 / fallSpeed seconds to cross the field (spawn y
-     0.18 to village y 1.0): Very Easy ~18s, Easy ~16s, Medium ~16s,
-     Hard ~14s, Very Hard ~13s, Super Hard ~12s at level 1 — enough
-     to solve even a 4-digit answer. */
+     Baby +/− 0–20 (Nov 30, 2026 — the easiest level, for the
+     youngest players); Very Easy + 0–20; Easy +/− up to 100; Medium
+     +/− up to 1000; Hard ×/÷ up to 50; Very Hard ×/÷ up to 200;
+     Super Hard all four ops up to 1000. Pacing is deliberately
+     gentle on the big-number difficulties: a 3-digit sum takes
+     longer to work out and type than a 1-digit one, so Medium/Super
+     Hard fall slower and spawn further apart than the old build's
+     faster-is-harder ladder. A drop takes ~0.82 / fallSpeed seconds
+     to cross the field (spawn y 0.18 to village y 1.0): Baby ~41s,
+     Very Easy ~18s, Easy ~16s, Medium ~16s, Hard ~14s, Very Hard
+     ~13s, Super Hard ~12s at level 1 — enough to solve even a
+     4-digit answer. */
   var GRADES = {
+    baby: {
+      id: 'baby', name: 'Baby', short: 'Baby',
+      ops: ['+', '-'],
+      fallSpeed: 0.020, spawnMs: 4500,
+      desc: 'Plus & minus up to 20. The embers drift down very slowly.',
+      gen: {
+        '+': { aMin: 0, aMax: 20, bMin: 0, bMax: 20, sumMax: 20 },
+        '-': { aMin: 1, aMax: 20 }
+      }
+    },
     kinder: {
       id: 'kinder', name: 'Very Easy', short: 'Very Easy',
       ops: ['+'],
@@ -157566,7 +157579,7 @@ var EMData = (function () {
       }
     }
   };
-  var GRADE_IDS = ['kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
+  var GRADE_IDS = ['baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
 
   /* Monsters (Nov 26, 2026) — a SECOND threat beside the fire drops.
      Enemy creatures approach the village along the ground (walkers)
@@ -157931,9 +157944,9 @@ if (typeof window !== 'undefined') {
 // Fairness (proven in the node tests, per grade):
 //  - division always divides evenly (a = divisor x quotient),
 //  - subtraction never goes negative at any grade (a >= b always),
-//  - answers stay in the grade's band (Kinder + sums <= 20, 1st
-//    +/− <= 100, 2nd +/− <= 1000, 3rd ×/÷ <= 50, 4th ×/÷ <= 200,
-//    5th all four ops, answers <= 1000).
+//  - answers stay in the grade's band (Baby +/− <= 20, Kinder +
+//    sums <= 20, 1st +/− <= 100, 2nd +/− <= 1000, 3rd ×/÷ <= 50,
+//    4th ×/÷ <= 200, 5th all four ops, answers <= 1000).
 // Targeting: the lowest falling drop is auto-targeted; tapping a
 // drop targets it instead. A correct answer extinguishes the targeted
 // drop; a wrong answer shakes and resets the combo but the drop
@@ -157970,6 +157983,7 @@ var EMEngine = (function () {
   if (!D) {
     D = {
       GRADES: {
+        baby: { id: 'baby', ops: ['+', '-'], fallSpeed: 0.020, spawnMs: 4500, gen: { '+': { aMin: 0, aMax: 20, bMin: 0, bMax: 20, sumMax: 20 }, '-': { aMin: 1, aMax: 20 } } },
         kinder: { id: 'kinder', ops: ['+'], fallSpeed: 0.045, spawnMs: 3000, gen: { '+': { aMin: 0, aMax: 20, bMin: 0, bMax: 20, sumMax: 20 } } },
         first: { id: 'first', ops: ['+', '-'], fallSpeed: 0.05, spawnMs: 2800, gen: { '+': { aMin: 0, aMax: 100, bMin: 0, bMax: 100, sumMax: 100 }, '-': { aMin: 1, aMax: 100 } } },
         second: { id: 'second', ops: ['+', '-'], fallSpeed: 0.05, spawnMs: 3400, gen: { '+': { aMin: 0, aMax: 1000, bMin: 0, bMax: 1000, sumMax: 1000 }, '-': { aMin: 1, aMax: 1000 } } },
@@ -158578,7 +158592,7 @@ var EMSave = (function () {
 
   var SAVE_KEY = 'jmf-embermath-save-v1';
 
-  var GRADE_IDS = ['kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
+  var GRADE_IDS = ['baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
   var MAGE_IDS = ['male', 'female', 'kael', 'rowan', 'lyra', 'mira'];
   var THEME_IDS = ['night', 'storm', 'dawn', 'festival', 'dusk', 'frost', 'autumn', 'meadow', 'midnight', 'volcano'];
   var DIFFICULTY_TO_GRADE = { easy: 'first', medium: 'third', hard: 'fifth' };
@@ -159207,6 +159221,7 @@ var EmberMathGame = (function () {
         '<div class="em-mage-line">Mage: <b id="emMenuMage">—</b> <button type="button" class="em-link-btn em-change-mage" id="emChangeMageBtn">Change mage</button></div>' +
         '<div class="em-grade-label">Difficulty</div>' +
         '<div class="em-grade-row" id="emGradeRow" role="group" aria-label="Difficulty">' +
+          '<button type="button" class="em-grade-btn" data-grade="baby">Baby</button>' +
           '<button type="button" class="em-grade-btn" data-grade="kinder">Very Easy</button>' +
           '<button type="button" class="em-grade-btn" data-grade="first">Easy</button>' +
           '<button type="button" class="em-grade-btn" data-grade="second">Medium</button>' +
@@ -159237,7 +159252,7 @@ var EmberMathGame = (function () {
           '<p>A drop that reaches the village sets a house on fire. Three burning houses and the village burns down — game over.</p>' +
           '<p>Monsters attack too: ember imps scuttle in, cinder bats swoop overhead, magma brutes stomp toward the houses. Tap a monster to aim at it and solve its math problem — your mage walks over and blasts it. A monster that reaches the village burns a house, just like a drop.</p>' +
           '<p>A rare golden drop turns into a cleansing rain that clears the whole sky when you solve it. Every 5 solves the fire rain falls faster and you level up.</p>' +
-          '<p>Pick your difficulty on the menu — Very Easy through Super Hard. Your mage walks the village front and hurries toward the drop or monster you aim at, so the spell comes from where she stands.</p>' +
+          '<p>Pick your difficulty on the menu — Baby through Super Hard. Your mage walks the village front and hurries toward the drop or monster you aim at, so the spell comes from where she stands.</p>' +
         '</div>' +
         '<button type="button" class="em-link-btn em-delete-btn" id="emDeleteBtn">Delete save</button>' +
         '<p class="em-delete-note" id="emDeleteNote" hidden>Tap again to erase your best score, stats and mage.</p>' +
@@ -159380,7 +159395,7 @@ var EmberMathGame = (function () {
     /* The save module migrates legacy Easy/Medium/Hard records to
        grades on load; here we only accept a valid grade id. */
     if (typeof stats.grade === 'string' &&
-        (stats.grade === 'kinder' || stats.grade === 'first' || stats.grade === 'second' ||
+        (stats.grade === 'baby' || stats.grade === 'kinder' || stats.grade === 'first' || stats.grade === 'second' ||
          stats.grade === 'third' || stats.grade === 'fourth' || stats.grade === 'fifth')) {
       grade = stats.grade;
     } else if (typeof stats.difficulty === 'string') {
@@ -160409,7 +160424,7 @@ var EmberMathGame = (function () {
 
   function _setGrade(id) {
     try {
-      if (id !== 'kinder' && id !== 'first' && id !== 'second' &&
+      if (id !== 'baby' && id !== 'kinder' && id !== 'first' && id !== 'second' &&
           id !== 'third' && id !== 'fourth' && id !== 'fifth') return;
       grade = id;
       try {
