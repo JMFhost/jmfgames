@@ -90127,12 +90127,30 @@ var CHQUI = (function () {
       }
     } catch (e) { /* strip injection is best-effort */ }
     try {
-      if (bar && !bar.querySelector('.chq-portrait-chip')) {
-        var chip = _chip(doc, info.opponent.portraitKey,
-          info.opponent.name + ', rating ' + info.opponent.rating);
-        if (bar.firstChild) bar.insertBefore(chip, bar.firstChild);
-        else bar.appendChild(chip);
-        changed = true;
+      if (bar) {
+        // M6: a chip injected before the act shards landed renders
+        // empty (data-empty), and the presence guard below would
+        // keep that empty chip forever. When the art is now
+        // resolvable, drop the empty chip first so a fresh one with
+        // the portrait takes its place. This runs at most once: a
+        // chip showing a portrait carries no data-empty flag, so it
+        // is never touched again.
+        var emptyChip = bar.querySelector(
+          '.chq-portrait-chip[data-empty="true"]');
+        if (emptyChip) {
+          try {
+            if (portraitArt(info.opponent.portraitKey, 'neutral')) {
+              bar.removeChild(emptyChip);
+            }
+          } catch (e0) { /* the empty chip stays; guard below holds */ }
+        }
+        if (!bar.querySelector('.chq-portrait-chip')) {
+          var chip = _chip(doc, info.opponent.portraitKey,
+            info.opponent.name + ', rating ' + info.opponent.rating);
+          if (bar.firstChild) bar.insertBefore(chip, bar.firstChild);
+          else bar.appendChild(chip);
+          changed = true;
+        }
       }
     } catch (e) { /* chip injection is best-effort */ }
     return changed;
@@ -90521,6 +90539,17 @@ var CHQUI = (function () {
       return renderMap();
     }
     _setScreen('match');
+    // M6: the opponent portrait lives in the act shard group, and
+    // nothing in the restore path demands it — on a fresh match the
+    // pre-match scene has already loaded it, but a reload restores
+    // straight into the match. Demand it now so the art arrives and
+    // the header chip can fill in when it lands (see injectHeader).
+    try {
+      var restoreAct = parseInt(snapInfo.opponent.act, 10);
+      if (restoreAct >= 1 && restoreAct <= 5) {
+        ensureArtGroup('act' + restoreAct);
+      }
+    } catch (e) { /* degraded: placeholder chip renders */ }
     injectHeader();
     _resumeOverlay();
     return true;
@@ -92423,7 +92452,20 @@ var CHQUI = (function () {
   // live state. Dialogue re-renders keep the current page.
   function refreshArt() {
     try {
-      if (!_mount || !_root) return false;
+      if (!_mount) return false;
+      if (_screen === 'match') {
+        // M6: a match restored before its act shards landed shows
+        // an empty portrait chip; re-running the header injection
+        // fills it in once the art arrives (injectHeader only
+        // replaces an empty chip, never a rendered portrait).
+        // This branch must run BEFORE the _root guard below: a
+        // match mounts the shipped board straight into _mount and
+        // _root stays null for the whole match, so the guard would
+        // make this branch unreachable.
+        injectHeader();
+        return true;
+      }
+      if (!_root) return false;
       if (_screen === 'map') return renderMap();
       if (_screen === 'records') return renderRecords();
       if (_screen === 'collection') return renderCollection();
