@@ -11288,7 +11288,13 @@ button.mr-setup-preview:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: rgba(0, 0, 0, 0.32);
+  /* LAVA-M20 (Nov 30, 2026, audit M20): the header was
+     rgba(0,0,0,0.32), so the scrolling menu slid UNDER it and the
+     Difficulty/Mode/Course rows visibly crossed the title and the
+     Music/Sound/? buttons. Solid background (the root gradient's
+     top stop) hides scrolled content instead of showing it through.
+     z-index 25 already keeps it above the menu overlay (z-20). */
+  background: #312521;
   border-bottom: 1px solid rgba(255, 120, 40, 0.35);
 }
 .fl-header-row {
@@ -11627,8 +11633,19 @@ button.mr-setup-preview:focus-visible {
   align-items: center;
   gap: 8px;
   padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: rgba(0, 0, 0, 0.32);
+  /* LAVA-M20 (Nov 30, 2026, audit M20): the footer was
+     rgba(0,0,0,0.32) with no z-index, and the menu overlay
+     (#fl-menu, z-20, absolute inset 0) painted OVER it — at
+     scroll-top Match History sat on top of the tray's Start Lava
+     button (30px overlap at 390x844), and scrolled content crossed
+     the tray. Solid background (the root gradient's bottom stop)
+     plus z-index 25 (same as the header, below the sheet backdrop
+     at 30) puts the tray above the menu, so scrolled content hides
+     behind it instead of crossing it. */
+  background: #502c21;
   border-top: 1px solid rgba(255, 120, 40, 0.35);
+  position: relative;
+  z-index: 25;
 }
 .fl-footer-note {
   flex: 1;
@@ -11715,7 +11732,25 @@ button.mr-setup-preview:focus-visible {
   justify-content: flex-start;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-top: 140px;
+  /* LAVA-M20 (Nov 30, 2026): the menu's scrollport ran to the
+     viewport top (inset 0), so scrolled content slid into the 48px
+     shell status-bar zone and crossed the clock/home icon — visible
+     in the control max-scroll render. top: 48px pins the scrollport
+     below the status bar; padding-top drops 140 to 92 so the
+     scroll-top start position is unchanged (48 + 92 = 140).
+     Content can now only disappear under the opaque header, never
+     above it. */
+  top: 48px;
+  padding-top: 92px;
+  /* LAVA-M20 (Nov 30, 2026, audit M20): the menu's scrollport runs
+     to the viewport bottom, under the footer tray — at max scroll
+     Delete Save crossed the tray, and at scroll-top Match History
+     overlapped Start Lava. 72px bottom padding (footer is 44px at
+     390/360 and ~57px at 320px when the note wraps to 3 lines)
+     leaves the last item fully above the tray at max scroll, with
+     15px+ clearance at every width. The opaque footer above hides
+     anything still sliding beneath it mid-scroll. */
+  padding-bottom: 72px;
 }
 .fl-menu-ember { font-size: 40px; line-height: 1; }
 .fl-btn {
@@ -12649,7 +12684,10 @@ button.mr-setup-preview:focus-visible {
 #ph-screen[data-app-scale="125"] #fl-menu,
 #ph-screen[data-app-scale="150"] #fl-menu {
   justify-content: flex-start;
-  padding-top: 113px;
+  /* LAVA-M20: top: 48px (status-bar clearance) applies here too;
+     padding-top drops 113 to 65 so the scroll-top start position
+     is unchanged (48 + 65 = 113). */
+  padding-top: 65px;
 }
 
 /* ============================================================
