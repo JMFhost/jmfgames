@@ -3930,6 +3930,58 @@ body {
   overflow: hidden;
 }
 
+/* ------------------------------------------------ board themes (toggle) */
+/* Board theme classes (White/Dark toggle): each defines the full
+   --bz-theme-* set on the game root, overriding the inherited shell
+   variables for the whole Blockfall subtree — board canvas (read via
+   _themeColors), header, buttons, sheet, minis. Values are the live
+   shell theme blocks, copied verbatim: Aurora for Dark (the current
+   look), Basic for White (Block Zen Basic). Re-synced Nov 30, 2026
+   (rebase onto live 85deaf4): Dark now matches the current Aurora
+   values after the Nov 24 dial-back lightened them; White was already
+   identical to current Basic and is unchanged. The shell theme never sets
+   these: the toggle is a Blockfall setting only, applied by
+   setBoardTheme(). Dark keeps the transparent root (the backdrop
+   painting shows); White paints a light root behind the white board. */
+.bf-game.bf-board-dark {
+  --bz-theme-bg: #1e2531;
+  --bz-theme-well: #233543;
+  --bz-theme-grid: #2d4d5c;
+  --bz-theme-box: #52b696;
+  --bz-theme-text: #eafaf3;
+  --bz-theme-accent: #4cc9f0;
+  --bz-theme-panel: #233543;
+  --bz-theme-panel-edge: #2d4d5c;
+  --bz-theme-muted: #7fa8b8;
+  --bz-theme-btn-bg: #2a4552;
+  --bz-theme-btn-bg-active: #2d4d5c;
+  /* 8-digit hex, not the functional alpha notation: the BF static
+     scan bans a substring that notation contains. Same alphas as the
+     shell theme values. */
+  --bz-theme-overlay: #1c222ac9;
+  --bz-theme-tray-bg: #ffffff0a;
+  --bz-theme-tray-selected-bg: #5ecef21f;
+  background: transparent;
+}
+
+.bf-game.bf-board-white {
+  --bz-theme-bg: #ffffff;
+  --bz-theme-well: #f4f8fb;
+  --bz-theme-grid: #c9d9e6;
+  --bz-theme-box: #8fb4d4;
+  --bz-theme-text: #16324a;
+  --bz-theme-accent: #7cc4f5;
+  --bz-theme-panel: #f0f6fb;
+  --bz-theme-panel-edge: #c3d5e2;
+  --bz-theme-muted: #4a6b80;
+  --bz-theme-btn-bg: #dceaf6;
+  --bz-theme-btn-bg-active: #c2d9ec;
+  --bz-theme-overlay: #ffffffe0;
+  --bz-theme-tray-bg: #175c8c0f;
+  --bz-theme-tray-selected-bg: #7cc4f54d;
+  background: #f0f6fb;
+}
+
 /* ------------------------------------------------------------ header */
 .bf-header {
   display: flex;
@@ -3937,6 +3989,99 @@ body {
   gap: 8px;
   padding: 8px 8px 2px;
   background: transparent;
+}
+
+/* ------------------------------------------------ HQ: backdrop + chrome */
+/* The theme painting behind the board (first child of .bf-game, set
+   from JS). The veil keeps pieces readable on bright art. The chrome
+   rows sit above it; overlays keep their own z-index 5. */
+.bf-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.bf-backdrop--on {
+  opacity: 0.55;
+}
+
+.bf-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #040a12cc 0%, #040a1280 45%, #040a12d9 100%);
+}
+
+.bf-header,
+.bf-buttons,
+.bf-main,
+.bf-controls,
+.bf-stats-row,
+.bf-modebar {
+  position: relative;
+  z-index: 1;
+}
+
+/* HQ mode bar: target/timer progress for non-Marathon modes. Hidden
+   for Marathon, so the classic layout is untouched. */
+.bf-modebar {
+  display: flex;
+  justify-content: center;
+  padding: 3px 8px 5px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bz-theme-accent, #4cc9f0);
+}
+
+/* HQ banner: level-up / combo toast over the board (portrait + text). */
+.bf-banner {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+  padding: 8px 16px 8px 8px;
+  border-radius: 999px;
+  background: #040a12d9;
+  border: 1px solid var(--bz-theme-accent, #4cc9f0);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.bf-banner--show {
+  display: flex;
+  animation: bf-banner-pop 1.6s ease forwards;
+}
+
+.bf-banner-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 20%;
+  border: 2px solid var(--bz-theme-accent, #4cc9f0);
+}
+
+@keyframes bf-banner-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
 }
 
 .bf-stats {
@@ -4151,10 +4296,66 @@ body {
   margin-top: 8px;
 }
 
+/* HQ: Mode / Skin choice rows in the pause sheet. Choice buttons are
+   bf-choice, never bf-btn (the sheet's frozen button contract counts
+   exactly four bf-btn elements). */
+.bf-sheet-row {
+  margin-top: 10px;
+  text-align: left;
+}
+
+.bf-sheet-row-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bz-theme-muted, #8fb3c7);
+}
+
+.bf-sheet-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.bf-choice {
+  appearance: none;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bz-theme-panel-edge, #1d4a63);
+  background: var(--bz-theme-btn-bg, #16405a);
+  color: var(--bz-theme-text, #eaf6f6);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bf-choice--active {
+  background: var(--bz-theme-accent, #ffb703);
+  border-color: var(--bz-theme-accent, #ffb703);
+  color: #1a1206;
+}
+
 /* Music switch row in the pause sheet: same contract as the Chess
    menu rows — full-width, 44px target, label left, state pill right,
    accent pill while On. */
 .bf-sheet .bf-menu-toggle {
+  /* The Music row gets its button face from .bf-btn; the Tracks row
+     must NOT carry bf-btn (the sheet's frozen button contract counts
+     exactly four), so the face lives here and both rows match. */
+  appearance: none;
+  border: 1px solid var(--bz-theme-panel-edge, #1d4a63);
+  border-radius: 12px;
+  background: var(--bz-theme-btn-bg, #16405a);
+  color: var(--bz-theme-text, #eaf6f6);
+  font: inherit;
+  cursor: pointer;
+  margin-top: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4189,6 +4390,18 @@ body {
 .bf-over-card h2 {
   margin: 0 0 8px;
   font-size: 20px;
+}
+
+/* HQ: guide portrait on the game-over card (mode wins / new best). */
+.bf-over-portrait {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 4px auto 10px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 3px solid var(--bz-theme-accent, #ffb703);
 }
 
 .bf-over-card p {
@@ -40742,6 +40955,14 @@ var BFSave = (function () {
 
   var SAVE_KEY = 'jmf-phone-blockfall-save-v1';
   var STATS_KEY = 'jmf-phone-blockfall-stats-v1';
+  // HQ prefs key: mode + block skin + Ultra elapsed time (for resume)
+  // + board theme (White/Dark toggle). Separate from the save envelope
+  // (whose {state, v} shape is frozen) and from stats (whose fields are
+  // fixed), so neither shape changes.
+  var PREFS_KEY = 'jmf-phone-blockfall-prefs-v1';
+  var PREF_MODES = ['marathon', 'sprint', 'ultra', 'daily'];
+  var PREF_SKINS = ['classic', 'crystal', 'neon', 'candy'];
+  var PREF_THEMES = ['dark', 'white'];
 
   var STATE_KEYS = ['v', 'seed', 'rngState', 'board', 'bag', 'queue',
     'current', 'hold', 'canHold', 'score', 'lines', 'level', 'combo',
@@ -40873,6 +41094,38 @@ var BFSave = (function () {
     return 0;
   }
 
+  function _defaultPrefs() {
+    return { mode: 'marathon', skin: 'classic', ultraElapsedMs: 0,
+      theme: 'dark' };
+  }
+
+  function _inList(list, v) {
+    for (var i = 0; i < list.length; i++) if (list[i] === v) return true;
+    return false;
+  }
+
+  // One prefs field set, coerced to the defaults when missing or bad,
+  // so older or partial records still load with the good fields kept.
+  // Never throws.
+  function _coercePrefs(parsed) {
+    var out = _defaultPrefs();
+    try {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return out;
+      }
+      if (_inList(PREF_MODES, parsed.mode)) out.mode = parsed.mode;
+      if (_inList(PREF_SKINS, parsed.skin)) out.skin = parsed.skin;
+      if (_inList(PREF_THEMES, parsed.theme)) out.theme = parsed.theme;
+      if (typeof parsed.ultraElapsedMs === 'number' &&
+          isFinite(parsed.ultraElapsedMs) && parsed.ultraElapsedMs >= 0) {
+        out.ultraElapsedMs = Math.floor(parsed.ultraElapsedMs);
+      }
+    } catch (e) {
+      /* defaults stand */
+    }
+    return out;
+  }
+
   function _makeApi(resolveStore, validateFn) {
     function _isValid(state) {
       if (!_validState(state)) return false;
@@ -40974,6 +41227,41 @@ var BFSave = (function () {
       }
     }
 
+    // HQ prefs: mode + skin + Ultra elapsed time + board theme. Same never-throw
+    // contract as the other methods; corrupt JSON yields defaults.
+    function loadPrefs() {
+      try {
+        var store = resolveStore();
+        if (!store) return _defaultPrefs();
+        var raw = store.getItem(PREFS_KEY);
+        if (typeof raw !== 'string') return _defaultPrefs();
+        var parsed = JSON.parse(raw);
+        return _coercePrefs(parsed);
+      } catch (e) {
+        return _defaultPrefs();
+      }
+    }
+
+    function savePrefs(prefs) {
+      try {
+        var store = resolveStore();
+        if (!store) return;
+        store.setItem(PREFS_KEY, JSON.stringify(_coercePrefs(prefs)));
+      } catch (e) {
+        /* silent */
+      }
+    }
+
+    function clearPrefs() {
+      try {
+        var store = resolveStore();
+        if (!store) return;
+        store.removeItem(PREFS_KEY);
+      } catch (e) {
+        /* silent */
+      }
+    }
+
     return {
       save: save,
       load: load,
@@ -40981,9 +41269,13 @@ var BFSave = (function () {
       loadStats: loadStats,
       recordGame: recordGame,
       clearStats: clearStats,
+      loadPrefs: loadPrefs,
+      savePrefs: savePrefs,
+      clearPrefs: clearPrefs,
       validateSave: validateSave,
       SAVE_KEY: SAVE_KEY,
-      STATS_KEY: STATS_KEY
+      STATS_KEY: STATS_KEY,
+      PREFS_KEY: PREFS_KEY
     };
   }
 
@@ -41019,9 +41311,13 @@ var BFSave = (function () {
     loadStats: _defaultApi.loadStats,
     recordGame: _defaultApi.recordGame,
     clearStats: _defaultApi.clearStats,
+    loadPrefs: _defaultApi.loadPrefs,
+    savePrefs: _defaultApi.savePrefs,
+    clearPrefs: _defaultApi.clearPrefs,
     validateSave: validateSave,
     SAVE_KEY: SAVE_KEY,
-    STATS_KEY: STATS_KEY
+    STATS_KEY: STATS_KEY,
+    PREFS_KEY: PREFS_KEY
   };
 })();
 
@@ -41038,7 +41334,7 @@ try {
     SaveRegistry.register({
       id: 'blockfall',
       name: 'Blockfall',
-      keys: [BFSave.SAVE_KEY, BFSave.STATS_KEY]
+      keys: [BFSave.SAVE_KEY, BFSave.STATS_KEY, BFSave.PREFS_KEY]
     });
   }
 } catch (e) { /* registration is best-effort */ }
@@ -41054,21 +41350,30 @@ try {
 //
 // showGameOver(parent, opts) — builds the #bf-gameover overlay
 //   (class bf-overlay) in parent. opts: {score, lines, level, best,
-//   isNewBest, onNewGame}. Any existing overlay in parent is
-//   replaced, so repeated calls never stack overlays. Buttons:
-//   #bf-over-new ("New Game"). (Nov 23, 2026: the "Home" button was
-//   removed — the shell's fading home button is the only way home.)
+//   isNewBest, onNewGame} plus the HQ mode-result fields
+//   {isModeComplete, modeLabel, modeTimeMs, linesCleared, portrait}:
+//   a finished mode run shows its mode title, the guide portrait, and
+//   its time / lines-cleared rows instead of "Game Over". Any existing
+//   overlay in parent is replaced, so repeated calls never stack
+//   overlays. Buttons: #bf-over-new ("New Game"). (Nov 23, 2026: the
+//   "Home" button was removed — the shell's fading home button is the
+//   only way home.)
 //   Returns the overlay element, or null when nothing was built.
 // hideGameOver(parent) — removes any #bf-gameover overlay in parent.
 // showPauseSheet(parent, opts) — builds the #bf-pause-sheet sheet
 //   (class bf-sheet) in parent. opts: {onResume, onNewGame,
 //   onClearSave} plus the Music row's {audio, settings, window} (the
 //   wire passes the live modules through, falling back to the
-//   BZAudio/BZSettings globals). Buttons: #bf-sheet-resume ("Resume"),
-//   #bf-sheet-new ("New Game"), #bf-sheet-clear ("Delete Save"), and
-//   a Music on/off switch row (last; same persisted setting as shell
-//   Settings, see _musicToggleRow). ("Quit game" lives in the buttons
-//   row, not the sheet — see bf-game.js.)
+//   BZAudio/BZSettings globals) plus the HQ rows {mode, skin, theme,
+//   onMode, onSkin, onTheme}: Mode picks start a fresh game in that
+//   mode, Skin and Theme picks apply at once. Buttons:
+//   #bf-sheet-resume ("Resume"),
+//   #bf-sheet-new ("New Game"), #bf-sheet-clear ("Delete Save"), Mode
+//   choices #bf-sheet-mode-<mode>, Skin choices #bf-sheet-skin-<skin>,
+//   Theme choices #bf-sheet-theme-<theme>, and a Music on/off switch
+//   row (last; same persisted setting as shell Settings, see
+//   _musicToggleRow). ("Quit game" lives in the buttons row, not the
+//   sheet — see bf-game.js.)
 //   Delete uses an ARMED CONFIRM: the first tap arms the button (its
 //   label becomes "Tap again to confirm" and it gains the bf-armed
 //   class); a second tap within 3000ms fires onClearSave. The arm
@@ -41097,6 +41402,40 @@ var BFUI = (function () {
   var ARM_TIMEOUT_MS = 3000;
   var FLASH_MS = 600;
   var PULSE_MS = 600;
+
+  // Mode + skin choices for the pause sheet (ids + labels). Choice
+  // buttons use the bf-choice class, NOT bf-btn: the sheet's frozen
+  // button contract counts exactly four bf-btn elements (Resume, New
+  // Game, Delete Save, Music row).
+  var MODE_ITEMS = [
+    { id: 'marathon', label: 'Marathon' },
+    { id: 'sprint', label: 'Sprint 40' },
+    { id: 'ultra', label: 'Ultra 3:00' },
+    { id: 'daily', label: 'Daily Drop' }
+  ];
+  var SKIN_ITEMS = [
+    { id: 'classic', label: 'Classic' },
+    { id: 'crystal', label: 'Crystal' },
+    { id: 'neon', label: 'Neon' },
+    { id: 'candy', label: 'Candy' }
+  ];
+  // Board theme choices for the pause sheet: Dark is the current look,
+  // White is a white board with light-blue blocks. Same choice-row
+  // pattern as Mode / Skin.
+  var THEME_ITEMS = [
+    { id: 'dark', label: 'Dark' },
+    { id: 'white', label: 'White' }
+  ];
+
+  // m:ss.t for mode result times (e.g. 1:23.4). Bad input counts as 0.
+  function _fmtTime(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms) || ms < 0) ms = 0;
+    var total = Math.floor(ms / 1000);
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    var t = Math.floor((ms % 1000) / 100);
+    return m + ':' + (s < 10 ? '0' : '') + s + '.' + t;
+  }
 
   function _toInt(v) {
     if (typeof v !== 'number' || !isFinite(v)) return 0;
@@ -41267,7 +41606,31 @@ var BFUI = (function () {
       var overlay = _el(doc, 'div', 'bf-overlay', null);
       _setId(overlay, 'bf-gameover');
       var card = _el(doc, 'div', 'bf-over-card', null);
-      card.appendChild(_el(doc, 'h2', 'bf-over-title', 'Game Over'));
+      // HQ: a finished mode run shows its own title (e.g. "Sprint
+      // Complete!") instead of "Game Over"; the plain game-over title
+      // is unchanged.
+      var titleText = 'Game Over';
+      if (opts.isModeComplete && typeof opts.modeLabel === 'string' &&
+          opts.modeLabel) titleText = opts.modeLabel;
+      card.appendChild(_el(doc, 'h2', 'bf-over-title', titleText));
+      // HQ: the guide portrait (celebration on a mode win / new best).
+      // A broken image hides itself; no portrait option means no image.
+      if (typeof opts.portrait === 'string' && opts.portrait) {
+        try {
+          var img = doc.createElement('img');
+          img.className = 'bf-over-portrait';
+          try { img.setAttribute('alt', ''); } catch (e2) { /* silent */ }
+          try {
+            if (img.addEventListener) {
+              img.addEventListener('error', function () {
+                try { img.style.display = 'none'; } catch (e3) { /* silent */ }
+              });
+            }
+          } catch (e2) { /* silent */ }
+          try { img.src = opts.portrait; } catch (e2) { /* silent */ }
+          card.appendChild(img);
+        } catch (e) { /* a portrait failure never breaks the overlay */ }
+      }
       if (opts.isNewBest) {
         card.appendChild(_el(doc, 'p', 'bf-newbest', 'NEW BEST!'));
       }
@@ -41279,6 +41642,15 @@ var BFUI = (function () {
         'Level: ' + _toInt(opts.level)));
       card.appendChild(_el(doc, 'p', 'bf-over-row',
         'Best: ' + _toInt(opts.best)));
+      // HQ: mode result lines (time + lines cleared in the run).
+      if (opts.isModeComplete) {
+        card.appendChild(_el(doc, 'p', 'bf-over-row',
+          'Time: ' + _fmtTime(opts.modeTimeMs)));
+        if (typeof opts.linesCleared === 'number') {
+          card.appendChild(_el(doc, 'p', 'bf-over-row',
+            'Lines cleared: ' + _toInt(opts.linesCleared)));
+        }
+      }
       var btnNew = _button(doc, 'New Game', function () {
         _call(opts.onNewGame);
       });
@@ -41430,6 +41802,70 @@ var BFUI = (function () {
     return btn;
   }
 
+  // One choice button for the Mode / Skin rows: bf-choice class (never
+  // bf-btn — see MODE_ITEMS), aria-pressed state, never throws.
+  function _choiceButton(doc, label, active, onClick) {
+    var btn = _el(doc, 'button',
+      'bf-choice' + (active ? ' bf-choice--active' : ''), label);
+    try {
+      btn.type = 'button';
+    } catch (e) { /* harmless */ }
+    _setAttr(btn, 'aria-pressed', active ? 'true' : 'false');
+    try {
+      if (btn.addEventListener) {
+        btn.addEventListener('click', function () {
+          try {
+            onClick();
+          } catch (e) { /* a click handler must never throw */ }
+        });
+      }
+    } catch (e) { /* a button without listeners still renders */ }
+    return btn;
+  }
+
+  // Re-mark a choice row after a pick: exactly the picked id is active.
+  function _markChoices(wrap, current, idPrefix) {
+    try {
+      var kids = wrap.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        var kid = kids[i];
+        var on = false;
+        try { on = kid.id === idPrefix + current; } catch (e) { /* silent */ }
+        if (on) {
+          _addClass(kid, 'bf-choice--active');
+          _setAttr(kid, 'aria-pressed', 'true');
+        } else {
+          _removeClass(kid, 'bf-choice--active');
+          _setAttr(kid, 'aria-pressed', 'false');
+        }
+      }
+    } catch (e) { /* silent */ }
+  }
+
+  // A labeled row of choice buttons (Mode / Skin). onPick(id) fires on
+  // tap and the row re-marks itself; a missing callback still renders
+  // and re-marks. Returns the row element.
+  function _choiceRow(doc, label, items, current, onPick, idPrefix) {
+    var row = _el(doc, 'div', 'bf-sheet-row', null);
+    row.appendChild(_el(doc, 'span', 'bf-sheet-row-label', label));
+    var wrap = _el(doc, 'div', 'bf-sheet-choices', null);
+    for (var i = 0; i < items.length; i++) {
+      (function (item) {
+        var btn = _choiceButton(doc, item.label, item.id === current,
+          function () {
+            try {
+              if (typeof onPick === 'function') onPick(item.id);
+            } catch (e) { /* silent */ }
+            _markChoices(wrap, item.id, idPrefix);
+          });
+        _setId(btn, idPrefix + item.id);
+        wrap.appendChild(btn);
+      })(items[i]);
+    }
+    row.appendChild(wrap);
+    return row;
+  }
+
   function showPauseSheet(parent, opts) {
     try {
       if (!parent) return null;
@@ -41437,7 +41873,6 @@ var BFUI = (function () {
       if (!doc) return null;
       opts = opts || {};
       _removeById(parent, 'bf-pause-sheet');
-
       var sheet = _el(doc, 'div', 'bf-sheet', null);
       _setId(sheet, 'bf-pause-sheet');
       var card = _el(doc, 'div', 'bf-sheet-card', null);
@@ -41496,6 +41931,21 @@ var BFUI = (function () {
       card.appendChild(btnResume);
       card.appendChild(btnNew);
       card.appendChild(clearBtn);
+
+      // HQ rows, before the Music row: Mode (a pick starts a fresh game
+      // in that mode, via onMode), Block Skin (applies at once, via
+      // onSkin; the sheet stays open), and Board Theme (applies at once,
+      // via onTheme; the sheet stays open). Current values come from the
+      // wire's prefs; absent values default to Marathon / Classic / Dark.
+      var curMode = (typeof opts.mode === 'string' && opts.mode) ? opts.mode : 'marathon';
+      var curSkin = (typeof opts.skin === 'string' && opts.skin) ? opts.skin : 'classic';
+      var curTheme = (typeof opts.theme === 'string' && opts.theme) ? opts.theme : 'dark';
+      card.appendChild(_choiceRow(doc, 'Mode', MODE_ITEMS, curMode,
+        opts.onMode, 'bf-sheet-mode-'));
+      card.appendChild(_choiceRow(doc, 'Block Skin', SKIN_ITEMS, curSkin,
+        opts.onSkin, 'bf-sheet-skin-'));
+      card.appendChild(_choiceRow(doc, 'Theme', THEME_ITEMS, curTheme,
+        opts.onTheme, 'bf-sheet-theme-'));
 
       // Music row, last: the same persisted setting as shell
       // Settings, with two-way live sync (see _musicToggleRow). An
@@ -41672,6 +42122,309 @@ if (typeof module !== 'undefined' && module.exports) module.exports = BFUI;
 if (typeof window !== 'undefined') window.BFUI = BFUI;
 </script>
 <script>
+// source: bf-assets.js
+// BFAssets — manifest + loader for Blockfall's runtime art and audio.
+//
+// All Blockfall HQ content ships as files under assets/blockfall/ and is
+// loaded at runtime, never embedded in the built page:
+//   themes/<theme>.webp    — one scenic backdrop per shared theme
+//     (aurora, ocean, sunset, forest, cosmos, ember, glacier, dunes,
+//     waterfall), 1152x2048 original anime-style paintings.
+//   skins/<set>/<shape>.jpg — block-face tiles, 7 shapes (i, o, t, s,
+//     z, j, l) in 3 sets (crystal, neon, candy); "classic" is the
+//     vector look and has no files.
+//   portraits/guide-<mood>.webp — the guide character (an original
+//     anime-style character, no real person) in 6 moods (happy, cheer,
+//     focus, celebrate, proud, gentle).
+//   splash.webp — title splash art.
+//   audio/fanfare-mode.mp3 | chime-daily.mp3 | sting-combo.mp3 — short
+//     stingers for moments the synth effects do not cover (mode
+//     complete, daily complete, combo of 3 or more). Music rule
+//     (Nov 23, 2026): the three Blockfall music tracks were removed
+//     entirely — the game uses the shared phone music only, like every
+//     other game. The track files are never loaded and never pushed.
+//
+// Every loader fails soft: a missing or failed asset resolves to null
+// and the game keeps its existing vector/synth rendering, so the game
+// plays identically with no assets at all. No DOM access happens at
+// module load; the module loads cleanly in plain node (all
+// document/window/Audio access is guarded).
+
+var BFAssets = (function () {
+  'use strict';
+
+  var BASE = 'assets/blockfall/';
+  var THEMES = ['aurora', 'ocean', 'sunset', 'forest', 'cosmos', 'ember',
+    'glacier', 'dunes', 'waterfall'];
+  var SKINS = ['classic', 'crystal', 'neon', 'candy'];
+  var IMAGE_SKINS = ['crystal', 'neon', 'candy'];
+  var SHAPE_FILES = ['i', 'o', 't', 's', 'z', 'j', 'l'];
+  var PORTRAITS = ['happy', 'cheer', 'focus', 'celebrate', 'proud', 'gentle'];
+  var STINGERS = ['fanfare-mode', 'chime-daily', 'sting-combo'];
+
+  var _imgCache = {};   // url -> Image (loading or loaded)
+  var _skinCache = {};  // set -> {idx: Image}
+
+  function _isStr(s) {
+    return typeof s === 'string' && s.length > 0;
+  }
+
+  function _inList(list, v) {
+    for (var i = 0; i < list.length; i++) if (list[i] === v) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------ URL helpers
+  function themeUrl(name) {
+    if (!_inList(THEMES, name)) return null;
+    return BASE + 'themes/' + name + '.webp';
+  }
+
+  function skinUrl(set, shapeIdx) {
+    if (!_inList(IMAGE_SKINS, set)) return null;
+    if (typeof shapeIdx !== 'number' || shapeIdx < 0 ||
+        shapeIdx >= SHAPE_FILES.length) return null;
+    return BASE + 'skins/' + set + '/' + SHAPE_FILES[shapeIdx] + '.jpg';
+  }
+
+  function portraitUrl(mood) {
+    if (!_inList(PORTRAITS, mood)) mood = 'happy';
+    return BASE + 'portraits/guide-' + mood + '.webp';
+  }
+
+  function splashUrl() {
+    return BASE + 'splash.webp';
+  }
+
+  function stingerUrl(name) {
+    if (!_inList(STINGERS, name)) return null;
+    return BASE + 'audio/' + name + '.mp3';
+  }
+
+  // ------------------------------------------------------------ image loading
+  // Loads an image URL once (cached) and calls cb(err, img) exactly once
+  // when it settles. In hosts without Image/document the callback fires
+  // with an error and no throw.
+  function loadImage(url, cb) {
+    var done = false;
+    function finish(err, img) {
+      if (done) return;
+      done = true;
+      try {
+        if (typeof cb === 'function') cb(err, img || null);
+      } catch (e) { /* callback failure must never break the loader */ }
+    }
+    try {
+      if (!_isStr(url)) { finish(new Error('bad url')); return null; }
+      if (_imgCache[url]) {
+        var cached = _imgCache[url];
+        if (cached.complete) {
+          finish(cached.naturalWidth ? null : new Error('load failed'), cached);
+          return cached;
+        }
+        // Still loading: attach a second settling listener.
+        try {
+          cached.addEventListener('load', function () { finish(null, cached); });
+          cached.addEventListener('error', function () { finish(new Error('load failed'), cached); });
+        } catch (e) { finish(null, cached); }
+        return cached;
+      }
+      if (typeof Image === 'undefined') { finish(new Error('no Image')); return null; }
+      var img = new Image();
+      _imgCache[url] = img;
+      try {
+        img.addEventListener('load', function () { finish(null, img); });
+        img.addEventListener('error', function () { finish(new Error('load failed'), img); });
+      } catch (e) { /* hosts without addEventListener: onload fallback below */ }
+      try {
+        img.onload = function () { finish(null, img); };
+        img.onerror = function () { finish(new Error('load failed'), img); };
+      } catch (e) { /* property assignment must never throw */ }
+      img.src = url;
+      return img;
+    } catch (e) {
+      finish(e);
+      return null;
+    }
+  }
+
+  // A loaded image for the URL, or null (not loaded, failed, or no DOM).
+  function imageFor(url) {
+    try {
+      var img = _imgCache[url];
+      if (!img) return null;
+      if (!img.complete) return null;
+      if (typeof img.naturalWidth === 'number' && img.naturalWidth <= 0) return null;
+      return img;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Preload one theme backdrop; cb(err, img) on settle. No-op callback
+  // when the theme name is unknown.
+  function preloadTheme(name, cb) {
+    var url = themeUrl(name);
+    if (!url) {
+      try {
+        if (typeof cb === 'function') cb(new Error('unknown theme'));
+      } catch (e) { /* silent */ }
+      return null;
+    }
+    return loadImage(url, cb);
+  }
+
+  // Preload all 7 tiles of one skin set; cb({loaded, failed, total}) once
+  // every tile settles (or immediately with an error shape when the set
+  // has no files). Tiles are cached per set for skinTile().
+  function preloadSkin(set, cb) {
+    var total = SHAPE_FILES.length;
+    var settled = 0;
+    var loaded = 0;
+    var failed = 0;
+    function doneAll() {
+      try {
+        if (typeof cb === 'function') cb({ loaded: loaded, failed: failed, total: total });
+      } catch (e) { /* silent */ }
+    }
+    try {
+      if (!_inList(IMAGE_SKINS, set)) {
+        doneAll();
+        return { loaded: 0, failed: total, total: total };
+      }
+      if (!_skinCache[set]) _skinCache[set] = {};
+      for (var i = 0; i < total; i++) {
+        (function (idx) {
+          var url = skinUrl(set, idx);
+          var img = loadImage(url, function (err, im) {
+            settled++;
+            if (!err && im) { loaded++; _skinCache[set][idx] = im; }
+            else { failed++; }
+            if (settled >= total) doneAll();
+          });
+          if (img) _skinCache[set][idx] = img;
+        })(i);
+      }
+      return _skinCache[set];
+    } catch (e) {
+      doneAll();
+      return null;
+    }
+  }
+
+  // A loaded tile Image for a skin set + numeric shape index, or null.
+  // "classic" has no tiles and always yields null (vector fallback).
+  function skinTile(set, shapeIdx) {
+    try {
+      if (!_inList(IMAGE_SKINS, set)) return null;
+      var url = skinUrl(set, shapeIdx);
+      if (!url) return null;
+      return imageFor(url);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Preload every portrait; cb({loaded, failed, total}) once all settle.
+  function preloadPortraits(cb) {
+    var total = PORTRAITS.length;
+    var settled = 0;
+    var loaded = 0;
+    var failed = 0;
+    function doneAll() {
+      try {
+        if (typeof cb === 'function') cb({ loaded: loaded, failed: failed, total: total });
+      } catch (e) { /* silent */ }
+    }
+    try {
+      for (var i = 0; i < total; i++) {
+        loadImage(portraitUrl(PORTRAITS[i]), function (err) {
+          settled++;
+          if (!err) loaded++; else failed++;
+          if (settled >= total) doneAll();
+        });
+      }
+    } catch (e) {
+      doneAll();
+    }
+  }
+
+  // ------------------------------------------------------------ audio
+  function _audioCtor() {
+    try {
+      if (typeof Audio !== 'undefined') return Audio;
+      if (typeof window !== 'undefined' && window && window.Audio) return window.Audio;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+
+  function _newAudio(url) {
+    var Ctor = _audioCtor();
+    if (!Ctor) return null;
+    try {
+      var a = new Ctor();
+      a.src = url;
+      a.preload = 'auto';
+      return a;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function _playAudio(a) {
+    try {
+      if (!a) return false;
+      var p = a.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () { /* autoplay block: silent, never throws */ });
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // One-shot stinger (mode complete / daily complete / combo). Never
+  // throws; silent when Audio or the file is unavailable.
+  function playStinger(name) {
+    try {
+      var url = stingerUrl(name);
+      if (!url) return false;
+      var a = _newAudio(url);
+      if (!a) return false;
+      try { a.volume = 0.5; } catch (e) { /* silent */ }
+      return _playAudio(a);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  return {
+    BASE: BASE,
+    THEMES: THEMES.slice(),
+    SKINS: SKINS.slice(),
+    IMAGE_SKINS: IMAGE_SKINS.slice(),
+    PORTRAITS: PORTRAITS.slice(),
+    STINGERS: STINGERS.slice(),
+    themeUrl: themeUrl,
+    skinUrl: skinUrl,
+    portraitUrl: portraitUrl,
+    splashUrl: splashUrl,
+    stingerUrl: stingerUrl,
+    loadImage: loadImage,
+    imageFor: imageFor,
+    preloadTheme: preloadTheme,
+    preloadSkin: preloadSkin,
+    skinTile: skinTile,
+    preloadPortraits: preloadPortraits,
+    playStinger: playStinger
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = BFAssets;
+if (typeof window !== 'undefined') window.BFAssets = BFAssets;
+</script>
+<script>
 // source: bf-game.js
 // BFGame — canvas rendering + input + frame loop for Blockfall, the
 // falling-blocks game on the JMF Games Phone.
@@ -41710,6 +42463,15 @@ if (typeof window !== 'undefined') window.BFUI = BFUI;
 //   onGameOver({score, lines, level}) — in addition to onAction gameover.
 //   onPauseChange(paused) — pause/resume transitions; the game never
 //     renders the pause sheet itself (the wire owns sheet visibility).
+//
+// HQ (Nov 22, 2026): themes, skins, modes, and the guide portraits.
+//   The board sits over a theme backdrop (assets/blockfall/themes/,
+//   one per shared theme, swapped by setTheme); block faces can use
+//   image skins (assets/blockfall/skins/, classic = vector); modes
+//   (marathon / sprint / ultra / daily) are wrapper-only — the engine
+//   and its rules, scoring, and save shape are untouched. A mode bar
+//   shows target/timer progress for non-Marathon modes only, so the
+//   Marathon layout is pixel-identical to the live game.
 //
 // init() does NOT start a game: it renders an empty board and waits. The
 // caller must call newGame() (fresh game) or restore(saved) (resume).
@@ -41760,6 +42522,15 @@ var BFGame = (function () {
   var MINI_GAP = 4;            // gap between stacked next previews (CSS px)
   var MAX_QUEUE = 8;           // cap on queued drag moves (prevents runaway)
   var MAX_PARTICLES = 120;     // particle pool cap
+  // HQ modes + skins. Sprint clears 40 lines, Daily Drop 25 lines on a
+  // date seed, Ultra runs a 3-minute countdown. Marathon is the live
+  // game exactly (endless, level every 10 lines).
+  var MODES = ['marathon', 'sprint', 'ultra', 'daily'];
+  var SKINS = ['classic', 'crystal', 'neon', 'candy'];
+  var SPRINT_TARGET = 40;
+  var DAILY_TARGET = 25;
+  var ULTRA_LIMIT_MS = 180000;
+  var BANNER_MS = 1600;
   // Fixed piece colors, indexed by NUMERIC shape id 0..6 (I, O, T, S, Z,
   // J, L order). Used only when the engine palette is unavailable; the
   // engine COLORS array is authoritative. Never theme variables: pieces
@@ -41767,7 +42538,13 @@ var BFGame = (function () {
   var FALLBACK_COLORS = ['#22d3ee', '#facc15', '#c084fc', '#4ade80',
                          '#f87171', '#60a5fa', '#fb923c'];
   var FALLBACK_SHAPE_IDS = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
-  var BOARD_PANEL = '#040a12b8'; // translucent dark board panel (8-digit hex, alpha 0.72)
+  // Board panel fill by board theme (see _boardPanel): translucent dark
+  // so pieces pop on every photo (Dark), solid white board (White).
+  var BOARD_PANEL_DARK = '#040a12b8'; // 8-digit hex, alpha 0.72
+  var BOARD_PANEL_WHITE = '#ffffff';
+  function _boardPanel() {
+    return (_boardTheme === 'white') ? BOARD_PANEL_WHITE : BOARD_PANEL_DARK;
+  }
 
   // ---------------------------------------------------------------- state
   var _mount = null;
@@ -41820,6 +42597,32 @@ var BFGame = (function () {
   var _lastMiniSig = '';
   var _fxSeed = 123456789;
   var _boundWindow = false;
+  // HQ state: backdrop/mode-bar/banner elements, current skin + mode,
+  // and the mode run tracking (wrapper-only, never in engine state).
+  var _assets = null;
+  var _backdropEl = null;
+  var _backdropUrl = '';
+  var _modeBarEl = null;
+  var _lastModeBarText = null;
+  var _bannerEl = null;
+  var _bannerImgEl = null;
+  var _bannerTextEl = null;
+  var _bannerTimer = 0;
+  var _skin = 'classic';
+  // Board theme (White/Dark toggle): 'dark' is the current look, 'white'
+  // is a white board with light-blue blocks. Owned by Blockfall alone —
+  // the shell theme never sets it (see setBoardTheme). The CSS classes
+  // .bf-board-dark / .bf-board-white on the root define the full
+  // --bz-theme-* set, overriding the inherited shell variables.
+  var BOARD_THEMES = ['dark', 'white'];
+  var WHITE_BLOCK = '#7cc4f5'; // single light-blue block color, White mode
+  var _boardTheme = 'dark';
+  var _mode = 'marathon';
+  var _modeStartLines = 0;
+  var _modeStartTime = 0;
+  var _modeElapsedMs = 0;
+  var _ultraElapsedSet = false;
+  var _modeFinished = false;
 
   // ---------------------------------------------------------------- utils
   function _now() {
@@ -41853,6 +42656,59 @@ var BFGame = (function () {
     return null;
   }
 
+  // The assets module (opts.assets first, then the window global), resolved
+  // lazily so the module loads cleanly with no assets present at all.
+  function _getAssets() {
+    if (_assets) return _assets;
+    if (_opts && _opts.assets) { _assets = _opts.assets; return _assets; }
+    try {
+      if (typeof window !== 'undefined' && window.BFAssets) _assets = window.BFAssets;
+    } catch (err) { /* assets are best-effort */ }
+    return _assets;
+  }
+
+  function _inList(list, v) {
+    for (var i = 0; i < list.length; i++) if (list[i] === v) return true;
+    return false;
+  }
+
+  // String-based class helpers (no classList dependency, so minimal
+  // element stubs work too).
+  function _addClass(el, cls) {
+    try {
+      var cur = el.className || '';
+      if ((' ' + cur + ' ').indexOf(' ' + cls + ' ') === -1) {
+        el.className = (cur ? cur + ' ' : '') + cls;
+      }
+    } catch (err) { /* silent */ }
+  }
+
+  function _removeClass(el, cls) {
+    try {
+      var cur = el.className || '';
+      var parts = cur.split(' ');
+      var kept = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i] && parts[i] !== cls) kept.push(parts[i]);
+      }
+      el.className = kept.join(' ');
+    } catch (err) { /* silent */ }
+  }
+
+  // Pure: the Daily Drop seed for a date (YYYYMMDD as a number). The
+  // optional date defaults to today; a bad date yields 0.
+  function _dailySeed(d) {
+    try {
+      var dt = d || new Date();
+      var y = dt.getFullYear();
+      var m = dt.getMonth() + 1;
+      var day = dt.getDate();
+      return (y * 10000 + m * 100 + day) >>> 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
   // Resolve a shape reference to its numeric index 0..6. Numeric ids pass
   // through; letter ids resolve through the engine SHAPES table (or the
   // local fallback order when the engine table is missing); anything else
@@ -41879,8 +42735,12 @@ var BFGame = (function () {
 
   // Piece color for a numeric shape index, from the engine COLORS array
   // (dual-access: COLORS[0] === COLORS['I']); falls back to the local
-  // fixed palette when the engine palette is missing.
+  // fixed palette when the engine palette is missing. White board theme:
+  // every piece is the same light blue (Block Zen Basic does the same —
+  // one light blue in all slots), so blocks read on the white board
+  // regardless of the engine palette.
   function _pieceColor(idx) {
+    if (_boardTheme === 'white') return WHITE_BLOCK;
     var e = _getEngine();
     if (e && e.COLORS && typeof e.COLORS[idx] === 'string') return e.COLORS[idx];
     if (idx >= 0 && idx < FALLBACK_COLORS.length) return FALLBACK_COLORS[idx];
@@ -42121,6 +42981,7 @@ var BFGame = (function () {
       var statsH = _rowHeight(_statsRow);
       if (headerH > 0 && buttonsH > 0 && controlsH > 0 && statsH > 0) {
         var chrome = headerH + buttonsH + controlsH + statsH +
+          _rowHeight(_modeBarEl) +
           _stylePx(_root, 'paddingTop', 48) +
           _stylePx(_mainEl, 'paddingTop', 2) +
           _stylePx(_mainEl, 'paddingBottom', 6) +
@@ -42187,6 +43048,12 @@ var BFGame = (function () {
     _lastMiniSig = '';
 
     _root = _el('div', 'bf-game');
+    _applyBoardThemeClass();
+
+    // HQ backdrop: the theme painting behind the board (first child so
+    // it paints under the chrome; CSS keeps it dimmed + veiled).
+    _backdropEl = _el('div', 'bf-backdrop');
+    _root.appendChild(_backdropEl);
 
     // Header: score/lines/level/best. (Nov 23, 2026: the Home button
     // was removed -- the shell's fading home button is the only way
@@ -42249,6 +43116,13 @@ var BFGame = (function () {
     _root.appendChild(btnRow);
     _buttonsEl = btnRow;
 
+    // HQ mode bar: target/timer progress for non-Marathon modes. Hidden
+    // for Marathon (and before any game starts), so the classic layout
+    // is untouched. Its height counts as chrome in _measureBoardHeight.
+    _modeBarEl = _el('div', 'bf-modebar', '');
+    _modeBarEl.style.display = 'none';
+    _root.appendChild(_modeBarEl);
+
     // Main row: hold panel + board + next panel.
     var main = _el('div', 'bf-main');
     var holdPanel = _el('div', 'bf-side');
@@ -42308,10 +43182,28 @@ var BFGame = (function () {
     _statsRow = _el('div', 'bf-stats-row');
     _root.appendChild(_statsRow);
 
+    // HQ banner: level-up / combo toast (portrait + text) over the board.
+    var banner = _el('div', 'bf-banner');
+    _bannerImgEl = document.createElement('img');
+    _bannerImgEl.className = 'bf-banner-img';
+    _bannerImgEl.alt = '';
+    try {
+      _bannerImgEl.addEventListener('error', function () {
+        try { _bannerImgEl.style.display = 'none'; } catch (e2) { /* silent */ }
+      });
+    } catch (e) { /* hosts without listeners: a broken image just shows nothing */ }
+    banner.appendChild(_bannerImgEl);
+    _bannerTextEl = _el('span', 'bf-banner-text', '');
+    banner.appendChild(_bannerTextEl);
+    _root.appendChild(banner);
+    _bannerEl = banner;
+
     mount.appendChild(_root);
     _layout = _computeLayout({ width: _measureWidth(), height: _measureBoardHeight() });
     _setupCanvas();
     _setupMinis();
+    _applyBackdrop();
+    _updateModeBar();
   }
 
   function _setupCanvas() {
@@ -42364,6 +43256,169 @@ var BFGame = (function () {
     if (_pauseBtn) _pauseBtn.textContent = _paused ? 'Resume' : 'Pause';
   }
 
+  // ------------------------------------------------------------- HQ chrome
+  // Backdrop: preload the current theme's painting once, then paint it
+  // onto the backdrop layer. A failed load leaves the layer off, so the
+  // game keeps today's look. Re-applies are skipped while the URL
+  // matches, so theme switches cost one preload each. White board theme:
+  // no scenic backdrop (Block Zen Basic clears the scene the same way).
+  // The backdrop name is kept, so switching back to Dark restores the
+  // right painting; _backdropUrl is cleared so the re-apply is not
+  // skipped as a duplicate.
+  function _applyBackdrop() {
+    if (!_backdropEl) return;
+    if (_boardTheme === 'white') {
+      try {
+        _backdropEl.style.backgroundImage = '';
+        _removeClass(_backdropEl, 'bf-backdrop--on');
+      } catch (e) { /* silent */ }
+      _backdropUrl = '';
+      return;
+    }
+    var assets = _getAssets();
+    if (!assets || !assets.themeUrl || !assets.preloadTheme) return;
+    // The shell theme name is not always a scenic backdrop theme: a
+    // non-scenic or unknown name has no painting (themeUrl returns
+    // null for it). Fall back to 'aurora' — the game's own default
+    // backdrop — so Dark always has a painting. (Nov 30, 2026: the
+    // live shell default is 'aurora' now, which IS scenic, so the
+    // fallback is a guard only; it fired for the old 'basic' default.)
+    // _themeName is kept raw, so a later shell change to a scenic
+    // name still applies.
+    var themeName = _themeName;
+    var url = null;
+    try { url = assets.themeUrl(themeName); } catch (err) { url = null; }
+    if (!url) {
+      themeName = 'aurora';
+      try { url = assets.themeUrl(themeName); } catch (err) { url = null; }
+    }
+    if (!url || url === _backdropUrl) return;
+    try {
+      assets.preloadTheme(themeName, function (err, img) {
+        if (err || !img) return;
+        if (_boardTheme === 'white') return;
+        _backdropUrl = url;
+        try {
+          _backdropEl.style.backgroundImage = 'url("' + url + '")';
+          _addClass(_backdropEl, 'bf-backdrop--on');
+        } catch (e) { /* silent */ }
+      });
+    } catch (err) { /* silent */ }
+  }
+
+  // Mode bar text for the current run, or null when the bar stays hidden
+  // (Marathon, or no game yet). Sprint/Daily count lines cleared in this
+  // run; Ultra counts down the remaining time.
+  function _modeBarText() {
+    if (!_state || _mode === 'marathon') return null;
+    if (_mode === 'sprint') {
+      var s = _state.lines - _modeStartLines;
+      if (s < 0) s = 0;
+      return 'Sprint · ' + s + ' / ' + SPRINT_TARGET + ' lines';
+    }
+    if (_mode === 'daily') {
+      var d = _state.lines - _modeStartLines;
+      if (d < 0) d = 0;
+      return 'Daily Drop · ' + d + ' / ' + DAILY_TARGET + ' lines';
+    }
+    if (_mode === 'ultra') {
+      var rem = ULTRA_LIMIT_MS - _modeElapsedMs;
+      if (rem < 0) rem = 0;
+      var secs = Math.floor(rem / 1000);
+      var mm = Math.floor(secs / 60);
+      var ss = secs % 60;
+      return 'Ultra · ' + mm + ':' + (ss < 10 ? '0' : '') + ss + ' left';
+    }
+    return null;
+  }
+
+  // Writes the mode bar only when its text changed (per-frame callers
+  // in Ultra hit this every frame; the DOM write stays once a second).
+  function _updateModeBar() {
+    if (!_modeBarEl) return;
+    var text = _modeBarText();
+    // NOTE: the null (Marathon) case must never early-return: newGame
+    // resets _lastModeBarText to null, so a Marathon game started after
+    // another mode would otherwise leave the old mode's bar visible
+    // with stale text. Only a repeated non-null text skips the write.
+    if (text !== null && text === _lastModeBarText) return;
+    _lastModeBarText = text;
+    try {
+      if (text === null) {
+        _modeBarEl.style.display = 'none';
+      } else {
+        _modeBarEl.textContent = text;
+        _modeBarEl.style.display = '';
+      }
+    } catch (err) { /* silent */ }
+  }
+
+  // Level-up / combo toast: portrait + text, auto-hiding after
+  // BANNER_MS. A missing portrait hides the image and shows text only.
+  function _showBanner(text, mood) {
+    if (!_bannerEl || !_bannerTextEl) return;
+    try { _bannerTextEl.textContent = text; } catch (err) { /* silent */ }
+    if (_bannerImgEl) {
+      var assets = _getAssets();
+      var url = null;
+      try {
+        url = (assets && assets.portraitUrl) ? assets.portraitUrl(mood) : null;
+      } catch (err) { url = null; }
+      try {
+        if (url) {
+          _bannerImgEl.style.display = '';
+          _bannerImgEl.src = url;
+        } else {
+          _bannerImgEl.style.display = 'none';
+        }
+      } catch (err) { /* silent */ }
+    }
+    _removeClass(_bannerEl, 'bf-banner--show');
+    try {
+      void _bannerEl.offsetWidth; // restart the pop animation
+    } catch (err) { /* silent */ }
+    _addClass(_bannerEl, 'bf-banner--show');
+    try {
+      if (_bannerTimer) clearTimeout(_bannerTimer);
+    } catch (err) { /* silent */ }
+    try {
+      _bannerTimer = setTimeout(function () {
+        _removeClass(_bannerEl, 'bf-banner--show');
+        _bannerTimer = 0;
+      }, BANNER_MS);
+    } catch (err) { /* silent */ }
+  }
+
+  // Ends a mode run: Sprint/Daily on target, Ultra on time. The state
+  // is marked finished (so the save clears and the run never restores),
+  // the loop stops, and onGameOver carries the mode result so the wire
+  // can show the mode overlay and play the fanfare. Never double-fires.
+  function _finishMode(reason) {
+    if (_modeFinished || !_state || _state.gameOver) return;
+    _modeFinished = true;
+    _gameOverFired = true;
+    var linesCleared = _state.lines - _modeStartLines;
+    if (linesCleared < 0) linesCleared = 0;
+    var timeMs = _mode === 'ultra' ? _modeElapsedMs : (_now() - _modeStartTime);
+    var label = 'Sprint Complete!';
+    if (_mode === 'ultra') label = "Time's Up!";
+    else if (_mode === 'daily') label = 'Daily Drop Complete!';
+    _state.gameOver = true;
+    _stopLoop();
+    _updateModeBar();
+    _call('onStateChange', state());
+    _call('onGameOver', {
+      score: _state.score,
+      lines: _state.lines,
+      level: _state.level,
+      mode: _mode,
+      modeLabel: label,
+      modeTimeMs: Math.round(timeMs),
+      linesCleared: linesCleared,
+      isModeComplete: true
+    });
+  }
+
   // --------------------------------------------------------------- drawing
   // Theme colors for the chrome around the pieces, read fresh on every
   // render from the computed CSS variables (so theme switches apply
@@ -42404,8 +43459,38 @@ var BFGame = (function () {
   }
 
   // Vector block with depth: soft bottom shadow, vertical gradient
-  // (lighter top), 1px top highlight, subtle inner edge.
-  function _drawBlock(ctx, x, y, size, color, alpha) {
+  // (lighter top), 1px top highlight, subtle inner edge. When an image
+  // skin is active and the tile for shapeIdx is loaded, the tile paints
+  // instead (clipped to the same rounded rect); any failure falls back
+  // to the vector path, so a missing tile never blanks a block. In the
+  // White board theme the vector path always paints: tiles are saturated
+  // and the White theme uses one light-blue block color.
+  function _drawBlock(ctx, x, y, size, color, alpha, shapeIdx) {
+    if (typeof shapeIdx === 'number' && shapeIdx >= 0 && shapeIdx < 7 &&
+        _skin !== 'classic' && _boardTheme !== 'white') {
+      var assets = _getAssets();
+      var tile = null;
+      try {
+        tile = (assets && assets.skinTile) ? assets.skinTile(_skin, shapeIdx) : null;
+      } catch (err) { tile = null; }
+      if (tile) {
+        var drew = false;
+        try {
+          ctx.save();
+          if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
+          var r = Math.max(2, size * 0.2);
+          _rr(ctx, x + 1, y + 1, size - 2, size - 2, r);
+          ctx.clip();
+          ctx.drawImage(tile, x, y, size, size);
+          ctx.restore();
+          drew = true;
+        } catch (err) {
+          try { ctx.restore(); } catch (e2) { /* silent */ }
+          drew = false;
+        }
+        if (drew) return;
+      }
+    }
     var r = Math.max(2, size * 0.2);
     ctx.save();
     if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
@@ -42442,8 +43527,9 @@ var BFGame = (function () {
     ctx.setTransform(_dpr, 0, 0, _dpr, 0, 0);
     ctx.clearRect(0, 0, layout.boardW, layout.boardH);
 
-    // Board panel: translucent dark so pieces pop on every photo.
-    ctx.fillStyle = BOARD_PANEL;
+    // Board panel: theme-aware fill (translucent dark in Dark so pieces
+    // pop on every photo; solid white board in White).
+    ctx.fillStyle = _boardPanel();
     _rr(ctx, 0, 0, layout.boardW, layout.boardH, 10);
     ctx.fill();
     ctx.strokeStyle = colors.edge;
@@ -42474,7 +43560,7 @@ var BFGame = (function () {
         for (c = 0; c < COLS; c++) {
           v = st.board[r * COLS + c];
           if (v < 1 || v > 7) continue;
-          _drawBlock(ctx, c * cell, r * cell, cell, _pieceColor(v - 1), 1);
+          _drawBlock(ctx, c * cell, r * cell, cell, _pieceColor(v - 1), 1, v - 1);
         }
       }
 
@@ -42511,7 +43597,8 @@ var BFGame = (function () {
           var pr = cur.row + cells[i][0];
           var pc = cur.col + cells[i][1];
           if (pr < 0 || pr >= ROWS || pc < 0 || pc >= COLS) continue;
-          _drawBlock(ctx, pc * cell, pr * cell, cell, ghostColor, 1);
+          _drawBlock(ctx, pc * cell, pr * cell, cell, ghostColor, 1,
+            _shapeIndex(cur.shape));
         }
       }
     }
@@ -42524,7 +43611,8 @@ var BFGame = (function () {
       } else {
         ctx.save();
         ctx.globalAlpha = 0.5 * (1 - fp);
-        ctx.fillStyle = '#ffffff';
+        // White flash is invisible on a white board: flash light blue there.
+        ctx.fillStyle = (_boardTheme === 'white') ? WHITE_BLOCK : '#ffffff';
         for (i = 0; i < _flash.rows.length; i++) {
           var fr = _flash.rows[i];
           if (fr >= 0 && fr < ROWS) ctx.fillRect(0, fr * cell, layout.boardW, cell);
@@ -42587,14 +43675,16 @@ var BFGame = (function () {
     var color = _pieceColor(shapeIdx);
     for (var i = 0; i < cells.length; i++) {
       _drawBlock(ctx, ox + cells[i][1] * cell, oy + cells[i][0] * cell,
-        cell, color, alpha);
+        cell, color, alpha, shapeIdx);
     }
   }
 
   function _renderMinis() {
     var st = _state;
     var sig = st ? (String(st.hold) + '|' + (st.canHold ? '1' : '0') + '|' +
-      (st.queue ? st.queue.join(',') : '') + '|' + _themeName) : ('none|' + _themeName);
+      (st.queue ? st.queue.join(',') : '') + '|' + _themeName + '|' + _skin +
+      '|' + _boardTheme) :
+      ('none|' + _themeName + '|' + _skin + '|' + _boardTheme);
     if (sig === _lastMiniSig) return;
     _lastMiniSig = sig;
     var colors = _themeColors();
@@ -42942,6 +44032,15 @@ var BFGame = (function () {
         }
       }
     }
+    // HQ: Ultra countdown accrues only while live (never while paused or
+    // hidden — the loop is stopped then, so pausing cannot cheat it and
+    // hiding cannot kill a run).
+    if (_state && !_state.gameOver && !_paused && !_modeFinished &&
+        _mode === 'ultra') {
+      _modeElapsedMs += dt;
+      _updateModeBar();
+      if (_modeElapsedMs >= ULTRA_LIMIT_MS) _finishMode('time');
+    }
     _updateParticles(dt);
     _render();
     if (_running) _scheduleFrame();
@@ -42976,10 +44075,20 @@ var BFGame = (function () {
           combo: ev.combo, level: ev.level
         });
         if (ev.rows) _spawnClearFx(ev.rows, ev.count);
+        // HQ: combo toast at 3+, and the Sprint / Daily target check.
+        if (ev.combo >= 3) _showBanner('Combo ×' + ev.combo + '!', 'happy');
+        if (!_modeFinished && (_mode === 'sprint' || _mode === 'daily')) {
+          var target = _mode === 'sprint' ? SPRINT_TARGET : DAILY_TARGET;
+          _updateModeBar();
+          if (_state && (_state.lines - _modeStartLines) >= target) {
+            _finishMode('target');
+          }
+        }
         discrete = true;
       } else if (ev.type === 'levelup') {
         _call('onAction', { type: 'levelup', level: ev.level });
         if (!_reducedMotion()) _pulseT0 = _now();
+        _showBanner('Level ' + ev.level + '!', 'cheer');
         discrete = true;
       } else if (ev.type === 'hold') {
         // No action call; the swap is a discrete transition for saves.
@@ -43024,6 +44133,14 @@ var BFGame = (function () {
     _mount = mountEl;
     _buildDom(mountEl);
     if (_opts.theme !== undefined && _opts.theme !== null) setTheme(_opts.theme);
+    if (_opts.skin !== undefined && _opts.skin !== null) setSkin(_opts.skin);
+    if (_opts.mode !== undefined && _opts.mode !== null) setMode(_opts.mode);
+    // HQ: warm the portrait cache in the background so level-up and
+    // game-over banners never wait on a first load.
+    try {
+      var _a0 = _getAssets();
+      if (_a0 && _a0.preloadPortraits) _a0.preloadPortraits();
+    } catch (e) { /* preloading is best-effort */ }
     _bindWindow();
     _updateHeader();
     render();
@@ -43033,9 +44150,18 @@ var BFGame = (function () {
   function newGame(opts) {
     var fn = _eng('newGame');
     if (!fn) return;
+    // HQ: the mode rides on the call (validated; default is the current
+    // mode). Daily Drop uses the date seed unless a seed is given.
+    var mode = _mode;
+    if (opts && typeof opts.mode === 'string' && _inList(MODES, opts.mode)) {
+      mode = opts.mode;
+    }
+    _mode = mode;
     var seed;
     if (opts && typeof opts.seed === 'number' && isFinite(opts.seed)) {
       seed = opts.seed >>> 0;
+    } else if (mode === 'daily') {
+      seed = _dailySeed();
     } else {
       seed = _freshSeed();
     }
@@ -43046,9 +44172,16 @@ var BFGame = (function () {
     _started = true;
     _paused = false;
     _gameOverFired = false;
+    _modeStartLines = 0;
+    _modeStartTime = _now();
+    _modeElapsedMs = 0;
+    _ultraElapsedSet = false;
+    _modeFinished = false;
+    _lastModeBarText = null;
     _resetTransient();
     _updateHeader();
     _updatePauseBtn();
+    _updateModeBar();
     _render();
     _startLoop();
     _call('onStateChange', state());
@@ -43074,9 +44207,18 @@ var BFGame = (function () {
     _started = true;
     _paused = false;
     _gameOverFired = !!_state.gameOver;
+    _modeStartLines = 0;
+    _modeStartTime = _now();
+    _modeFinished = !!_state.gameOver;
+    // The wire may set the Ultra clock just before restore (resume
+    // keeps the run's elapsed time); otherwise the clock restarts.
+    if (!_ultraElapsedSet) _modeElapsedMs = 0;
+    _ultraElapsedSet = false;
+    _lastModeBarText = null;
     _resetTransient();
     _updateHeader();
     _updatePauseBtn();
+    _updateModeBar();
     _render();
     if (!_state.gameOver) _startLoop();
     return true;
@@ -43084,12 +44226,93 @@ var BFGame = (function () {
 
   // Theme switches are picked up from the CSS variables on the next
   // render; setTheme only records the name and re-renders. The themes
-  // module owns the data-bz-theme attribute.
+  // module owns the data-bz-theme attribute. HQ: the backdrop painting
+  // follows the same name.
   function setTheme(name) {
     if (typeof name !== 'string') return;
     _themeName = name;
     _lastMiniSig = '';
+    _applyBackdrop();
     _render();
+  }
+
+  // Board theme class on the root: the CSS classes define the full
+  // --bz-theme-* set, overriding the inherited shell variables for the
+  // whole Blockfall subtree (board canvas via _themeColors, header,
+  // buttons, sheet). Best-effort: a missing classList never throws.
+  function _applyBoardThemeClass() {
+    if (!_root || !_root.classList) return;
+    try {
+      _root.classList.remove('bf-board-dark');
+      _root.classList.remove('bf-board-white');
+      _root.classList.add(_boardTheme === 'white' ?
+        'bf-board-white' : 'bf-board-dark');
+    } catch (e) { /* silent */ }
+  }
+
+  // Board theme toggle (White/Dark): owned by Blockfall alone. The shell
+  // theme never sets it — setTheme() above is the BACKDROP theme (the
+  // shell's bz:theme name) and is unrelated. Applies at once and
+  // re-renders; the backdrop follows (hidden in White, restored in Dark).
+  function setBoardTheme(name) {
+    if (typeof name !== 'string' || !_inList(BOARD_THEMES, name)) return;
+    if (name === _boardTheme) { _render(); return; }
+    _boardTheme = name;
+    _lastMiniSig = '';
+    _applyBoardThemeClass();
+    _applyBackdrop();
+    _render();
+  }
+
+  function boardTheme() {
+    return _boardTheme;
+  }
+
+  // HQ mode + skin. setMode only records the name (the wire starts a
+  // fresh game in the mode); setSkin applies at once and preloads the
+  // tiles in the background. Both validate and ignore bad names.
+  function setMode(name) {
+    if (typeof name !== 'string' || !_inList(MODES, name)) return;
+    _mode = name;
+    _modeFinished = false;
+    _lastModeBarText = null;
+    _updateModeBar();
+  }
+
+  function mode() {
+    return _mode;
+  }
+
+  function setSkin(name) {
+    if (typeof name !== 'string' || !_inList(SKINS, name)) return;
+    _skin = name;
+    _lastMiniSig = '';
+    var assets = _getAssets();
+    try {
+      if (assets && assets.preloadSkin) assets.preloadSkin(name);
+    } catch (err) { /* preloading is best-effort */ }
+    _render();
+  }
+
+  function skin() {
+    return _skin;
+  }
+
+  // Ultra elapsed time, for the wire to persist on pause so a resumed
+  // Ultra run keeps its clock. setUltraElapsed clamps to >= 0.
+  function modeElapsedMs() {
+    return _modeElapsedMs;
+  }
+
+  function setUltraElapsed(ms) {
+    if (typeof ms === 'number' && isFinite(ms) && ms > 0) {
+      _modeElapsedMs = Math.floor(ms);
+    } else {
+      _modeElapsedMs = 0;
+    }
+    _ultraElapsedSet = true;
+    _lastModeBarText = null;
+    _updateModeBar();
   }
 
   function setBest(value) {
@@ -43194,6 +44417,10 @@ var BFGame = (function () {
     _stopLoop();
     _unbindWindow();
     _resetTransient();
+    try {
+      if (_bannerTimer) clearTimeout(_bannerTimer);
+    } catch (err) { /* silent */ }
+    _bannerTimer = 0;
     _started = false;
     _paused = false;
     _canvas = null;
@@ -43204,6 +44431,11 @@ var BFGame = (function () {
     _nextCtx = null;
     _root = null;
     _mount = null;
+    _backdropEl = null;
+    _modeBarEl = null;
+    _bannerEl = null;
+    _bannerImgEl = null;
+    _bannerTextEl = null;
   }
 
   var api = {
@@ -43220,6 +44452,20 @@ var BFGame = (function () {
     isPaused: isPaused,
     quitGame: quitGame,
     destroy: destroy,
+    setMode: setMode,
+    mode: mode,
+    setSkin: setSkin,
+    skin: skin,
+    setBoardTheme: setBoardTheme,
+    boardTheme: boardTheme,
+    BOARD_THEMES: BOARD_THEMES.slice(),
+    modeElapsedMs: modeElapsedMs,
+    setUltraElapsed: setUltraElapsed,
+    MODES: MODES.slice(),
+    SKINS: SKINS.slice(),
+    SPRINT_TARGET: SPRINT_TARGET,
+    DAILY_TARGET: DAILY_TARGET,
+    ULTRA_LIMIT_MS: ULTRA_LIMIT_MS,
     GEOMETRY: {
       SCREEN_W: SCREEN_W, COLS: COLS, ROWS: ROWS,
       PAD_X: PAD_X, SIDE_W: SIDE_W, GAP: GAP, MIN_CELL: MIN_CELL,
@@ -43231,7 +44477,8 @@ var BFGame = (function () {
     _measureWidth: _measureWidth,
     _measureFromWidths: _measureFromWidths,
     _availableHeight: _availableHeight,
-    _classifyGesture: _classifyGesture
+    _classifyGesture: _classifyGesture,
+    _dailySeed: _dailySeed
   };
 
   return api;
@@ -43338,6 +44585,17 @@ if (typeof window !== 'undefined') {
 // merged with any existing __BF__ fields; the boot block merges a
 // wire field into the same handle. The other games' handles are
 // never touched. The handle is set only on a successful init.
+//
+// HQ (Nov 22, 2026): prefs (mode + skin + Ultra clock + board theme)
+// load at boot and persist on change; the pause sheet gains Mode/Skin/
+// Theme rows; a finished mode run shows the mode overlay with the guide
+// portrait and plays the mode fanfare. Music rule (Nov 23, 2026): the
+// Blockfall Tracks file music was removed entirely — the game uses the
+// shared phone music only, like every other game. App open/close is
+// observed via the mount's 'active' class (the shell's onOpen for
+// blockfall only re-renders); visibility feeds the same paths. All of it
+// fails soft: with no assets, no observer, or no audio, the game plays
+// exactly as before.
 
 var BFWire = (function () {
   'use strict';
@@ -43406,6 +44664,11 @@ var BFWire = (function () {
   function _defaultStats() {
     return { games: 0, best: 0, mostLines: 0, maxLevel: 0,
       totalClears: 0 };
+  }
+
+  function _defaultPrefs() {
+    return { mode: 'marathon', skin: 'classic', ultraElapsedMs: 0,
+      theme: 'dark' };
   }
 
   // The shared-settings theme at boot, when the themes module is
@@ -43530,6 +44793,52 @@ var BFWire = (function () {
 
       var themeHandler = null;
       var visHandler = null;
+      var openObserver = null;
+
+      // HQ prefs: mode + skin + Ultra clock + board theme. Loaded once
+      // at boot (bad or missing values fall back to the defaults);
+      // written on every mode/skin/theme change and on every state
+      // change (the Ultra clock).
+      var prefs = _defaultPrefs();
+      try {
+        if (save && typeof save.loadPrefs === 'function') {
+          var loadedPrefs = save.loadPrefs();
+          if (loadedPrefs && typeof loadedPrefs === 'object') {
+            prefs = loadedPrefs;
+          }
+        }
+      } catch (e) {
+        prefs = _defaultPrefs();
+      }
+
+      function _savePrefs() {
+        try {
+          if (save && typeof save.savePrefs === 'function') {
+            var cur = { mode: prefs.mode, skin: prefs.skin,
+              ultraElapsedMs: 0, theme: prefs.theme };
+            try {
+              if (game && typeof game.modeElapsedMs === 'function') {
+                cur.ultraElapsedMs = Math.floor(game.modeElapsedMs()) || 0;
+              }
+            } catch (e) { /* 0 stands */ }
+            save.savePrefs(cur);
+          }
+        } catch (e) {
+          /* prefs persistence is best-effort */
+        }
+      }
+
+      // Whether the shell currently shows this app (the shell marks the
+      // open app's section with the 'active' class).
+      function _appActive() {
+        try {
+          if (mountEl && mountEl.classList &&
+              typeof mountEl.classList.contains === 'function') {
+            return mountEl.classList.contains('active');
+          }
+        } catch (e) { /* fall through */ }
+        return false;
+      }
 
       function _stats() {
         try {
@@ -43618,10 +44927,69 @@ var BFWire = (function () {
               audio: _resolveAudio(opts),
               settings: _resolveSettings(opts),
               window: _resolveWindow(opts),
+              mode: prefs.mode,
+              skin: prefs.skin,
+              theme: prefs.theme,
+              onMode: _onMode,
+              onSkin: _onSkin,
+              onTheme: _onTheme,
               onResume: resumeGame,
               onNewGame: _sheetNewGame,
               onClearSave: _sheetClearSave
             });
+          }
+        } catch (e) {
+          _log(e);
+        }
+      }
+
+      // HQ: a Mode pick persists the choice, hides the sheet, and starts
+      // a fresh game in that mode. A Skin pick persists and applies at
+      // once; the sheet stays open.
+      function _onMode(mode) {
+        try {
+          if (typeof mode !== 'string' || !mode) return;
+          prefs.mode = mode;
+          _savePrefs();
+          _hideSheet();
+          _hideOver();
+          try {
+            if (game.newGame) game.newGame({ mode: mode });
+          } catch (e) {
+            _log(e);
+          }
+        } catch (e) {
+          _log(e);
+        }
+      }
+
+      function _onSkin(skin) {
+        try {
+          if (typeof skin !== 'string' || !skin) return;
+          prefs.skin = skin;
+          _savePrefs();
+          try {
+            if (game.setSkin) game.setSkin(skin);
+          } catch (e) {
+            _log(e);
+          }
+        } catch (e) {
+          _log(e);
+        }
+      }
+
+      // Board theme pick (White/Dark toggle): persists the choice and
+      // applies at once; the sheet stays open (like Skin). The game
+      // validates the name and ignores bad ones.
+      function _onTheme(theme) {
+        try {
+          if (typeof theme !== 'string' || !theme) return;
+          prefs.theme = theme;
+          _savePrefs();
+          try {
+            if (game.setBoardTheme) game.setBoardTheme(theme);
+          } catch (e) {
+            _log(e);
           }
         } catch (e) {
           _log(e);
@@ -43677,6 +45045,16 @@ var BFWire = (function () {
               combo: _finiteNum(data.combo, 0),
               level: _finiteNum(data.level, 0)
             });
+            // HQ: a combo of 3+ layers the file sting over the synth
+            // arpeggio (the synth has no combo sting of its own).
+            try {
+              if (data.combo >= 3) {
+                var aC = _global('BFAssets');
+                if (aC && typeof aC.playStinger === 'function') {
+                  aC.playStinger('sting-combo');
+                }
+              }
+            } catch (e) { /* stinger is best-effort */ }
           } else if (kind === 'clear4') {
             _dispatch('bf:clear4', {
               points: _finiteNum(data.points, 0),
@@ -43707,6 +45085,8 @@ var BFWire = (function () {
         } catch (e) {
           _log(e);
         }
+        // HQ: persist the prefs too, so the Ultra clock survives pause.
+        _savePrefs();
       }
 
       function _onGameOver(payload) {
@@ -43756,6 +45136,37 @@ var BFWire = (function () {
           // with the old best is not a new best. A quit never records
           // a best either (see above).
           var isNewBest = !isQuit && score > prevBest && score > 0;
+          // HQ: a finished mode run carries its result (title, time,
+          // lines cleared) plus the guide portrait and the mode
+          // fanfare (daily: the chime). A plain game over with a new
+          // best shows the celebrate portrait too.
+          var modeResult = null;
+          var overPortrait = null;
+          try {
+            if (payload && payload.isModeComplete) {
+              modeResult = {
+                modeLabel: (typeof payload.modeLabel === 'string' &&
+                  payload.modeLabel) ? payload.modeLabel : 'Complete!',
+                modeTimeMs: _finiteNum(payload.modeTimeMs, 0),
+                linesCleared: _finiteNum(payload.linesCleared, lines)
+              };
+              var aM = _global('BFAssets');
+              if (aM && typeof aM.portraitUrl === 'function') {
+                overPortrait = aM.portraitUrl('celebrate');
+              }
+              if (aM && typeof aM.playStinger === 'function') {
+                aM.playStinger(payload.mode === 'daily' ?
+                  'chime-daily' : 'fanfare-mode');
+              }
+            } else if (isNewBest) {
+              var aN = _global('BFAssets');
+              if (aN && typeof aN.portraitUrl === 'function') {
+                overPortrait = aN.portraitUrl('celebrate');
+              }
+            }
+          } catch (e) {
+            /* mode result + portrait + fanfare are best-effort */
+          }
           try {
             if (game.setBest) game.setBest(best);
           } catch (e) {
@@ -43783,6 +45194,11 @@ var BFWire = (function () {
                 level: level,
                 best: best,
                 isNewBest: isNewBest,
+                isModeComplete: !!modeResult,
+                modeLabel: modeResult ? modeResult.modeLabel : undefined,
+                modeTimeMs: modeResult ? modeResult.modeTimeMs : undefined,
+                linesCleared: modeResult ? modeResult.linesCleared : undefined,
+                portrait: overPortrait,
                 onNewGame: _overNewGame
               });
             }
@@ -43857,12 +45273,13 @@ var BFWire = (function () {
           } catch (e) {
             paused = false;
           }
-          if (paused) return;
-          var st = _gameState();
-          if (!st || typeof st !== 'object') return;
-          if (st.gameOver === true) return;
-          if (!_started(st)) return;
-          pauseGame();
+          if (!paused) {
+            var st = _gameState();
+            if (st && typeof st === 'object' && st.gameOver !== true &&
+                _started(st)) {
+              pauseGame();
+            }
+          }
         } catch (e) {
           _log(e);
         }
@@ -43885,6 +45302,12 @@ var BFWire = (function () {
         } catch (e) {
           /* listener removal is best-effort */
         }
+        // HQ: stop the open/close observer.
+        try {
+          if (openObserver && typeof openObserver.disconnect === 'function') {
+            openObserver.disconnect();
+          }
+        } catch (e) { /* best-effort */ }
       }
 
       var initOpts = {
@@ -43901,6 +45324,32 @@ var BFWire = (function () {
       } catch (e) {
         _log(e);
         return null;
+      }
+
+      // HQ: apply the persisted mode + skin + board theme, and the Ultra
+      // clock saved at pause (the flag in the game keeps a plain restore
+      // at zero).
+      try {
+        if (game.setMode) game.setMode(prefs.mode);
+      } catch (e) {
+        /* best-effort */
+      }
+      try {
+        if (game.setSkin) game.setSkin(prefs.skin);
+      } catch (e) {
+        /* best-effort */
+      }
+      try {
+        if (game.setBoardTheme) game.setBoardTheme(prefs.theme);
+      } catch (e) {
+        /* best-effort */
+      }
+      try {
+        if (game.setUltraElapsed) {
+          game.setUltraElapsed(prefs.ultraElapsedMs);
+        }
+      } catch (e) {
+        /* best-effort */
       }
 
       // Forward shared-theme changes to the game. The themes module
@@ -43954,6 +45403,34 @@ var BFWire = (function () {
         }
       } catch (e) {
         _log(e);
+      }
+
+      // HQ: watch the mount's 'active' class — the shell marks the open
+      // app's section active. Close pauses (onAppHidden). Guarded: no
+      // MutationObserver, no observer.
+      try {
+        var wObs = _win();
+        var MO = null;
+        try {
+          if (typeof MutationObserver !== 'undefined') MO = MutationObserver;
+          else if (wObs && wObs.MutationObserver) MO = wObs.MutationObserver;
+        } catch (e) {
+          MO = null;
+        }
+        if (MO && mountEl) {
+          openObserver = new MO(function () {
+            try {
+              if (!_appActive()) onAppHidden();
+            } catch (e) {
+              _log(e);
+            }
+          });
+          openObserver.observe(mountEl, {
+            attributes: true, attributeFilter: ['class']
+          });
+        }
+      } catch (e) {
+        /* observer is best-effort */
       }
 
       // Verification handle, merged with any existing fields. The
