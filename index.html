@@ -13489,6 +13489,31 @@ button.mr-setup-preview:focus-visible {
 .cl-chipstack i.c-blue { background: #2456a6; }
 .cl-table-pot { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; color: var(--cl-gold-soft); }
 
+/* Hold'em compact table (M15/M16, Nov 30 2026): one row of 5 rivals
+   instead of 3+2 flanks, so the hole cards + action buttons fit in one
+   viewport with the board. Rival cards are already .small backs, so the
+   seat card area shrinks to their height. Scoped to .cl-game-holdem —
+   Blackjack / Tien Len seats are untouched. */
+.cl-game-holdem .cl-table { padding: 8px; gap: 6px; }
+.cl-game-holdem .cl-table-row.rivals { justify-content: space-between; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat { width: 19%; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat .cl-portrait { width: 32px; height: 32px; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat-name { font-size: 10px; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat-sub { font-size: 9px; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat-tag { font-size: 9px; padding: 2px 5px; }
+.cl-game-holdem .cl-table-row.rivals .cl-seat-cards { min-height: 56px; margin-top: 2px; }
+.cl-game-holdem .cl-table-row.rivals .cl-talk { -webkit-line-clamp: 1; }
+.cl-game-holdem .cl-mid-line { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.cl-game-holdem .cl-mid-line .cl-hand-label { margin: 0; }
+.cl-game-holdem .cl-table-mid .cl-cards.empty { min-height: 0; }
+.cl-game-holdem .cl-table-you { padding-top: 6px; gap: 4px; }
+.cl-game-holdem .cl-table-you .cl-seat .cl-portrait { width: 32px; height: 32px; }
+/* While a hand is active the footer paragraph hides (the head already
+   states the stakes); the coach hint clamps to one line, tap to expand. */
+.cl-game-holdem.cl-he-hand > p.cl-muted { display: none; }
+.cl-game-holdem .cl-hint { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.cl-game-holdem .cl-hint.expanded { display: block; -webkit-line-clamp: unset; }
+
 .cl-hand-label { font-size: 13px; font-weight: 700; color: var(--cl-muted); margin: 2px 0; }
 .cl-hand-label b { color: var(--cl-text); }
 .cl-hand-box {
@@ -13649,6 +13674,11 @@ button.mr-setup-preview:focus-visible {
   color: #241a00;
 }
 .cl-scratch-card h3 { color: #241a00; margin-top: 0; }
+/* M17: the ticket header sits on a solid cream chip so the ornate
+   ticket art behind the panels can never strike through the text. */
+.cl-scratch-head { background: #fdfbf5; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.cl-scratch-head h3 { margin: 0; }
+.cl-scratch-head .cl-muted { color: #241a00; }
 .cl-scratch-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
 .cl-scratch-card { background-color: #8a6d00; }
 .cl-scratch-cell {
@@ -136635,22 +136665,22 @@ var CLGame = (function () {
         heHoleHtml += heDeal ? _animCardHTML(h.myCards[hi2], hi2 * 70) : _cardHTML(h.myCards[hi2]);
       }
       var youWinCls = (g.phase === 'done' && g.resultKind === 'win') ? 'cl-seat-win' + (!_reducedMotion() ? ' cl-anim cl-anim-win' : '') : (g.phase === 'done' && g.resultKind === 'lose' ? 'cl-seat-lose' : '');
-      /* Actions sit INSIDE the table, right under the community cards
-         and above your seat, so Check/Call/Raise/Fold are on screen
-         without scrolling at short heights. */
+      /* Hold'em compact table (M15/M16): one row of 5 rivals instead of
+         3+2 flanks, pot beside the Community label, and the empty
+         community row collapses — so the hole cards + action buttons
+         fit in one viewport with the board. */
       tableHtml =
         '<div class="cl-table">' +
-        '<div class="cl-table-row">' + oppSeats.slice(0, 3).join('') + '</div>' +
-        '<div class="cl-table-row flanks">' + oppSeats[3] + '<span class="cl-table-pot">' + _chipStackHTML() + ' Pot ' + _fmt(h.pot) + '</span>' + oppSeats[4] + '</div>' +
-        '<div class="cl-table-mid"><div class="cl-hand-label">Community</div>' +
-        '<div class="cl-cards">' + heCommHtml +
+        '<div class="cl-table-row rivals">' + oppSeats.join('') + '</div>' +
+        '<div class="cl-table-mid"><div class="cl-mid-line"><span class="cl-hand-label">Community</span><span class="cl-table-pot">' + _chipStackHTML() + ' Pot ' + _fmt(h.pot) + '</span></div>' +
+        '<div class="cl-cards' + (h.community.length === 0 ? ' empty' : '') + '">' + heCommHtml +
         (h.community.length < 5 ? '<span class="cl-muted"> &nbsp;' + (5 - h.community.length) + ' to come</span>' : '') + '</div></div>' +
         actions +
         '<div class="cl-table-you">' + _playerSeatHTML(g.phase === 'act' ? 'Your turn' : null, true, 'Stack ' + _fmt(h.myStack), youWinCls) + '<div class="cl-cards">' + heHoleHtml + '</div></div>' +
         '</div>' + hintHtml;
     }
     _screenEl.innerHTML =
-      '<div class="cl-game">' + _gameHeadHTML('holdem', _practiceBanner()) +
+      '<div class="cl-game cl-game-holdem' + (g.hand ? ' cl-he-hand' : '') + '">' + _gameHeadHTML('holdem', _practiceBanner()) +
       '<div class="cl-row"><span class="cl-muted">Stake tier:</span>' + tierBtns + '</div>' +
       (g.hand ? tableHtml : '<button type="button" class="cl-btn gold big" data-cl-action="holdem-deal">Sit down — buy in ' + _fmt(_game.practice ? tiers[g.tier].bb * 100 : Math.min(_profile ? _profile.bankroll : 0, tiers[g.tier].bb * 100)) + '</button>') +
       _resultElHTML(g.resultText) +
@@ -138330,8 +138360,11 @@ var CLGame = (function () {
           (revealed ? _esc(sym) : '?') + (revealed ? '' : '<span class="cl-scratch-foil">\u2726</span>') + '</button>';
       }
       var art = SCRATCH_ART[t.tier] || SCRATCH_ART[5];
-      cardHtml = '<div class="cl-scratch-card" style="background-image:url(assets/casino/scratch/' + art + ');background-size:cover;"><h3>' + _esc(_scratchTheme(t.tier)) + ' — ' + _fmt(t.tier) + '</h3>' +
-        '<div class="cl-muted" style="color:#241a00;">Match 3 of a kind to win. Tap the panels to reveal.</div>' +
+      /* M17: the ticket name + instruction sit on a solid cream chip so
+         the ornate ticket art behind the panels can never strike
+         through the text (same layout on all 5 tiers). */
+      cardHtml = '<div class="cl-scratch-card" style="background-image:url(assets/casino/scratch/' + art + ');background-size:cover;"><div class="cl-scratch-head"><h3>' + _esc(_scratchTheme(t.tier)) + ' — ' + _fmt(t.tier) + '</h3>' +
+        '<div class="cl-muted">Match 3 of a kind to win. Tap the panels to reveal.</div></div>' +
         '<div class="cl-scratch-grid">' + cells + '</div></div>' +
         (t.done
           ? '<button type="button" class="cl-btn gold big" data-cl-action="scratch-buy">Buy another ' + _fmt(g.bet) + ' ticket</button>'
