@@ -22422,12 +22422,17 @@ button.mr-setup-preview:focus-visible {
 #app-bp .bp-groups { font-size: 11px; color: #bbf7d0; text-align: right; }
 #app-bp .bp-table-wrap {
   position: relative;
-  flex: 0 0 auto;
+  /* 3D: the wrap flex-grows to fill the table screen's spare vertical
+     space, and the camera fits the felt inside it — the table fills
+     the portrait screen top-to-bottom (was a fixed 2:1 strip). */
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
 }
 #app-bp .bp-canvas {
   display: block;
   width: 100%;
+  height: 100%;
   border-radius: 10px;
   touch-action: none;
 }
@@ -22572,6 +22577,10 @@ button.mr-setup-preview:focus-visible {
   #app-bp .bp-stage-img { width: 52px; height: 52px; }
   #app-bp .bp-bigbtn { min-height: 42px; }
   #app-bp .bp-shoot, #app-bp .bp-ctrl-btn { min-height: 42px; }
+  /* 3D: compact tray on short screens so the canvas keeps its height. */
+  #app-bp .bp-tray { padding: 6px 8px; gap: 4px; }
+  #app-bp .bp-tray-row { min-height: 18px; }
+  #app-bp .bp-chip { width: 18px; height: 18px; font-size: 10px; }
 }
 </style>
 </head>
@@ -184762,6 +184771,154 @@ if (typeof window !== 'undefined') {
 }
 </script>
 <script>
+// source: bp-proj.js
+// bp-proj.js — 3D pool projection: hand-rolled pinhole camera, no
+// dependency. The physics stays 2D top-down (bp-engine.js untouched);
+// this module only maps table-plane points to screen pixels and back.
+//
+// Camera: FIXED angled view from behind the head (cue-ball) end, the
+// table's long axis running INTO the screen, so the table fills a
+// portrait phone screen top-to-bottom. No orbit, no zoom in v1.
+//
+// World coords: x along the table length (0..1000, head -> foot),
+// y across (0..500), z up from the felt (0). Ball centres rest at
+// z = ballR (11.25). Screen coords are CSS pixels, y down.
+//
+// Camera: eye E = (-EX, 250, EZ), look-at L = (LX, 250, 0).
+// Elevation atan(EZ / (LX + EX)) = atan(800 / 760) ~ 46 deg: steep
+// enough that the projected length fills the canvas height, shallow
+// enough that the far end still reads as 3D. The focal length is fit
+// per canvas: the FELT quad (not the rails — the near rail runs off
+// the bottom corners, the close-camera pool look) is fit inside the
+// canvas with an 8px margin, so the table fills any canvas size.
+//
+// UMD: global PoolProj + module.exports. Pure math, no DOM, never throws.
+var PoolProj = (function () {
+  'use strict';
+
+  var EX = 200;    // camera distance behind the head end (table units)
+  var EZ = 800;    // camera height above the felt (table units)
+  var LX = 560;    // look-at x (just past the table centre)
+  var MARGIN = 8;  // fit margin, CSS px
+  var RAIL = 26;   // 3D rail width (visual only; physics has no rail)
+
+  function _norm(v) {
+    var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+  function _cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0]];
+  }
+  function _dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+  // Project a world point with focal 1, centred at origin. Internal.
+  function _proj1(cam, x, y, z) {
+    var v = [x - cam.E[0], y - cam.E[1], z - cam.E[2]];
+    var xc = _dot(v, cam.r), yc = _dot(v, cam.u), zc = _dot(v, cam.f);
+    return { nx: xc / zc, ny: yc / zc, d: zc };
+  }
+
+  function createCamera(w, h) {
+    w = (typeof w === 'number' && isFinite(w) && w >= 50) ? w : 360;
+    h = (typeof h === 'number' && isFinite(h) && h >= 50) ? h : 200;
+    var E = [-EX, 250, EZ];
+    var L = [LX, 250, 0];
+    var f = _norm([L[0] - E[0], L[1] - E[1], L[2] - E[2]]);
+    var r = _norm(_cross(f, [0, 0, 1]));
+    var u = _cross(r, f);
+    var cam = { E: E, f: f, r: r, u: u, F: 1, cx: w / 2, cy: h / 2, w: w, h: h };
+    // Fit the felt quad inside the canvas.
+    var corners = [[0, 0, 0], [1000, 0, 0], [1000, 500, 0], [0, 500, 0]];
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var i = 0; i < corners.length; i++) {
+      var p = _proj1(cam, corners[i][0], corners[i][1], corners[i][2]);
+      if (p.nx < minX) minX = p.nx;
+      if (p.nx > maxX) maxX = p.nx;
+      if (p.ny < minY) minY = p.ny;
+      if (p.ny > maxY) maxY = p.ny;
+    }
+    var F = Math.min((w - 2 * MARGIN) / (maxX - minX),
+                     (h - 2 * MARGIN) / (maxY - minY));
+    if (!isFinite(F) || F <= 0) F = 1;
+    cam.F = F;
+    cam.cx = w / 2 - F * (minX + maxX) / 2;
+    cam.cy = h / 2 + F * (minY + maxY) / 2;
+    return cam;
+  }
+
+  // World -> screen (CSS px). Returns {x, y, d} (d = forward distance)
+  // or null when the point is behind the camera.
+  function project(cam, x, y, z) {
+    if (!cam) return null;
+    z = (typeof z === 'number' && isFinite(z)) ? z : 0;
+    var v = [x - cam.E[0], y - cam.E[1], z - cam.E[2]];
+    var xc = _dot(v, cam.r), yc = _dot(v, cam.u), zc = _dot(v, cam.f);
+    if (zc <= 1) return null;
+    return { x: cam.cx + cam.F * xc / zc, y: cam.cy - cam.F * yc / zc, d: zc };
+  }
+
+  // Screen -> table plane (z = 0). Exact inverse of project for felt
+  // points: the touch ray meets the felt. Returns {x, y} or null when
+  // the ray never meets the plane (above the horizon line).
+  function unproject(cam, sx, sy) {
+    if (!cam) return null;
+    var dx = (sx - cam.cx) / cam.F;
+    var dy = -(sy - cam.cy) / cam.F;
+    // Ray in world coords: r*dx + u*dy + f*1.
+    var dir = [
+      cam.r[0] * dx + cam.u[0] * dy + cam.f[0],
+      cam.r[1] * dx + cam.u[1] * dy + cam.f[1],
+      cam.r[2] * dx + cam.u[2] * dy + cam.f[2]
+    ];
+    if (dir[2] >= -1e-9) return null; // horizontal or upward: no felt hit
+    var t = -cam.E[2] / dir[2];
+    if (t <= 0) return null;
+    return { x: cam.E[0] + dir[0] * t, y: cam.E[1] + dir[1] * t };
+  }
+
+  // Screen radius (px) of a sphere of world radius rWorld whose centre
+  // is at table point (x, y), resting on the felt (centre z = rWorld).
+  // Uses the centre's forward distance: the standard sphere approx.
+  function screenRadius(cam, x, y, rWorld) {
+    var p = project(cam, x, y, rWorld);
+    if (!p) return 0;
+    return rWorld * cam.F / p.d;
+  }
+
+  // Screen semi-axes (px) of a flat circle of world radius rWorld lying
+  // on the felt at (x, y) — for pockets. Measured by projecting two
+  // offset points, so the ellipse tracks the local perspective.
+  function localRadii(cam, x, y, rWorld) {
+    var c = project(cam, x, y, 0);
+    var px = project(cam, x + rWorld, y, 0);
+    var py = project(cam, x, y + rWorld, 0);
+    if (!c || !px || !py) return { rx: 0, ry: 0 };
+    return {
+      rx: Math.sqrt((px.x - c.x) * (px.x - c.x) + (px.y - c.y) * (px.y - c.y)),
+      ry: Math.sqrt((py.x - c.x) * (py.x - c.x) + (py.y - c.y) * (py.y - c.y))
+    };
+  }
+
+  var api = {
+    EX: EX, EZ: EZ, LX: LX, MARGIN: MARGIN, RAIL: RAIL,
+    createCamera: createCamera,
+    project: project,
+    unproject: unproject,
+    screenRadius: screenRadius,
+    localRadii: localRadii
+  };
+
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PoolProj;
+if (typeof window !== 'undefined') {
+  try { window.PoolProj = PoolProj; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
 // source: bp-engine.js
 // bp-engine.js — 8 Ball Pool pure physics + rules + AI engine.
 //
@@ -186016,6 +186173,7 @@ var PoolGame = (function () {
   function _engine() { return _resolve('PoolEngine'); }
   function _save() { return _resolve('PoolSave'); }
   function _audio() { return _resolve('PoolAudio'); }
+  function _proj() { return _resolve('PoolProj'); }
 
   function _el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -186600,8 +186758,7 @@ var PoolGame = (function () {
       if (S.overEls.overText) S.overEls.overText.textContent = text;
       if (S.overEls.next) {
         S.overEls.next.style.display = (won && S.mode === 'career' && S.stage < 5) ? '' : 'none';
-      }
-      if (S.overEls.over) S.overEls.over.style.display = '';
+      }      if (S.overEls.over) S.overEls.over.style.display = '';
     } catch (e) { /* overlay is best-effort */ }
     _stopLoop();
   }
@@ -186885,63 +187042,130 @@ var PoolGame = (function () {
         'Shots: you ' + (eng.shotCount ? eng.shotCount.P : 0) +
         ' · ' + S.rivalName + ' ' + (eng.shotCount ? eng.shotCount.AI : 0));
       tray.appendChild(shots);
+      // The tray grew/shrank (groups decided) — the flex-grown canvas
+      // above it changes height, so re-fit the camera.
+      _resizeCanvas();
     } catch (e) { /* the tray is best-effort */ }
   }
 
-  /* ---------------- canvas geometry ---------------- */
-  // Logical canvas: table 1000x500 plus a rail margin around it.
-  var RAIL = 42;
+  /* ---------------- canvas geometry (3D) ---------------- */
+  // The canvas fills the flex-grown wrap (the table screen's spare
+  // vertical space); the camera fits the felt quad inside it, so the
+  // 3D table fills the portrait screen top-to-bottom — the fix for the
+  // empty space below the old 2:1 strip. All mapping goes through
+  // PoolProj (pinhole camera); the physics stays 2D top-down.
 
   function _resizeCanvas() {
     try {
       if (!S.canvas || !S.tableEls.wrap) return;
+      var P = _proj();
+      if (!P) return;
       var wrap = S.tableEls.wrap;
       var w = wrap.clientWidth || 360;
-      // The table is 2:1; the canvas keeps the table ratio plus rails.
-      var h = Math.round(w * (500 + 2 * RAIL) / (1000 + 2 * RAIL));
+      // The wrap flex-grows; when the screen is hidden its height is
+      // 0, so fall back to a portrait-ish guess until it is shown.
+      var h = wrap.clientHeight || Math.round(w * 1.25);
+      if (h < 120) h = 120;
       S.dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
       if (S.dpr > 2) S.dpr = 2;
       S.canvas.width = Math.max(1, Math.round(w * S.dpr));
       S.canvas.height = Math.max(1, Math.round(h * S.dpr));
       S.canvas.style.width = w + 'px';
       S.canvas.style.height = h + 'px';
-      S.geom = { cssW: w, cssH: h,
-        scale: w / (1000 + 2 * RAIL),
-        ox: RAIL * (w / (1000 + 2 * RAIL)),
-        oy: RAIL * (w / (1000 + 2 * RAIL)) };
+      S.geom = { cssW: w, cssH: h, cam: P.createCamera(w, h) };
     } catch (e) { /* sizing is best-effort */ }
   }
 
-  function _tableToCanvas(g, x, y) {
-    return { x: g.ox + x * g.scale, y: g.oy + y * g.scale };
+  // Table point -> screen point. z is the height above the felt
+  // (0 for felt, ballR for a ball centre). Null when off-camera.
+  function _tableToCanvas(g, x, y, z) {
+    var P = _proj();
+    if (!P || !g || !g.cam) return null;
+    return P.project(g.cam, x, y, (typeof z === 'number') ? z : 0);
   }
+  // Screen point -> table-plane point (z = 0). Null above the horizon.
   function _canvasToTable(g, x, y) {
-    return { x: (x - g.ox) / g.scale, y: (y - g.oy) / g.scale };
+    var P = _proj();
+    if (!P || !g || !g.cam) return null;
+    return P.unproject(g.cam, x, y);
+  }
+  // Screen radius of a ball at a table point (visual radius, VIS_R incl.).
+  function _ballScreenR(g, x, y) {
+    var P = _proj(), D = _data();
+    if (!P || !D || !g || !g.cam) return 0;
+    return P.screenRadius(g.cam, x, y, D.TABLE.ballR * VIS_R);
+  }
+  // Darken (f < 1) / brighten (f > 1) a #rrggbb colour.
+  function _shade(hex, f) {
+    try {
+      var n = parseInt(String(hex).slice(1), 16);
+      var r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * f)));
+      var g2 = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * f)));
+      var b = Math.max(0, Math.min(255, Math.round((n & 255) * f)));
+      return 'rgb(' + r + ',' + g2 + ',' + b + ')';
+    } catch (e) { return hex; }
   }
 
-  /* ---------------- drawing ---------------- */
+  /* ---------------- drawing (3D) ---------------- */
+  // Soft ellipse shadow on the felt under a ball.
+  function _drawBallShadow(ctx, g, b, D) {
+    var gp = _tableToCanvas(g, b.x, b.y, 0);
+    if (!gp) return;
+    var r = _ballScreenR(g, b.x, b.y);
+    if (r <= 0) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath();
+    ctx.ellipse(gp.x, gp.y + r * 0.18, r * 1.15, r * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A ball as a shaded sphere: radial gradient + specular dot, stripe
+  // band clipped to the sphere, number disc facing the camera.
   function _drawBall(ctx, g, b, D) {
     var T = D.TABLE;
-    var p = _tableToCanvas(g, b.x, b.y);
-    var r = T.ballR * g.scale * VIS_R;
+    var p = _tableToCanvas(g, b.x, b.y, T.ballR);
+    if (!p) return;
+    var r = _ballScreenR(g, b.x, b.y);
+    if (r <= 0.5) return;
     var def = D.BALL_BY_N[b.n];
     ctx.save();
+    var grad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r);
+    if (def.group === 'stripe') {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.55, '#f1f5f9');
+      grad.addColorStop(1, '#94a3b8');
+    } else if (b.n === 0) {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.7, '#f8fafc');
+      grad.addColorStop(1, '#cbd5e1');
+    } else {
+      grad.addColorStop(0, _shade(def.color, 1.45));
+      grad.addColorStop(0.55, def.color);
+      grad.addColorStop(1, _shade(def.color, 0.45));
+    }
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // Stripe band, clipped to the sphere, re-shaded so the sphere
+    // keeps its curve.
     if (def.group === 'stripe') {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fill();
       ctx.save();
       ctx.clip();
       ctx.fillStyle = def.color;
       ctx.fillRect(p.x - r, p.y - r * 0.45, r * 2, r * 0.9);
+      var bg = ctx.createLinearGradient(p.x, p.y - r, p.x, p.y + r);
+      bg.addColorStop(0, 'rgba(255,255,255,0.25)');
+      bg.addColorStop(0.5, 'rgba(0,0,0,0)');
+      bg.addColorStop(1, 'rgba(0,0,0,0.35)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
       ctx.restore();
-    } else {
-      ctx.fillStyle = def.color;
-      ctx.fill();
     }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = Math.max(0.75, r * 0.08);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
     ctx.stroke();
     // Number disc.
     if (b.n !== 0) {
@@ -186962,7 +187186,58 @@ var PoolGame = (function () {
       ctx.fillStyle = '#94a3b8';
       ctx.fill();
     }
+    // Specular dot (light from the far end).
+    ctx.beginPath();
+    ctx.arc(p.x - r * 0.38, p.y - r * 0.42, Math.max(0.75, r * 0.13), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fill();
     ctx.restore();
+  }
+
+  // Cue stick in perspective: from behind the cue ball (opposite the
+  // aim direction) toward the viewer. Shortened when the butt would
+  // run off the bottom of the canvas.
+  function _drawCue(ctx, g, D, angle, cueB) {
+    try {
+      var T = D.TABLE;
+      var dx = Math.cos(angle), dy = Math.sin(angle);
+      var len = 320;
+      var buttP = null;
+      while (len > 60) {
+        var bx = cueB.x - dx * len, by = cueB.y - dy * len;
+        buttP = _tableToCanvas(g, bx, by, T.ballR);
+        if (buttP && buttP.y <= g.cssH - 4 && buttP.x >= 2 && buttP.x <= g.cssW - 2) break;
+        buttP = null;
+        len -= 40;
+      }
+      var tipP = _tableToCanvas(g, cueB.x - dx * 14, cueB.y - dy * 14, T.ballR);
+      if (!tipP || !buttP) return;
+      var vx = buttP.x - tipP.x, vy = buttP.y - tipP.y;
+      var vl = Math.sqrt(vx * vx + vy * vy) || 1;
+      var px = -vy / vl, py = vx / vl;
+      var wTip = 2.5, wButt = 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tipP.x + px * wTip, tipP.y + py * wTip);
+      ctx.lineTo(buttP.x + px * wButt, buttP.y + py * wButt);
+      ctx.lineTo(buttP.x - px * wButt, buttP.y - py * wButt);
+      ctx.lineTo(tipP.x - px * wTip, tipP.y - py * wTip);
+      ctx.closePath();
+      var cg = ctx.createLinearGradient(tipP.x, tipP.y, buttP.x, buttP.y);
+      cg.addColorStop(0, '#e8c07a');
+      cg.addColorStop(1, '#8a5a2b');
+      ctx.fillStyle = cg;
+      ctx.fill();
+      // Blue tip: a short thick segment at the cue-ball end.
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(tipP.x, tipP.y);
+      ctx.lineTo(tipP.x + (buttP.x - tipP.x) * 0.07, tipP.y + (buttP.y - tipP.y) * 0.07);
+      ctx.stroke();
+      ctx.restore();
+    } catch (e) { /* the cue is cosmetic */ }
   }
 
   function _aimRay(D) {
@@ -187013,45 +187288,101 @@ var PoolGame = (function () {
       if (!S.canvas) return;
       if (!S.ctx) S.ctx = S.canvas.getContext('2d');
       var ctx = S.ctx;
-      var D = _data();
-      if (!D || !S.geom) return;
+      var D = _data(), P = _proj();
+      if (!D || !P || !S.geom || !S.geom.cam) return;
       var g = S.geom;
       var T = D.TABLE;
       ctx.save();
       ctx.scale(S.dpr, S.dpr);
       ctx.clearRect(0, 0, g.cssW, g.cssH);
 
-      // Wooden rails.
-      ctx.fillStyle = '#6b4423';
+      // Room around the table: dark floor gradient.
+      var bg = ctx.createLinearGradient(0, 0, 0, g.cssH);
+      bg.addColorStop(0, '#0b2417');
+      bg.addColorStop(1, '#04100a');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, g.cssW, g.cssH);
-      ctx.fillStyle = '#7c4a21';
-      ctx.fillRect(3, 3, g.cssW - 6, g.cssH - 6);
-      // Felt.
-      ctx.fillStyle = S.felt || '#15803d';
-      var f0 = _tableToCanvas(g, 0, 0), f1 = _tableToCanvas(g, T.width, T.height);
-      ctx.fillRect(f0.x, f0.y, f1.x - f0.x, f1.y - f0.y);
-      // Felt shading: subtle centre glow.
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      ctx.fillRect(f0.x, f0.y, f1.x - f0.x, (f1.y - f0.y) * 0.5);
-      // Head string + foot spot.
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      var hs = _tableToCanvas(g, T.headSpot.x, 0), hs2 = _tableToCanvas(g, T.headSpot.x, T.height);
-      ctx.moveTo(hs.x, hs.y); ctx.lineTo(hs2.x, hs2.y);
-      ctx.stroke();
-      var fs = _tableToCanvas(g, T.footSpot.x, T.footSpot.y);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.beginPath();
-      ctx.arc(fs.x, fs.y, 2.5, 0, Math.PI * 2);
-      ctx.fill();
 
-      // Pockets.
+      // Projected quad helper (null when a corner is off-camera).
+      function projQuad(x0, y0, x1, y1) {
+        var a = _tableToCanvas(g, x0, y0, 0), b = _tableToCanvas(g, x1, y0, 0);
+        var c = _tableToCanvas(g, x1, y1, 0), d = _tableToCanvas(g, x0, y1, 0);
+        if (!a || !b || !c || !d) return null;
+        return [a, b, c, d];
+      }
+      function quad(pts) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+
+      var R3 = P.RAIL; // 3D rail width, table units
+      var felt = S.felt || '#15803d';
+      // Wooden rails (the near rail runs off the bottom corners — the
+      // close-camera pool look).
+      var outer = projQuad(-R3, -R3, T.width + R3, T.height + R3);
+      if (outer) {
+        var wg = ctx.createLinearGradient(0, 0, 0, g.cssH);
+        wg.addColorStop(0, '#8a5a2b');
+        wg.addColorStop(1, '#5d3a17');
+        quad(outer);
+        ctx.fillStyle = wg;
+        ctx.fill();
+        ctx.strokeStyle = '#3f2d20';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      // Cushion: darker felt border between rail and felt.
+      var cushion = projQuad(0, 0, T.width, T.height);
+      if (cushion) {
+        quad(cushion);
+        ctx.fillStyle = _shade(felt, 0.55);
+        ctx.fill();
+      }
+      // Felt with a far-to-near gradient + centre glow.
+      var feltIn = projQuad(16, 16, T.width - 16, T.height - 16);
+      if (feltIn) {
+        var fg = ctx.createLinearGradient(0, 0, 0, g.cssH);
+        fg.addColorStop(0, _shade(felt, 0.7));
+        fg.addColorStop(1, felt);
+        quad(feltIn);
+        ctx.fillStyle = fg;
+        ctx.fill();
+      }
+      var centre = _tableToCanvas(g, T.width / 2, T.height / 2, 0);
+      if (centre) {
+        var glow = ctx.createRadialGradient(centre.x, centre.y, 10, centre.x, centre.y, g.cssH * 0.45);
+        glow.addColorStop(0, 'rgba(255,255,255,0.05)');
+        glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, g.cssW, g.cssH);
+      }
+      // Head string + foot spot.
+      var hs = _tableToCanvas(g, T.headSpot.x, 0, 0), hs2 = _tableToCanvas(g, T.headSpot.x, T.height, 0);
+      if (hs && hs2) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hs.x, hs.y); ctx.lineTo(hs2.x, hs2.y);
+        ctx.stroke();
+      }
+      var fs = _tableToCanvas(g, T.footSpot.x, T.footSpot.y, 0);
+      if (fs) {
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath();
+        ctx.arc(fs.x, fs.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Pockets as ellipses (local perspective at each pocket).
       for (var p = 0; p < D.POCKETS.length; p++) {
-        var pk = _tableToCanvas(g, D.POCKETS[p].x, D.POCKETS[p].y);
+        var pk = _tableToCanvas(g, D.POCKETS[p].x, D.POCKETS[p].y, 0);
+        if (!pk) continue;
+        var pr = P.localRadii(g.cam, D.POCKETS[p].x, D.POCKETS[p].y, T.pocketR * 0.95);
         ctx.fillStyle = '#0f0f0f';
         ctx.beginPath();
-        ctx.arc(pk.x, pk.y, T.pocketR * g.scale * 0.95, 0, Math.PI * 2);
+        ctx.ellipse(pk.x, pk.y, Math.max(1, pr.rx), Math.max(1, pr.ry), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#3f2d20';
         ctx.lineWidth = 2;
@@ -187076,45 +187407,64 @@ var PoolGame = (function () {
               if (S.engine.balls[ci].n === 0) cueB = S.engine.balls[ci];
             }
             if (cueB) {
-              var c0 = _tableToCanvas(g, cueB.x, cueB.y);
-              var c1 = _tableToCanvas(g, ray.end.x, ray.end.y);
-              ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-              ctx.lineWidth = 1.5;
-              ctx.setLineDash([5, 4]);
-              ctx.beginPath();
-              ctx.moveTo(c0.x, c0.y);
-              ctx.lineTo(c1.x, c1.y);
-              ctx.stroke();
-              ctx.setLineDash([]);
-              if (ray.ghost) {
-                var gp = _tableToCanvas(g, ray.ghost.x, ray.ghost.y);
-                ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+              var c0 = _tableToCanvas(g, cueB.x, cueB.y, T.ballR);
+              var c1 = _tableToCanvas(g, ray.end.x, ray.end.y, T.ballR);
+              if (c0 && c1) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)';
                 ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 4]);
                 ctx.beginPath();
-                ctx.arc(gp.x, gp.y, T.ballR * g.scale * VIS_R, 0, Math.PI * 2);
+                ctx.moveTo(c0.x, c0.y);
+                ctx.lineTo(c1.x, c1.y);
                 ctx.stroke();
+                ctx.setLineDash([]);
+              }
+              if (ray.ghost) {
+                var gp = _tableToCanvas(g, ray.ghost.x, ray.ghost.y, T.ballR);
+                var gr = _ballScreenR(g, ray.ghost.x, ray.ghost.y);
+                if (gp && gr > 0) {
+                  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+                  ctx.lineWidth = 1.5;
+                  ctx.beginPath();
+                  ctx.arc(gp.x, gp.y, gr, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
               }
               if (ray.hitBall && ray.targetDir) {
-                var tp = _tableToCanvas(g, ray.hitBall.x, ray.hitBall.y);
-                var tx = tp.x + ray.targetDir.x * 34, ty = tp.y + ray.targetDir.y * 34;
-                ctx.strokeStyle = 'rgba(250,204,21,0.9)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(tp.x, tp.y);
-                ctx.lineTo(tx, ty);
-                ctx.stroke();
+                var tp = _tableToCanvas(g, ray.hitBall.x, ray.hitBall.y, T.ballR);
+                var tEnd = _tableToCanvas(g, ray.hitBall.x + ray.targetDir.x * 34,
+                  ray.hitBall.y + ray.targetDir.y * 34, T.ballR);
+                if (tp && tEnd) {
+                  ctx.strokeStyle = 'rgba(250,204,21,0.9)';
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.moveTo(tp.x, tp.y);
+                  ctx.lineTo(tEnd.x, tEnd.y);
+                  ctx.stroke();
+                }
               }
+              _drawCue(ctx, g, D, aimAngle, cueB);
             }
           }
         }
 
-        // Balls (8-ball drawn last so it stays on top in the rack).
-        var balls = S.engine.balls.slice().sort(function (a, b) {
-          return (a.n === 8 ? 1 : 0) - (b.n === 8 ? 1 : 0);
-        });
-        for (var bi = 0; bi < balls.length; bi++) {
-          if (!balls[bi].pocketed) _drawBall(ctx, g, balls[bi], D);
+        // Balls: shadows first, then spheres far-to-near (painter's
+        // order — screen y is monotonic in table x for this camera),
+        // 8-ball on top in the rack.
+        var placed = [];
+        for (var bi = 0; bi < S.engine.balls.length; bi++) {
+          var ball = S.engine.balls[bi];
+          if (ball.pocketed) continue;
+          var bp = _tableToCanvas(g, ball.x, ball.y, T.ballR);
+          if (!bp) continue;
+          placed.push({ b: ball, sx: bp.x, sy: bp.y });
         }
+        for (var si = 0; si < placed.length; si++) _drawBallShadow(ctx, g, placed[si].b, D);
+        placed.sort(function (a, b) {
+          if (a.sy !== b.sy) return a.sy - b.sy;
+          return (a.b.n === 8 ? 1 : 0) - (b.b.n === 8 ? 1 : 0);
+        });
+        for (var di = 0; di < placed.length; di++) _drawBall(ctx, g, placed[di].b, D);
       }
       ctx.restore();
     } catch (e) { /* drawing must never throw */ }
@@ -187138,6 +187488,7 @@ var PoolGame = (function () {
       }
       if (!cue || cue.pocketed) return;
       var t = _canvasToTable(S.geom, pos.x, pos.y);
+      if (!t) return; // above the horizon: no felt point under the touch
       var ang = Math.atan2(t.y - cue.y, t.x - cue.x);
       if (S.drag && S.drag.lastAngle !== null && S.fineAim) {
         // Fine aim: move only a quarter of the angle delta.
