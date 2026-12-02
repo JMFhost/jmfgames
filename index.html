@@ -15227,6 +15227,13 @@ button.mr-setup-preview:focus-visible {
 .oath-turn-chip.is-ally { border-color: #3f9e4d; }
 .oath-turn-chip.is-foe { border-color: var(--oath-danger); }
 .oath-foe-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; min-height: 110px; }
+/* M14: with 3+ foes the foe row stays on one row — compact tiles. */
+.oath-battle.has-many-foes .oath-foe-row { flex-wrap: nowrap; gap: 6px; }
+.oath-battle.has-many-foes .oath-foe-row .oath-fighter { width: 52px; }
+.oath-battle.has-many-foes .oath-foe-row .oath-fighter.is-boss { width: 84px; }
+.oath-battle.has-many-foes .oath-foe-row .oath-fighter .oath-portrait--md { width: 52px; height: 52px; }
+.oath-battle.has-many-foes .oath-foe-row .oath-fighter.is-boss .oath-portrait--lg { width: 84px; height: 84px; }
+.oath-battle.has-many-foes .oath-foe-row .oath-fighter-name { font-size: 10px; }
 .oath-ally-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 .oath-battle-log {
   text-align: center; color: var(--oath-muted); font-size: 13px; font-style: italic;
@@ -15315,6 +15322,19 @@ button.mr-setup-preview:focus-visible {
 /* Acting fighter: brief gold highlight while their skill fires. */
 .oath-fighter.is-acting .oath-portrait { border-color: var(--oath-gold); box-shadow: 0 0 14px rgba(245, 179, 1, 0.7); }
 .oath-fighter.is-acting .oath-fighter-name { color: var(--oath-gold-soft); }
+/* M10: while a single-target skill is armed, living foes glow gold and
+   pulse, allies dim — the valid targets are visible before the tap. */
+.oath-battle.is-targeting .oath-fighter.is-foe { cursor: pointer; }
+.oath-battle.is-targeting .oath-fighter.is-foe .oath-portrait {
+  border-color: var(--oath-gold);
+  animation: oath-target-pulse 1s ease-in-out infinite;
+}
+.oath-battle.is-targeting .oath-fighter.is-foe.is-fallen .oath-portrait { animation: none; }
+.oath-battle.is-targeting .oath-fighter.is-ally { opacity: 0.55; }
+@keyframes oath-target-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(245, 179, 1, 0.55), 0 0 10px rgba(245, 179, 1, 0.45); }
+  50% { box-shadow: 0 0 0 2px rgba(245, 179, 1, 0.95), 0 0 20px rgba(245, 179, 1, 0.8); }
+}
 /* Skill banner: names the skill that just fired, colored by the
    caster's affinity (border) and the skill kind (name). One at a
    time, ~1s, render-driven. */
@@ -15412,6 +15432,36 @@ button.mr-setup-preview:focus-visible {
 .oath-card-shop-note { font-size: 12px; }
 .oath-card .oath-btn--big { margin-top: 12px; }
 
+/* M13: short-height battle compression — the turn banner and all 4 skill
+   cards must be visible at first paint at 360x568 / 360x640, so the player
+   can act without scrolling. Skill descriptions hide at short heights
+   (name + kind + level stay); the full text is on the fighter card. */
+@media (max-height: 700px) {
+  .oath-topbar { margin-bottom: 6px; }
+  .oath-topbar .oath-btn { min-height: 36px; padding: 6px 12px; }
+  .oath-turn-order { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 6px; min-height: 24px; }
+  .oath-turn-chip { flex-shrink: 0; }
+  .oath-foe-row { margin-bottom: 4px; min-height: 0; }
+  .oath-fighter.is-boss { width: 84px; }
+  .oath-fighter.is-boss .oath-portrait--lg { width: 64px; height: 64px; }
+  .oath-battle.has-many-foes .oath-foe-row .oath-fighter.is-boss .oath-portrait--lg { width: 64px; height: 64px; }
+  .oath-ally-row { margin-top: 4px; flex-wrap: nowrap; }
+  .oath-ally-row .oath-fighter { width: 52px; }
+  .oath-ally-row .oath-fighter .oath-portrait--md { width: 52px; height: 52px; }
+  .oath-ally-row .oath-fighter-info .oath-fx-tag,
+  .oath-ally-row .oath-fighter-info .oath-guard-tag,
+  .oath-foe-row .oath-fighter-info .oath-fx-tag,
+  .oath-foe-row .oath-fighter-info .oath-guard-tag { display: none; }
+  .oath-battle-log { min-height: 16px; margin: 2px 0; }
+  .oath-actions { margin-top: 6px; padding-top: 6px; }
+  .oath-actions-who { margin-bottom: 6px; }
+  .oath-skill-btns { gap: 6px; }
+  .oath-skill-btn { min-height: 52px; padding: 6px 8px; }
+  .oath-skill-btn .oath-portrait--sm { width: 40px; height: 40px; }
+  .oath-skill-card-text { display: none; }
+  .oath-skill-cell .oath-skill-up { padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
 /* Splash theme: Oath — dark violet + gold portal ring. */
 .ph-splash--oath { background: radial-gradient(120% 90% at 50% 0%, #413769 0%, #2e2a47 55%, #23202d 100%); }
 .ph-splash--oath .ph-splash-game { color: #ffe08a; }
@@ -15421,6 +15471,7 @@ button.mr-setup-preview:focus-visible {
   .oath-float, .oath-fighter.oath-hit, .oath-fighter.oath-heal-flash,
   .oath-fighter.oath-guard-flash, .oath-fighter.oath-buff-flash,
   .oath-fighter.oath-debuff-flash, .oath-fighter.oath-cleanse-flash,
+  .oath-battle.is-targeting .oath-fighter.is-foe .oath-portrait,
   .oath-skill-banner, .oath-ult-cutin, .oath-ult-cutin-inner,
   .oath-ult-ready, .oath-card-backdrop, .oath-card { animation: none !important; }
   .oath-hpbar i { transition: none; }
@@ -139976,10 +140027,12 @@ var OathData = (function () {
   /* Berdan the Gatewarden — Arc 1 mid-boss (stage 6), Loam. Canon mechanics:
      Gate Cleave (heavy harm + Fracture), Shield Wall (Guard + Fortify), Oath Challenge
      (Taunt all heroes 2 turns), Warden's Resolve (Cleanse + Resolve); a frayed novice
-     add every 4 turns until he drops below 50% HP. */
+     add every 6 turns until he drops below 50% HP (max 2 adds alive).
+     M11 (Nov 30, 2026): first-boss tuning — HP 2000 -> 1400 and slower/fewer adds,
+     so a new player can win the first boss in a reasonable fight. Later arcs untouched. */
   var BERDAN = {
     id: 'BOSS-BERDAN', name: 'Berdan', epithet: 'the Gatewarden', affinity: 'loam',
-    art: 'berdan', hp: 2000, atk: 95, def: 55, spd: 70, crit: 5, boss: true,
+    art: 'berdan', hp: 1400, atk: 95, def: 55, spd: 70, crit: 5, boss: true,
     bio: 'Gatewarden of the Bastion\u2019s outer gate. He tests worth before barring the way.',
     skills: [
       { name: 'Gate Cleave', pct: 170, cd: 2, kind: 'harm', target: 'foe', effect: 'fracture' },
@@ -140737,14 +140790,15 @@ var OathEngine = (function () {
       if (!battle.actedThisRound[livingIds[w]]) { allActed = false; break; }
     }
     if (allActed) { battle.round += 1; battle.actedThisRound = {}; }
-    /* Berdan's adds: one frayed novice every 4 turns until he drops below 50% HP. */
-    if (battle.foeReinforce && battle.turn % 4 === 0) {
+    /* Berdan's adds: one frayed novice every 6 turns until he drops below 50% HP,
+       at most 2 alive at once (M11, Nov 30, 2026 — was every 4 turns, cap 4). */
+    if (battle.foeReinforce && battle.turn % 6 === 0) {
       var berdan = null, j;
       for (j = 0; j < battle.fighters.length; j++) {
         if (battle.fighters[j].id === 'BOSS-BERDAN') { berdan = battle.fighters[j]; break; }
       }
       var livingFoes = _sideAlive(battle, 'foe').length;
-      if (berdan && _alive(berdan) && berdan.hp > berdan.maxHp / 2 && livingFoes < 4) {
+      if (berdan && _alive(berdan) && berdan.hp > berdan.maxHp / 2 && livingFoes < 3) {
         var add = makeFighter(battle.foeReinforce, 'foe', 90 + battle.turn);
         battle.fighters.push(add);
         _log(battle, 'A frayed novice stumbles through the gatehouse doors.');
@@ -143029,7 +143083,12 @@ var OathRoster = (function () {
   var MIDBOSSES = {
     "BOSS-BERDAN": {
       id: "BOSS-BERDAN", name: "Berdan", epithet: "the Gatewarden", affinity: "loam", art: "berdan",
-      hp: 2000, atk: 95, def: 55, spd: 70, crit: 5, boss: true,
+      hp: 1400, atk: 95, def: 55, spd: 70, crit: 5, boss: true,
+      /* M11 (Nov 30, 2026): first-boss tuning — Arc 1 Berdan resolves from
+         this table (oath-game.js ref lookup checks MIDBOSSES before
+         D.BERDAN), so the 2000 -> 1400 cut lives here as well as in
+         oath-data.js. The campaign a1-n6 Berdan scales from this same
+         base (same first-boss fight); later mid-bosses untouched. */
       bio: "Gatewarden of the Bastion\u2019s outer gate. He tests worth before barring the way.",
       skills: [
         { name: "Gate Cleave", pct: 170, cd: 2, kind: "harm", target: "foe", effect: "fracture" },
@@ -148503,7 +148562,12 @@ var OathGame = (function () {
     var foes = B.fighters.filter(function (f) { return f.side === 'foe'; });
     var allies = B.fighters.filter(function (f) { return f.side === 'ally'; });
     var bgUrl = _bgUrl(_battleBgKey());
-    var html = '<div class="oath-screen oath-battle">' +
+    /* M10/M14: while a single-target skill is armed the battle carries
+       .is-targeting (living foes glow, allies dim); with 3+ foes it carries
+       .has-many-foes (compact foe tiles, one row). */
+    var html = '<div class="oath-screen oath-battle' +
+      (U.armedSkill ? ' is-targeting' : '') +
+      (foes.length >= 3 ? ' has-many-foes' : '') + '">' +
       (bgUrl ? '<div class="oath-battle-bg"><img src="' + bgUrl + '" alt="" draggable="false"></div>' : '') +
       _skillFxHTML() +
       '<div class="oath-topbar"><button type="button" class="oath-btn oath-btn--ghost" data-act="battle-flee">Flee</button>' +
@@ -148539,7 +148603,7 @@ var OathGame = (function () {
     } else if (U.pendingActor) {
       var a = U.pendingActor;
       html += '<div class="oath-actions"><div class="oath-actions-who">' + _esc(a.name) + ' \u2014 your move' +
-        (U.armedSkill ? ' \u00B7 tap a target' : '') + '</div><div class="oath-skill-btns">' +
+        (U.armedSkill ? ' \u00B7 tap a glowing enemy (tap the skill again to cancel)' : '') + '</div><div class="oath-skill-btns">' +
         _skillCell(a, 'basic', a.basic) + _skillCell(a, 's1', a.s1) + _skillCell(a, 's2', a.s2) +
         _skillCell(a, 'ult', a.ultA) + '</div></div>';
     } else {
@@ -149273,7 +149337,11 @@ var OathGame = (function () {
       if (skillKey && G.battleUi && G.battleUi.pendingActor) {
         var actor2 = G.battleUi.pendingActor;
         var skill2 = skillKey === 'ult' ? actor2.ultA : actor2[skillKey];
-        if (skill2 && skill2.target === 'foe') {
+        /* M10: tapping the armed skill again cancels it — no turn spent. */
+        if (G.battleUi.armedSkill === skillKey) {
+          G.battleUi.armedSkill = null;
+          _render();
+        } else if (skill2 && skill2.target === 'foe') {
           var foes2 = G.battle.fighters.filter(function (f) { return f.side === 'foe' && f.alive; });
           if (foes2.length === 1) _playerAct(skillKey, foes2[0].id);
           else { G.battleUi.armedSkill = skillKey; _render(); }
@@ -149285,8 +149353,23 @@ var OathGame = (function () {
       var targetId = t.getAttribute('data-target');
       if (G.battleUi && G.battleUi.armedSkill && G.battleUi.pendingActor && targetId) {
         var sk = G.battleUi.armedSkill;
-        G.battleUi.armedSkill = null;
-        _playerAct(sk, targetId);
+        /* M10: a foe-targeting skill may only land on a living foe. A tap
+           on an ally (or a fallen foe) used to fire anyway — friendly fire
+           plus a wasted turn (proven: Kestrel's Windward Skydart hit
+           Belinda for 129). Now the tap is ignored, the skill stays armed,
+           and the log says why. */
+        var tgtF = null;
+        for (var tfi = 0; tfi < G.battle.fighters.length; tfi++) {
+          if (G.battle.fighters[tfi].id === targetId) { tgtF = G.battle.fighters[tfi]; break; }
+        }
+        if (!tgtF || tgtF.side !== 'foe' || !tgtF.alive) {
+          G.battle.log.push('Not a foe \u2014 tap a glowing enemy.');
+          if (G.battle.log.length > 40) G.battle.log.shift();
+          _render();
+        } else {
+          G.battleUi.armedSkill = null;
+          _playerAct(sk, targetId);
+        }
       } else if (targetId && G.battleUi && !G.battleUi.armedSkill && !G.battleUi.over) {
         /* Unarmed tap on a combatant opens their card. Never consumes or
            re-arms a skill; the battle keeps running underneath. */
