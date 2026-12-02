@@ -1311,6 +1311,24 @@ body {
 }
 .ph-splash--8ballpool .ph-splash-game { color: #fef9c3; }
 
+/* DEC 2, 8 Ball Pool full-bleed splash (Jesse: the splash must look
+   like pool AND fill the whole portrait screen — "too much empty
+   space at the bottom"): the inner becomes a full-height column —
+   title near the top (over the dark hall windows), tagline + credit
+   at the bottom (over the near rail), the rack unobstructed in the
+   middle. No empty band anywhere: the photo covers the whole
+   portrait screen edge to edge. */
+.ph-splash--8ballpool .ph-splash-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20% 32px 9%;
+}
+.ph-splash--8ballpool #ph-splash-game {
+  margin-bottom: auto;
+}
+
 
 /* ---------- Splash motifs ---------- */
 
@@ -1969,6 +1987,25 @@ body {
   height: 100%;
   object-fit: cover;
   border-radius: 12px;
+}
+
+/* DEC 2: full-bleed splash background (8 Ball Pool). The image covers
+   the whole portrait splash edge to edge; the scrim darkens the top
+   (behind the title) and the bottom (behind the tagline + credit)
+   while the middle of the scene — the rack — stays bright. */
+.ph-splash-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.ph-splash-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(2, 10, 6, 0.62) 0%, rgba(2, 10, 6, 0.18) 26%, rgba(2, 10, 6, 0.02) 48%, rgba(2, 10, 6, 0.10) 68%, rgba(2, 10, 6, 0.58) 100%);
 }
 </style>
 <style>
@@ -24475,11 +24512,20 @@ if (typeof window !== 'undefined') {
        scatter from the triangle, the black 8-ball drops last, a flash
        as the break lands. Motif 'rack' reuses the chip (ball) / ring /
        flash renderer branches. Tagline matches the game; timing
-       exactly 3000ms via SPLASH_MS. */
+       exactly 3000ms via SPLASH_MS.
+       DEC 2 (Jesse: splash must look like pool AND fill the screen —
+       "too much empty space at the bottom"): the pool-hall art is
+       now the FULL-BLEED splash background (splashBg) — the green
+       felt table, racked triangle and cue fill the whole portrait
+       screen edge to edge, title near the top, tagline + credit at
+       the bottom, the rack unobstructed in the middle. The CSS/SVG
+       motif pieces below are the fallback if the image fails to
+       load (renderSplashMotif re-runs then). */
     , bp: {
       cls: 'ph-splash--8ballpool',
       tag: 'Break. Clear your group. Sink the 8.',
       motif: 'rack',
+      splashBg: 'assets/8ball-pool/splash-art.webp',
       pieces: [
         { chip: true, c: 'gold', x: 88, y: 40, d: 0.1 },
         { chip: true, c: 'red', x: 118, y: 56, d: 0.25 },
@@ -24506,6 +24552,53 @@ if (typeof window !== 'undefined') {
     if (p.d) el.style.animationDelay = p.d + 's';
   }
 
+  /* Full-bleed splash background (DEC 2, 8 Ball Pool): an <img> that
+     covers the whole portrait splash edge to edge (object-fit:
+     cover) plus a scrim that keeps the title (top) and tagline /
+     credit (bottom) legible while the middle of the scene — the
+     rack — stays clear. Both are inserted as the first children of
+     the splash overlay (image first, scrim above it), so the
+     sparkles and the inner text stay above them. If the image fails
+     to load, the flag falls back to the motif pieces
+     (renderSplashMotif re-runs). Fresh nodes on every show, so a
+     previous show's state never sticks. */
+  function renderSplashBg(theme) {
+    var el = $('ph-splash');
+    if (!el) return;
+    try {
+      var old = el.querySelectorAll ? el.querySelectorAll('.ph-splash-bg, .ph-splash-scrim') : [];
+      var k;
+      for (k = old.length - 1; k >= 0; k--) {
+        try { el.removeChild(old[k]); } catch (e) { /* cosmetic */ }
+      }
+    } catch (e) { /* cosmetic */ }
+    if (!theme || !theme.splashBg || theme._splashBgFailed) return;
+    try {
+      if (typeof document === 'undefined' || !document ||
+          typeof document.createElement !== 'function') return;
+      var simg = _splashEl('img', 'ph-splash-bg');
+      simg.src = theme.splashBg;
+      simg.alt = '';
+      try { simg.draggable = false; } catch (e) { /* cosmetic */ }
+      simg.onerror = function () {
+        try { theme._splashBgFailed = true; } catch (e2) { /* ignore */ }
+        try { renderSplashBg(theme); } catch (e3) { /* ignore */ }
+        try { renderSplashMotif(theme); } catch (e4) { /* ignore */ }
+      };
+      var scrim = _splashEl('div', 'ph-splash-scrim');
+      try {
+        // Insert scrim first, then the image before it, so the DOM
+        // order is image, scrim, sparkles, inner (bottom to top).
+        if (el.firstChild) el.insertBefore(scrim, el.firstChild);
+        else el.appendChild(scrim);
+        if (el.firstChild) el.insertBefore(simg, el.firstChild);
+        else el.appendChild(simg);
+      } catch (e5) {
+        try { el.appendChild(simg); el.appendChild(scrim); } catch (e6) { /* cosmetic */ }
+      }
+    } catch (e) { /* fall through to the motif pieces */ }
+  }
+
   /* Build one motif's DOM into the stage from its theme spec. Fresh
      nodes on every show, so the animations restart. All positioning
      is layout (left/top); all motion is transform/opacity keyframes
@@ -24517,6 +24610,11 @@ if (typeof window !== 'undefined') {
     try {
       while (box.firstChild) box.removeChild(box.firstChild);
     } catch (e) { /* cosmetic */ }
+    // DEC 2: a full-bleed background image replaces the motif pieces
+    // while it is active (not failed). The box stays empty (and
+    // :empty hides it), so the title/tagline layout is the bg-mode
+    // one. If the image failed, the pieces render as the fallback.
+    if (theme && theme.splashBg && !theme._splashBgFailed) return;
     // M4 LAVA: a baked splash image (FLPortraits.splashUrl()) fills
     // the motif box. If it fails to load, the handler re-invokes
     // this function with the image disabled, and the CSS/SVG motif
@@ -24739,6 +24837,7 @@ if (typeof window !== 'undefined') {
         }
       } catch (e) { /* cosmetic */ }
     }
+    try { renderSplashBg(theme); } catch (e) { /* cosmetic */ }
     try { renderSplashMotif(theme); } catch (e) { /* cosmetic */ }
     if (splashTimer !== null) _clearTimer(splashTimer);
     // Force a reflow so the entrance animations restart on every
@@ -184865,7 +184964,26 @@ var PoolEngine = (function () {
       if (b.pocketed) continue;
       for (var p = 0; p < D.POCKETS.length; p++) {
         var pk = D.POCKETS[p];
-        if (_dist(b.x, b.y, pk.x, pk.y) < T.pocketR) {
+        // DEC 2 FIX (soft-lock): a ball that crosses a rail through a
+        // pocket mouth and stops in the clamp box beyond the rail —
+        // e.g. ball 12 resting at (1006,470), 30.6u from the corner
+        // pocket — could rest there forever: outside the 26u capture
+        // circle, and unreachable by any other ball (the rail blocks
+        // every approach), so the game could never end. Seen in the
+        // audit: one L5 game ran the full 400 shots on a single
+        // stuck ball. A ball beyond a rail line and within the mouth
+        // span (45u) of a pocket on that rail is over the hole: it
+        // drops. A ball beyond a rail but NOT over a hole is bounced
+        // back by the cushion branch below (its _nearPocketMouth is
+        // false there), so no ball can rest outside the table.
+        var overHole = false;
+        if ((pk.x === 0 && b.x < 0) || (pk.x === T.width && b.x > T.width)) {
+          if (Math.abs(b.y - pk.y) < T.pocketMouth) overHole = true;
+        }
+        if ((pk.y === 0 && b.y < 0) || (pk.y === T.height && b.y > T.height)) {
+          if (Math.abs(b.x - pk.x) < T.pocketMouth) overHole = true;
+        }
+        if (overHole || _dist(b.x, b.y, pk.x, pk.y) < T.pocketR) {
           b.pocketed = true;
           b.vx = 0; b.vy = 0;
           if (b.n === 0) {
@@ -185080,14 +185198,27 @@ var PoolEngine = (function () {
 
   // Main step: advance the physics while balls are rolling; resolve the
   // shot when everything stops. dt is real seconds; internally fixed
-  // 1/60 s substeps. Returns the events generated this call.
+  // substeps. Returns the events generated this call.
+  // DEC 2 FIX (Jesse: AI shots look limp on cuts): the substep was
+  // 1/60 s, so a ball at 600+ u/s moved ~10u per substep — half a
+  // ball diameter. The cue overshot the ghost point by up to a full
+  // substep before the collision was detected, which rotated the line
+  // of centres and stole 20-26% of the transferred speed on cut
+  // shots (measured: a 42-degree cut delivered 352 u/s to the target
+  // instead of the 445 the ghost-ball model predicts; a 56-degree
+  // cut delivered 320 instead of 433 — the target then died short
+  // of the pocket). 1/240 s substeps (4 per 60 Hz frame, the spec'd
+  // 2-substep design doubled) keep the overshoot under ~2.5u at
+  // 600 u/s, so the contact normal — and the energy transfer — are
+  // right. Cost is 4x the physics steps; AI sims stay well inside
+  // the 1.2 s visible aim.
   function step(state, dt) {
     var D = _data();
     state.events = [];
     if (!state || state.phase !== 'rolling') return state.events;
     dt = Math.min(dt, 0.25);
     state.shotTime += dt;
-    var h = 1 / 60;
+    var h = 1 / 240;
     var n = Math.max(1, Math.round(dt / h));
     for (var k = 0; k < n; k++) {
       _stepBalls(state, h);
@@ -185146,10 +185277,31 @@ var PoolEngine = (function () {
 
   // Required cue speed for a shot: enough for the cue to reach the
   // ghost-ball point and the target to reach the pocket, with margin.
-  // v² = 2·friction·distance, then ×1.15. Never below 120 (a tap).
-  function _requiredSpeed(D, dCue, dTarget) {
+  // v² = 2·friction·distance, then ×1.25. Never below 120 (a tap).
+  // DEC 2 FIX (Jesse: "AI seem not to use maximum strength"): the old
+  // formula ignored the CUT ANGLE. On a cut, only cos(cut) of the
+  // cue's impact speed transfers to the target along the pot line, so
+  // the target's leg costs dTarget / cos²(cut), not dTarget. Measured
+  // on controlled shots (zero aim error): at a 40° cut the target
+  // stopped 27-59u short of the pocket; at 53° it stopped 89-184u
+  // short; at 67°+ it barely moved (16-28u of 300). Straight shots
+  // are unchanged; a 45° cut now needs ~1.22x the old speed (1.5x
+  // the energy), a 60° cut ~1.58x (2.5x the energy). The cos² term
+  // is floored at 0.09 (past ~72° the demand explodes past max
+  // speed anyway — the sim then honestly reports the shot
+  // unmakeable instead of dying at the jaws).
+  // The margin is 1.25 (was 1.15): even with 1/240 s substeps a
+  // steep cut still loses a few percent of the transfer to the
+  // discrete contact normal, and the margin covers it — measured,
+  // a 56° cut at 1.15 stopped 38u short of the pocket, at 1.25 it
+  // pockets. The candidate sim judges every shot at the real speed,
+  // so the extra pace never buys a shot the sim says scratches.
+  function _requiredSpeed(D, dCue, dTarget, cutDeg) {
     var T = D.TABLE;
-    var v = Math.sqrt(2 * T.friction * (dCue + dTarget)) * 1.15;
+    var cut = (cutDeg || 0) * Math.PI / 180;
+    var c2 = Math.cos(cut) * Math.cos(cut);
+    if (c2 < 0.09) c2 = 0.09;
+    var v = Math.sqrt(2 * T.friction * (dCue + dTarget / c2)) * 1.25;
     return _clamp(v, 120, T.maxShotSpeed);
   }
 
@@ -185270,14 +185422,13 @@ var PoolEngine = (function () {
     cands.sort(function (a, b) { return rankScore(b) - rankScore(a); });
     var shortList = cands.slice(0, Math.min(lvl.candidates, cands.length));
 
-    var best = null, bestScore = -Infinity;
-    for (var c = 0; c < shortList.length; c++) {
-      var cand = shortList[c];
-      // NOV 11 FIX: power is the power the shot NEEDS (never a cap
-      // below it). Long shots and position shots get full required
-      // power; the level error only ever trims it slightly.
-      var req = _requiredSpeed(D, cand.aim.dCue, cand.aim.dTarget);
-      var sim = _simulateShot(state, cand.aim.angle, req);
+    // Score one simulated shot: pocket the intended target (+100),
+    // pocket extra own balls (+25 each), scratch (−120), pocket the
+    // 8 early (−200), pocket an opponent ball (−20 each), leave a
+    // next shot (Master+: cue near the nearest remaining own ball),
+    // cue safe near a cushion (+10). Shared by candidate ranking and
+    // the position speed search below, so both judge by the same rule.
+    function scoreShot(cand, sim) {
       var score = rankScore(cand);
       var pocketedTarget = sim.pocketedThisShot.indexOf(cand.target) !== -1;
       if (pocketedTarget) score += 100;
@@ -185311,13 +185462,55 @@ var PoolEngine = (function () {
         var edge = Math.min(sc2.x, T.width - sc2.x, sc2.y, T.height - sc2.y);
         if (edge < 60) score += 10;
       }
-      if (score > bestScore) { bestScore = score; best = cand; }
+      return score;
     }
-    if (!best) best = shortList[0];
+
+    var best = null, bestScore = -Infinity, bestReq = 0;
+    for (var c = 0; c < shortList.length; c++) {
+      var cand = shortList[c];
+      // NOV 11 FIX: power is the power the shot NEEDS (never a cap
+      // below it). Long shots and position shots get full required
+      // power; the level error only ever trims it slightly.
+      // DEC 2: the required speed is cut-corrected (see _requiredSpeed).
+      var req = _requiredSpeed(D, cand.aim.dCue, cand.aim.dTarget, cand.aim.cutDeg);
+      var sim = _simulateShot(state, cand.aim.angle, req);
+      var score = scoreShot(cand, sim);
+      if (score > bestScore) { bestScore = score; best = cand; bestReq = req; }
+    }
+    if (!best) {
+      // Unreachable in practice (shortList is never empty here), but
+      // keep the speed search honest if it ever runs: score the shot
+      // at its required speed instead of -Infinity.
+      best = shortList[0];
+      bestReq = _requiredSpeed(D, best.aim.dCue, best.aim.dTarget, best.aim.cutDeg);
+      bestScore = scoreShot(best, _simulateShot(state, best.aim.angle, bestReq));
+    }
+
+    // DEC 2 (Jesse: AI never uses full strength): the required speed
+    // is the BARE MINIMUM for the target to arrive — the cue then
+    // dies where it struck, so Master/Grandmaster position play could
+    // never actually leave a next shot. For position levels, try
+    // stronger follow-through speeds on the chosen shot (×1.3, ×1.6,
+    // capped at max) and keep whichever the simulation scores best:
+    // a stronger shot only wins when it still pots AND leaves the cue
+    // better (a scratch or a lost pot scores it back down). Casual /
+    // Good / Professional keep the single required speed — extra power
+    // buys them nothing but scratch risk.
+    var bestSpeed = bestReq;
+    if (lvl.position) {
+      var factors = [1.3, 1.6];
+      for (var fI = 0; fI < factors.length; fI++) {
+        var s2 = Math.min(bestReq * factors[fI], T.maxShotSpeed);
+        if (s2 <= bestSpeed + 1) continue;
+        var sim2 = _simulateShot(state, best.aim.angle, s2);
+        var sc2 = scoreShot(best, sim2);
+        if (sc2 > bestScore) { bestScore = sc2; bestSpeed = s2; }
+      }
+    }
 
     // Apply the level's error to the chosen shot.
     var aimErr = (state.rng() * 2 - 1) * lvl.aimErr * Math.PI / 180;
-    var reqSpeed = _requiredSpeed(D, best.aim.dCue, best.aim.dTarget);
+    var reqSpeed = bestSpeed;
     var speed = reqSpeed * (1 + (state.rng() * 2 - 1) * lvl.powerErr);
     speed = _clamp(speed, 60, T.maxShotSpeed);
     return { angle: best.aim.angle + aimErr, speed: speed,
