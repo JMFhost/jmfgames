@@ -7015,7 +7015,11 @@ body {
 .td-game .td-hero-hp-fill.hp-low { background: #ff5c77; }
 
 /* Captain name in gold in the battle topbar (HEROES-DESIGN.md §4.1).
-   The wave pill shrinks with an ellipsis so the name fits at 320px. */
+   M8 battle-fit (Nov 30, 2026): the par timer must NEVER truncate at
+   360px, so the wave span never shrinks and the captain name absorbs
+   the squeeze instead — the captain is also ringed in the hero strip
+   below the field, so the name is redundant up here. The old rule had
+   it backwards (wave ellipsized so the name fit). */
 .td-game .td-hud-captain {
   color: #ffd86b;
   font-size: 11px;
@@ -7024,13 +7028,28 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 64px;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
 }
 .td-game #td-hud-wave {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  color: #ffe38f;
+  flex-shrink: 0;
   white-space: nowrap;
+}
+.td-game .td-topbar-btns {
+  display: flex;
+  gap: 5px;
+}
+@media (max-width: 400px) {
+  /* M8: reclaim ~23px at 360px so the full "Wn/6 · Ts/155s" timer fits:
+     tighter topbar padding, lumen pill padding, button-group gap, and
+     11px wave text. Buttons stay 44px (house touch-target rule). */
+  .td-game #td-scr-battle .td-topbar { padding: 0 4px; }
+  .td-game #td-scr-battle .td-pill { padding: 5px 7px; }
+  .td-game #td-hud-wave { font-size: 11px; }
+  .td-game .td-hud-captain { max-width: 40px; }
+  .td-game .td-topbar-btns { gap: 3px; }
 }
 
 /* Choice screen: 10 portraits in a 3-wide grid at 320px. */
@@ -75815,12 +75834,34 @@ try { if (typeof globalThis !== 'undefined') globalThis.KKArt = KKArt; } catch (
           ctx.stroke();
           ctx.restore();
         }
-        ctx.font = "bold 10px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#0c101e";
-        ctx.fillText(_hArt.name, _hX + 1, _hRy + _hS * 0.5 + 11);
-        ctx.fillStyle = _hArt.glowColor;
-        ctx.fillText(_hArt.name, _hX, _hRy + _hS * 0.5 + 10);
+        // M9 battle-fit (Nov 30, 2026): the name label sits below the
+        // sprite, so at short heights it strikes through the sprite in
+        // the lane below (label bottom vs next sprite top =
+        // _hS + 10 - cellH; +12px at 360x568, +13px at 360x640). When
+        // the overlap exceeds the sprite frame's transparent padding
+        // (8px), draw the name as a chip ON the sprite's bottom edge
+        // instead — it can never cross into the next lane. Tall
+        // screens (overlap 6px) keep the classic below-sprite label.
+        var _hLabelOverlap = _hS + 10 - cellH;
+        if (_hLabelOverlap > 8) {
+          ctx.font = "bold 9px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          var _hNameW = ctx.measureText(_hArt.name).width;
+          var _hChipX = _hX - _hNameW / 2 - 5;
+          var _hChipY = _hRy + _hS * 0.5 - 12;
+          ctx.fillStyle = "rgba(8,10,24,0.82)";
+          if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(_hChipX, _hChipY, _hNameW + 10, 12, 6); ctx.fill(); }
+          else ctx.fillRect(_hChipX, _hChipY, _hNameW + 10, 12);
+          ctx.fillStyle = _hArt.glowColor;
+          ctx.fillText(_hArt.name, _hX, _hRy + _hS * 0.5 - 3);
+        } else {
+          ctx.font = "bold 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#0c101e";
+          ctx.fillText(_hArt.name, _hX + 1, _hRy + _hS * 0.5 + 11);
+          ctx.fillStyle = _hArt.glowColor;
+          ctx.fillText(_hArt.name, _hX, _hRy + _hS * 0.5 + 10);
+        }
       }
       // Persistent FAINT coverage ellipse + KS1-armed ellipse, both
       // centered on the CAPTAIN (the range that matters for targeting).
@@ -76057,13 +76098,28 @@ try { if (typeof globalThis !== 'undefined') globalThis.KKArt = KKArt; } catch (
       };
       // /* KKSPELLS H1 */ No HP bar or revive countdown here: the
       // hero strip owns HP + revive state.
+      // M9 battle-fit (Nov 30, 2026): same below-sprite label overlap
+      // as the field heroes — chip on the sprite when cramped.
       ctx.font = "bold 10px system-ui, sans-serif";
       ctx.textAlign = "center";
       const _aNameX = _aClampX(ctx.measureText(_aa.name).width * 0.5);
-      ctx.fillStyle = "#0c101e";
-      ctx.fillText(_aa.name, _aNameX + 1, _aPos.y + _aS * 0.5 + 11);
-      ctx.fillStyle = _aa.glowColor;
-      ctx.fillText(_aa.name, _aNameX, _aPos.y + _aS * 0.5 + 10);
+      var _aLabelOverlap = _aS + 10 - cellH;
+      if (_aLabelOverlap > 8) {
+        ctx.font = "bold 9px system-ui, sans-serif";
+        var _aNameW = ctx.measureText(_aa.name).width;
+        var _aChipX = _aNameX - _aNameW / 2 - 5;
+        var _aChipY = _aPos.y + _aS * 0.5 - 12;
+        ctx.fillStyle = "rgba(8,10,24,0.82)";
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(_aChipX, _aChipY, _aNameW + 10, 12, 6); ctx.fill(); }
+        else ctx.fillRect(_aChipX, _aChipY, _aNameW + 10, 12);
+        ctx.fillStyle = _aa.glowColor;
+        ctx.fillText(_aa.name, _aNameX, _aPos.y + _aS * 0.5 - 3);
+      } else {
+        ctx.fillStyle = "#0c101e";
+        ctx.fillText(_aa.name, _aNameX + 1, _aPos.y + _aS * 0.5 + 11);
+        ctx.fillStyle = _aa.glowColor;
+        ctx.fillText(_aa.name, _aNameX, _aPos.y + _aS * 0.5 + 10);
+      }
     }
 
     } // end legacy two-sprite path (else branch of _h1Strip)
@@ -77689,11 +77745,11 @@ var KKUIMethods = {
         '<div id="td-scr-battle" class="td-screen">',
         '  <div class="td-topbar">',
         '    <span id="td-hud-lumen-pill" class="td-pill"><span style="width:14px;height:14px;display:inline-block;">' + lumIcon + '</span><span id="td-hud-lumen">150</span></span>',
-        '    <span id="td-hud-wave" style="font-size:12px; color:#ffe38f;">Wave 1/6</span>',
+        '    <span id="td-hud-wave">Wave 1/6</span>',
         // /* KKSPELLS H1 */ Captain HUD (HEROES-DESIGN.md §4.1): the
         // captain's name in gold in the topbar. Set by updateCaptainHud.
         '    <span id="td-hud-captain" class="td-hud-captain" style="display:none;"></span>',
-        '    <div style="display:flex; gap:5px;">',
+        '    <div class="td-topbar-btns">',
         '      <button id="td-btn-speed" class="td-btn">1×</button>',
         '      <button id="td-btn-pause" class="td-btn">II</button>',
         '    </div>',
