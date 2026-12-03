@@ -184974,6 +184974,87 @@ if (typeof window !== 'undefined') {
 }
 </script>
 <script>
+// source: bp-ai-turn.js
+// bp-ai-turn.js — AI turn timeline (presentation only): the AI walks
+// around the table, aims, then shoots — like a human player. Pure
+// math, no DOM, never throws. The game (bp-game.js) drives it; the
+// node tests prove the timeline here.
+//
+// WALK_MS: slow orbit from the player's angle to the AI's shooting
+// side — one smooth arc, aim hidden (the AI is still looking, not
+// aiming yet). AIM_MS: settled behind the cue ball — aim line + ghost
+// + cue fade in over FADE_MS, meter fills to the AI's true power.
+// Total setup 3000 ms (walk + aim). WATCHDOG_MS is the absolute cap
+// so a stalled turn always resolves instead of hanging.
+//
+// UMD: global PoolAITurn + module.exports. The angle helpers mirror
+// PoolProj (normAngle / angleDiff) so this module stays dependency-free.
+var PoolAITurn = (function () {
+  'use strict';
+
+  var WALK_MS = 1750; // slow walk: 1.5–2 s per the Dec 3 spec
+  var AIM_MS = 1250;  // settled aim: 1–1.5 s per the Dec 3 spec
+  var FADE_MS = 400;  // aim guide fades in over the first 400 ms of aim
+  var WATCHDOG_MS = 8000; // absolute cap: the shot always fires by now
+  var SETUP_MS = WALK_MS + AIM_MS; // 3000 ms of setup before the shot
+
+  function normAngle(deg) {
+    var a = deg % 360;
+    return a < 0 ? a + 360 : a;
+  }
+  // Shortest signed step from `from` to `to` (-180..180].
+  function angleDiff(to, from) {
+    var d = (to - from) % 360;
+    if (d > 180) d -= 360;
+    if (d <= -180) d += 360;
+    return d;
+  }
+  // 'walk' while the camera is still orbiting, 'aim' once settled.
+  function phaseFor(elapsedMs) {
+    return elapsedMs < WALK_MS ? 'walk' : 'aim';
+  }
+  // Aim guide opacity: hidden during the walk, fades in over FADE_MS
+  // once the camera has settled.
+  function aimAlphaFor(elapsedMs) {
+    if (elapsedMs < WALK_MS) return 0;
+    var a = (elapsedMs - WALK_MS) / FADE_MS;
+    if (a >= 1) return 1;
+    if (a <= 0) return 0;
+    return a;
+  }
+  // Camera azimuth at walk progress t (0..1) from `from` to `to`:
+  // smoothstep easing on the shortest arc — the same easing the
+  // game's camera animator uses, so the walk is one monotonic arc
+  // with no snap at either end.
+  function walkAzimuth(from, to, t) {
+    if (t <= 0) return normAngle(from);
+    if (t >= 1) return normAngle(to);
+    var e = t * t * (3 - 2 * t);
+    return normAngle(from + angleDiff(to, from) * e);
+  }
+  // The shot is due once the walk + aim have played out (or the
+  // watchdog fires, whichever comes first — the watchdog is the cap).
+  function isShootDue(elapsedMs) {
+    return elapsedMs >= SETUP_MS || elapsedMs >= WATCHDOG_MS;
+  }
+
+  var api = {
+    WALK_MS: WALK_MS, AIM_MS: AIM_MS, FADE_MS: FADE_MS,
+    WATCHDOG_MS: WATCHDOG_MS, SETUP_MS: SETUP_MS,
+    phaseFor: phaseFor, aimAlphaFor: aimAlphaFor,
+    walkAzimuth: walkAzimuth, isShootDue: isShootDue,
+    normAngle: normAngle, angleDiff: angleDiff
+  };
+
+  return api;
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = PoolAITurn;
+if (typeof window !== 'undefined') {
+  try { window.PoolAITurn = PoolAITurn; } catch (e) { /* best-effort */ }
+}
+</script>
+<script>
 // source: bp-engine.js
 // bp-engine.js — 8 Ball Pool pure physics + rules + AI engine.
 //
@@ -186260,6 +186341,22 @@ var PoolGame = (function () {
   function _save() { return _resolve('PoolSave'); }
   function _audio() { return _resolve('PoolAudio'); }
   function _proj() { return _resolve('PoolProj'); }
+  function _aiTurn() {
+    // AI turn timeline (Dec 3): walk / aim / shoot. Falls back to the
+    // same constants if the segment failed to load, so the driver
+    // never throws and never hangs.
+    var T = _resolve('PoolAITurn');
+    if (T) return T;
+    return { WALK_MS: 1750, AIM_MS: 1250, FADE_MS: 400, WATCHDOG_MS: 8000,
+      SETUP_MS: 3000,
+      phaseFor: function (e) { return e < 1750 ? 'walk' : 'aim'; },
+      aimAlphaFor: function (e) {
+        if (e < 1750) return 0;
+        var a = (e - 1750) / 400;
+        return a >= 1 ? 1 : (a <= 0 ? 0 : a);
+      },
+      isShootDue: function (e) { return e >= 3000 || e >= 8000; } };
+  }
 
   function _el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -186286,6 +186383,9 @@ var PoolGame = (function () {
     rotateMode: false, // orbit mode: canvas drags rotate, not aim
     orbitDrag: null, // {active, lastX} while an orbit drag is in flight
     aiPending: null, aiAimStart: 0,
+    aiPhase: null, // 'walk' | 'aim' while the AI is lining up (Dec 3)
+    aiAimAlpha: 1, // aim-guide fade: 0 during the walk, 1 once settled
+    aimShown: false, // debug observable: the aim guide drew this frame
     raf: 0, lastTs: 0,
     images: {}, artLoaded: 0, artTotal: 0,
     resultRecorded: false,
@@ -186770,6 +186870,8 @@ var PoolGame = (function () {
     S.aim = { angle: 0, power: S.engine.breakShot ? 100 : 55 };
     S.aiPending = null;
     S.aiAimStart = 0;
+    S.aiPhase = null;
+    S.aiAimAlpha = 1;
     // Fresh game, fresh camera: back to the player's own angle (their
     // orbit choice persists across games — only the AI swing is
     // dropped), rotate mode off so aiming works from the first shot.
@@ -186804,6 +186906,9 @@ var PoolGame = (function () {
     S.engine = eng;
     S.aim = { angle: 0, power: 55 };
     S.aiPending = null;
+    S.aiAimStart = 0;
+    S.aiPhase = null;
+    S.aiAimAlpha = 1;
     // Resumed game: camera back to the player's own angle (the AI
     // swing is dropped); rotate mode stays as the player left it.
     S.camView = S.camAzimuth;
@@ -186834,6 +186939,9 @@ var PoolGame = (function () {
     _stopLoop();
     S.engine = null;
     S.aiPending = null;
+    S.aiAimStart = 0;
+    S.aiPhase = null;
+    S.aiAimAlpha = 1;
     S.camAnim = null;
     S.orbitDrag = null;
     S.paused = false;
@@ -186993,13 +187101,19 @@ var PoolGame = (function () {
 
   function _driveAi(now) {
     // Called every frame while it is the AI's turn. Computes the shot
-    // once, shows the aim for ~1.2 s, then shoots. The watchdog fires
-    // the shot no later than 8 s after the aim started, so a stalled
-    // AI turn always resolves instead of hanging (old 3/50 bug).
+    // once, then plays the "human opponent" routine (Dec 3): the AI
+    // SLOWLY walks around the table (~1.75 s — one smooth camera arc
+    // from the player's angle to the AI's shooting side, aim hidden),
+    // then aims (~1.25 s — camera settled, aim line + ghost + cue
+    // fade in, meter fills to the AI's true power), then shoots.
+    // Total setup ~3 s. The watchdog fires the shot no later than
+    // 8 s after the turn started, so a stalled AI turn always
+    // resolves instead of hanging (old 3/50 bug).
     try {
       if (!S.engine || S.engine.phase !== 'aim' || S.engine.turn !== 'AI' || S.paused) {
         return;
       }
+      var AT = _aiTurn();
       if (!S.aiPending) {
         var shot = null;
         try {
@@ -187010,16 +187124,20 @@ var PoolGame = (function () {
         if (!shot) return; // no legal shot at all: wait for the engine (cannot happen with 15 balls)
         S.aiPending = shot;
         S.aiAimStart = now;
-        // "Human opponent" camera: swing round to the AI's shooting
-        // side the moment its turn begins — ~500 ms, well inside the
-        // 1.2 s visible aim, so the player watches the AI line up the
-        // shot from across the table. The player's own angle
-        // (S.camAzimuth) is untouched; the camera swings back when
-        // the turn returns to the player (see the loop).
-        _startCamAnim(_aiCameraAzimuth(shot.angle), 500, now);
-        _updatePowerUi(); // meter + readout now show the AI's power
+        S.aiPhase = 'walk';
+        S.aiAimAlpha = 0;
+        // Walk, not a swing: the camera orbits SLOWLY round the table
+        // to the AI's shooting side over the whole walk phase. The
+        // player's own angle (S.camAzimuth) is untouched; the camera
+        // swings back when the turn returns to the player (see the loop).
+        _startCamAnim(_aiCameraAzimuth(shot.angle), AT.WALK_MS, now);
+        _updatePowerUi(); // meter still shows the player's power: the
+        // AI's power appears only once it starts aiming (see below).
       }
-      if (now - S.aiAimStart >= 1200 || now - S.aiAimStart >= 8000) {
+      var elapsed = now - S.aiAimStart;
+      S.aiPhase = AT.phaseFor(elapsed);
+      S.aiAimAlpha = AT.aimAlphaFor(elapsed);
+      if (AT.isShootDue(elapsed)) {
         var E2 = _engine(), au = _audio();
         var res = E2.shoot(S.engine, S.aiPending.angle, S.aiPending.speed);
         if (res.ok && au) {
@@ -187028,6 +187146,8 @@ var PoolGame = (function () {
         }
         S.aiPending = null;
         S.aiAimStart = 0;
+        S.aiPhase = null;
+        S.aiAimAlpha = 1;
         _updatePowerUi(); // meter back to the player's setting
         _updateHud();
       }
@@ -187047,6 +187167,10 @@ var PoolGame = (function () {
         var dt = (ts - S.lastTs) / 1000;
         S.lastTs = ts;
         if (dt > 0.25) dt = 0.25;
+        // While paused the AI's clock freezes: a pause mid-walk must
+        // not eat the walk/aim, or the shot would fire the instant
+        // play resumes with the aim never shown.
+        if (dt > 0 && S.paused && S.aiPending) S.aiAimStart += dt * 1000;
         if (dt > 0 && S.engine && !S.paused) {
           if (S.engine.phase === 'rolling') {
             var E = _engine();
@@ -187131,14 +187255,21 @@ var PoolGame = (function () {
       S.tableEls.groups.textContent = sideTxt('P', 'You') + '  ·  ' + sideTxt('AI', S.rivalName);
       // Rotate mode wins over the break hint: while rotating, SHOOT is
       // disabled and the player is not breaking — the hint must say so.
-      var hint = (eng.turn === 'P' && S.rotateMode) ?
-        'Drag on the table to rotate the view. Tap 🔄 Rotate again to aim.' :
-        (eng.breakShot ? (eng.turn === 'P' ?
-          'Break! Full power, dead centre on the 1.' :
-          S.rivalName + ' is breaking…') :
-        (eng.turn === 'P' ?
-          'Drag on the table to aim. Set power, then SHOOT.' :
-          S.rivalName + ' is lining up a shot…'));
+      // On the AI's turn the hint follows the routine: walking around
+      // the table, then lining up (or breaking).
+      var hint;
+      if (eng.turn === 'P' && S.rotateMode) {
+        hint = 'Drag on the table to rotate the view. Tap 🔄 Rotate again to aim.';
+      } else if (eng.turn === 'P') {
+        hint = eng.breakShot ? 'Break! Full power, dead centre on the 1.'
+          : 'Drag on the table to aim. Set power, then SHOOT.';
+      } else if (S.aiPending && S.aiPhase === 'walk') {
+        hint = S.rivalName + ' is walking around the table…';
+      } else if (eng.breakShot) {
+        hint = S.rivalName + ' is breaking…';
+      } else {
+        hint = S.rivalName + ' is lining up a shot…';
+      }
       if (S.tableEls.hint) S.tableEls.hint.textContent = hint;
       // SHOOT is off in rotate mode (aiming is suspended) and off on
       // the AI's turn, as before.
@@ -187155,15 +187286,15 @@ var PoolGame = (function () {
       if (!S.tableEls.power) return;
       // The meter shows the power of the shot being lined up right
       // now. On the player's turn that is their own setting; on the
-      // AI's turn it is the AI's CHOSEN power — the same speed value
+      // AI's turn it is the AI's CHOSEN power — but only once the AI
+      // has finished walking and is actually aiming (during the walk
+      // the meter keeps the player's setting: the AI has not "set"
+      // its power in view yet). The AI value is the same speed
       // _driveAi passes to shoot(), as a fraction of max shot speed,
       // so the player can SEE whether the AI is really under-hitting.
-      // (The player's % is their meter setting; the AI's % is
-      // speed/1200. Both drive the same bar, so the fill is directly
-      // comparable: a full bar is a full-strength shot, whoever's it is.)
       var p = S.aim.power;
       var label = Math.round(p) + '%';
-      var ai = !!(S.engine && S.engine.turn === 'AI' && S.aiPending);
+      var ai = !!(S.engine && S.engine.turn === 'AI' && S.aiPending && S.aiPhase === 'aim');
       if (ai) {
         p = Math.max(0, Math.min(100, (S.aiPending.speed / 1200) * 100));
         label = 'AI ' + Math.round(p) + '%';
@@ -187183,7 +187314,8 @@ var PoolGame = (function () {
   // The player's orbit angle (S.camAzimuth) is theirs: it persists
   // across turns and games until they rotate again. The rendered angle
   // (S.camView) follows it — except on the AI's turn, when the camera
-  // swings round to the AI's shooting side so the player watches the
+  // SLOWLY walks round the table to the AI's shooting side (one smooth
+  // arc over the whole walk phase, Dec 3) so the player watches the
   // opponent play like a human across the table, then swings back.
   function _refitCamera() {
     try {
@@ -187638,12 +187770,20 @@ var PoolGame = (function () {
       if (S.engine) {
         // Aim guide (player's turn, aiming; or the AI's visible aim).
         // Hidden in rotate mode: the drags are orbiting, not aiming.
+        // The AI's guide appears only once the walk is done and the
+        // camera has settled (aim phase) — during the walk the AI is
+        // still looking, not aiming.
+        S.aimShown = false;
         var showAim = false, aimAngle = S.aim.angle;
         if (S.engine.phase === 'aim' && !S.paused) {
           if (S.engine.turn === 'P') { showAim = !S.rotateMode; }
-          else if (S.aiPending) { showAim = true; aimAngle = S.aiPending.angle; }
+          else if (S.aiPending && S.aiPhase === 'aim') { showAim = true; aimAngle = S.aiPending.angle; }
         }
         if (showAim) {
+          ctx.save();
+          // The AI's guide fades in once the camera has settled; the
+          // player's guide is always full opacity.
+          ctx.globalAlpha = (S.engine.turn === 'AI') ? S.aiAimAlpha : 1;
           var savedAngle = S.aim.angle;
           S.aim.angle = aimAngle;
           var ray = _aimRay(D);
@@ -187693,6 +187833,8 @@ var PoolGame = (function () {
               _drawCue(ctx, g, D, aimAngle, cueB);
             }
           }
+          ctx.restore();
+          S.aimShown = true;
         }
 
         // Balls: shadows first, then spheres far-to-near (painter's
