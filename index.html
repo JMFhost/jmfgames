@@ -22457,6 +22457,25 @@ button.mr-setup-preview:focus-visible {
   border-radius: 9px;
   background: linear-gradient(90deg, #22c55e 0%, #facc15 55%, #ef4444 100%);
 }
+#app-bp .bp-power-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-top: 6px;
+}
+#app-bp .bp-power-row .bp-power { flex: 1 1 auto; margin-top: 0; }
+#app-bp .bp-power-readout {
+  flex: 0 0 auto;
+  min-width: 58px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fef9c3;
+  white-space: nowrap;
+}
+#app-bp .bp-power-readout.bp-ai { color: #facc15; }
+#app-bp .bp-power.bp-ai { border-color: #facc15; }
 #app-bp .bp-power-knob {
   position: absolute;
   top: -3px;
@@ -184776,31 +184795,58 @@ if (typeof window !== 'undefined') {
 // dependency. The physics stays 2D top-down (bp-engine.js untouched);
 // this module only maps table-plane points to screen pixels and back.
 //
-// Camera: FIXED angled view from behind the head (cue-ball) end, the
-// table's long axis running INTO the screen, so the table fills a
-// portrait phone screen top-to-bottom. No orbit, no zoom in v1.
+// Camera: angled view, the table's long axis running INTO the screen,
+// so the table fills a portrait phone screen top-to-bottom. The camera
+// orbits around the table's vertical axis through the look-at point:
+// azimuth 180 deg = behind the head (cue-ball) end, the v1 default;
+// 0 deg = behind the foot (rack) end, 90/270 deg = the two sides.
+// Elevation is FIXED (~46 deg): the eye stays at height EZ on a
+// circle of horizontal radius LX + EX around the look-at point, so
+// the orbit never changes the framing, only the side you view from.
+// The focal length is fit per canvas: the FELT quad (not the rails —
+// the near rail runs off the bottom corners, the close-camera pool
+// look) is fit inside the canvas with an 8px margin, so the table
+// fills any canvas size at any azimuth.
 //
 // World coords: x along the table length (0..1000, head -> foot),
 // y across (0..500), z up from the felt (0). Ball centres rest at
 // z = ballR (11.25). Screen coords are CSS pixels, y down.
 //
-// Camera: eye E = (-EX, 250, EZ), look-at L = (LX, 250, 0).
-// Elevation atan(EZ / (LX + EX)) = atan(800 / 760) ~ 46 deg: steep
-// enough that the projected length fills the canvas height, shallow
-// enough that the far end still reads as 3D. The focal length is fit
-// per canvas: the FELT quad (not the rails — the near rail runs off
-// the bottom corners, the close-camera pool look) is fit inside the
-// canvas with an 8px margin, so the table fills any canvas size.
+// Camera: eye E = L + (ORBIT_R * cos az, ORBIT_R * sin az, EZ),
+// look-at L = (LX, 250, 0). At az = 180 deg E = (-200, 250, 800):
+// elevation atan(800 / 760) ~ 46 deg — steep enough that the
+// projected length fills the canvas height, shallow enough that the
+// far end still reads as 3D.
 //
 // UMD: global PoolProj + module.exports. Pure math, no DOM, never throws.
 var PoolProj = (function () {
   'use strict';
 
-  var EX = 200;    // camera distance behind the head end (table units)
+  var EX = 200;    // camera distance behind the head end at azimuth 180 (table units)
   var EZ = 800;    // camera height above the felt (table units)
   var LX = 560;    // look-at x (just past the table centre)
+  var ORBIT_R = LX + EX; // horizontal eye distance from the look-at point (760)
   var MARGIN = 8;  // fit margin, CSS px
   var RAIL = 26;   // 3D rail width (visual only; physics has no rail)
+
+  // Azimuth helpers (degrees, 0..360). normAngle wraps; angleDiff is
+  // the shortest signed step from `from` to `to` (-180..180].
+  function normAngle(deg) {
+    var a = deg % 360;
+    return a < 0 ? a + 360 : a;
+  }
+  function angleDiff(to, from) {
+    var d = (to - from) % 360;
+    if (d > 180) d -= 360;
+    if (d <= -180) d += 360;
+    return d;
+  }
+  // Camera azimuth for watching a shot: opposite the shot direction,
+  // i.e. behind the cue ball from the shooter's side. A shot aimed
+  // along angle phi (radians, table plane) is watched from phi + 180.
+  function azimuthForShot(angleRad) {
+    return normAngle(angleRad * 180 / Math.PI + 180);
+  }
 
   function _norm(v) {
     var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
@@ -184820,15 +184866,21 @@ var PoolProj = (function () {
     return { nx: xc / zc, ny: yc / zc, d: zc };
   }
 
-  function createCamera(w, h) {
+  // azimuthDeg: camera side, degrees around the look-at point.
+  // 180 = behind the head end (the v1 fixed camera); 0 = behind the
+  // foot end; 90 / 270 = the two long sides. Defaults to 180, and
+  // createCamera(w, h) is exactly the v1 camera.
+  function createCamera(w, h, azimuthDeg) {
     w = (typeof w === 'number' && isFinite(w) && w >= 50) ? w : 360;
     h = (typeof h === 'number' && isFinite(h) && h >= 50) ? h : 200;
-    var E = [-EX, 250, EZ];
+    var az = (typeof azimuthDeg === 'number' && isFinite(azimuthDeg)) ? normAngle(azimuthDeg) : 180;
+    var th = az * Math.PI / 180;
+    var E = [LX + ORBIT_R * Math.cos(th), 250 + ORBIT_R * Math.sin(th), EZ];
     var L = [LX, 250, 0];
     var f = _norm([L[0] - E[0], L[1] - E[1], L[2] - E[2]]);
     var r = _norm(_cross(f, [0, 0, 1]));
     var u = _cross(r, f);
-    var cam = { E: E, f: f, r: r, u: u, F: 1, cx: w / 2, cy: h / 2, w: w, h: h };
+    var cam = { E: E, f: f, r: r, u: u, F: 1, cx: w / 2, cy: h / 2, w: w, h: h, azimuth: az };
     // Fit the felt quad inside the canvas.
     var corners = [[0, 0, 0], [1000, 0, 0], [1000, 500, 0], [0, 500, 0]];
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -184902,12 +184954,15 @@ var PoolProj = (function () {
   }
 
   var api = {
-    EX: EX, EZ: EZ, LX: LX, MARGIN: MARGIN, RAIL: RAIL,
+    EX: EX, EZ: EZ, LX: LX, ORBIT_R: ORBIT_R, MARGIN: MARGIN, RAIL: RAIL,
     createCamera: createCamera,
     project: project,
     unproject: unproject,
     screenRadius: screenRadius,
-    localRadii: localRadii
+    localRadii: localRadii,
+    normAngle: normAngle,
+    angleDiff: angleDiff,
+    azimuthForShot: azimuthForShot
   };
 
   return api;
@@ -186192,6 +186247,13 @@ var PoolGame = (function () {
     felt: '#15803d', rivalName: 'AI', rivalStyle: null,
     aim: { angle: 0, power: 55 },
     fineAim: false,
+    // 3D camera: camAzimuth is the PLAYER's chosen orbit angle (deg,
+    // persists across turns and games in the session); camView is the
+    // angle actually rendered (animated during AI turns — see the
+    // "human opponent" camera below). 180 = behind the head end.
+    camAzimuth: 180, camView: 180, camAnim: null,
+    rotateMode: false, // orbit mode: canvas drags rotate, not aim
+    orbitDrag: null, // {active, lastX} while an orbit drag is in flight
     aiPending: null, aiAimStart: 0,
     raf: 0, lastTs: 0,
     images: {}, artLoaded: 0, artTotal: 0,
@@ -186392,6 +186454,10 @@ var PoolGame = (function () {
     // Power meter: a HORIZONTAL bar BELOW the table, full width. (It was
     // an absolute overlay on the table's right edge; the browser proof
     // caught it covering the right rail and hiding the corner pocket.)
+    // The readout next to the bar always shows the power the meter is
+    // displaying right now: the player's set power on their turn
+    // ("55%"), the AI's chosen power on the AI's turn ("AI 87%").
+    var powerRow = _el('div', 'bp-power-row');
     var power = _el('div', 'bp-power');
     var powerFill = _el('div', 'bp-power-fill');
     var powerKnob = _el('div', 'bp-power-knob');
@@ -186399,7 +186465,10 @@ var PoolGame = (function () {
     power.appendChild(powerKnob);
     power.setAttribute('role', 'slider');
     power.setAttribute('aria-label', 'Shot power');
-    b.appendChild(power);
+    var powerReadout = _el('div', 'bp-power-readout', '55%');
+    powerRow.appendChild(power);
+    powerRow.appendChild(powerReadout);
+    b.appendChild(powerRow);
 
     var controls = _el('div', 'bp-controls');
     var fine = _el('button', 'bp-ctrl-btn', '🎯 Fine aim: off');
@@ -186411,10 +186480,21 @@ var PoolGame = (function () {
         fine.classList.toggle('bp-on', S.fineAim);
       } catch (e) { /* never throw */ }
     });
+    // Rotate mode: while ON, dragging on the table orbits the 3D
+    // camera instead of aiming. Tap again to aim. (A two-finger orbit
+    // was evaluated and rejected: a stray second finger mid-aim would
+    // spin the camera, and a mode button is testable with plain drags
+    // and discoverable without a gesture lesson.)
+    var rotate = _el('button', 'bp-ctrl-btn', '🔄 Rotate');
+    rotate.type = 'button';
+    rotate.addEventListener('click', function () {
+      try { setRotateMode(!S.rotateMode); } catch (e) { /* never throw */ }
+    });
     var shoot = _el('button', 'bp-shoot', 'SHOOT');
     shoot.type = 'button';
     shoot.addEventListener('click', function () { try { playerShoot(); } catch (e) { /* never throw */ } });
     controls.appendChild(fine);
+    controls.appendChild(rotate);
     controls.appendChild(shoot);
     b.appendChild(controls);
 
@@ -186429,7 +186509,7 @@ var PoolGame = (function () {
 
     S.tableEls = { root: b, turn: turn, groups: groups, wrap: wrap,
       canvas: canvas, power: power, powerFill: powerFill, powerKnob: powerKnob,
-      fine: fine, shoot: shoot, hint: hint, tray: tray };
+      powerReadout: powerReadout, fine: fine, rotate: rotate, shoot: shoot, hint: hint, tray: tray };
     S.canvas = canvas;
     return b;
   }
@@ -186649,6 +186729,13 @@ var PoolGame = (function () {
     S.aim = { angle: 0, power: S.engine.breakShot ? 100 : 55 };
     S.aiPending = null;
     S.aiAimStart = 0;
+    // Fresh game, fresh camera: back to the player's own angle (their
+    // orbit choice persists across games — only the AI swing is
+    // dropped), rotate mode off so aiming works from the first shot.
+    S.camView = S.camAzimuth;
+    S.camAnim = null;
+    S.orbitDrag = null;
+    if (S.rotateMode) setRotateMode(false);
     S.paused = false;
     S.resultRecorded = false;
     S._traySig = null; // force the ball tray to re-render for the new game
@@ -186676,6 +186763,11 @@ var PoolGame = (function () {
     S.engine = eng;
     S.aim = { angle: 0, power: 55 };
     S.aiPending = null;
+    // Resumed game: camera back to the player's own angle (the AI
+    // swing is dropped); rotate mode stays as the player left it.
+    S.camView = S.camAzimuth;
+    S.camAnim = null;
+    S.orbitDrag = null;
     S.paused = false;
     S.resultRecorded = (eng.phase === 'over');
     showScreen('table');
@@ -186701,6 +186793,8 @@ var PoolGame = (function () {
     _stopLoop();
     S.engine = null;
     S.aiPending = null;
+    S.camAnim = null;
+    S.orbitDrag = null;
     S.paused = false;
     showScreen('menu');
     refreshMenu();
@@ -186875,6 +186969,14 @@ var PoolGame = (function () {
         if (!shot) return; // no legal shot at all: wait for the engine (cannot happen with 15 balls)
         S.aiPending = shot;
         S.aiAimStart = now;
+        // "Human opponent" camera: swing round to the AI's shooting
+        // side the moment its turn begins — ~500 ms, well inside the
+        // 1.2 s visible aim, so the player watches the AI line up the
+        // shot from across the table. The player's own angle
+        // (S.camAzimuth) is untouched; the camera swings back when
+        // the turn returns to the player (see the loop).
+        _startCamAnim(_aiCameraAzimuth(shot.angle), 500, now);
+        _updatePowerUi(); // meter + readout now show the AI's power
       }
       if (now - S.aiAimStart >= 1200 || now - S.aiAimStart >= 8000) {
         var E2 = _engine(), au = _audio();
@@ -186885,6 +186987,7 @@ var PoolGame = (function () {
         }
         S.aiPending = null;
         S.aiAimStart = 0;
+        _updatePowerUi(); // meter back to the player's setting
         _updateHud();
       }
     } catch (e) { /* the AI driver must never throw */ }
@@ -186918,6 +187021,20 @@ var PoolGame = (function () {
         // overlay + stats must still fire on the next frame.
         if (S.engine && S.engine.phase === 'over') {
           _endGame(S.engine.winner === 'P');
+        }
+        // Camera: advance any swing in progress, and swing back to the
+        // player's own angle when their turn comes round again. The
+        // restore starts only once the turn is the player's and the
+        // AI's swing is done, so the two never fight. (Runs outside
+        // the paused guard on purpose: a swing in flight settles even
+        // while paused.)
+        _tickCamAnim(ts);
+        if (S.engine && S.engine.phase === 'aim' && S.engine.turn === 'P' &&
+            !S.camAnim && !S.aiPending) {
+          var P0 = _proj();
+          if (P0 && Math.abs(P0.angleDiff(S.camAzimuth, S.camView)) > 0.5) {
+            _startCamAnim(S.camAzimuth, 500, ts);
+          }
         }
         _draw();
         _updateHud();
@@ -186971,11 +187088,21 @@ var PoolGame = (function () {
         return who + ': ' + (g[side] === 'solid' ? 'Solids' : 'Stripes') + ' (' + left + ' left)';
       }
       S.tableEls.groups.textContent = sideTxt('P', 'You') + '  ·  ' + sideTxt('AI', S.rivalName);
-      var hint = eng.breakShot ? 'Break! Full power, dead centre on the 1.' :
-        (eng.turn === 'P' ? 'Drag on the table to aim. Set power, then SHOOT.' :
-        S.rivalName + ' is lining up a shot…');
+      // Rotate mode wins over the break hint: while rotating, SHOOT is
+      // disabled and the player is not breaking — the hint must say so.
+      var hint = (eng.turn === 'P' && S.rotateMode) ?
+        'Drag on the table to rotate the view. Tap 🔄 Rotate again to aim.' :
+        (eng.breakShot ? 'Break! Full power, dead centre on the 1.' :
+        (eng.turn === 'P' ?
+          'Drag on the table to aim. Set power, then SHOOT.' :
+          S.rivalName + ' is lining up a shot…'));
       if (S.tableEls.hint) S.tableEls.hint.textContent = hint;
-      if (S.tableEls.shoot) S.tableEls.shoot.disabled = !(eng.phase === 'aim' && eng.turn === 'P');
+      // SHOOT is off in rotate mode (aiming is suspended) and off on
+      // the AI's turn, as before.
+      if (S.tableEls.shoot) S.tableEls.shoot.disabled = !(eng.phase === 'aim' && eng.turn === 'P' && !S.rotateMode);
+      // The power meter is live every frame: on the AI's turn it shows
+      // the AI's chosen power (see _updatePowerUi).
+      _updatePowerUi();
       _renderTray();
     } catch (e) { /* HUD is best-effort */ }
   }
@@ -186983,11 +187110,85 @@ var PoolGame = (function () {
   function _updatePowerUi() {
     try {
       if (!S.tableEls.power) return;
+      // The meter shows the power of the shot being lined up right
+      // now. On the player's turn that is their own setting; on the
+      // AI's turn it is the AI's CHOSEN power — the same speed value
+      // _driveAi passes to shoot(), as a fraction of max shot speed,
+      // so the player can SEE whether the AI is really under-hitting.
+      // (The player's % is their meter setting; the AI's % is
+      // speed/1200. Both drive the same bar, so the fill is directly
+      // comparable: a full bar is a full-strength shot, whoever's it is.)
       var p = S.aim.power;
+      var label = Math.round(p) + '%';
+      var ai = !!(S.engine && S.engine.turn === 'AI' && S.aiPending);
+      if (ai) {
+        p = Math.max(0, Math.min(100, (S.aiPending.speed / 1200) * 100));
+        label = 'AI ' + Math.round(p) + '%';
+      }
       if (S.tableEls.powerFill) S.tableEls.powerFill.style.width = p + '%';
       if (S.tableEls.powerKnob) S.tableEls.powerKnob.style.left = 'calc(' + p + '% - 9px)';
       S.tableEls.power.setAttribute('aria-valuenow', String(Math.round(p)));
+      if (S.tableEls.powerReadout) {
+        S.tableEls.powerReadout.textContent = label;
+        S.tableEls.powerReadout.classList.toggle('bp-ai', ai);
+      }
+      S.tableEls.power.classList.toggle('bp-ai', ai);
     } catch (e) { /* best-effort */ }
+  }
+
+  /* ---------------- 3D camera: orbit + "human opponent" ---------------- */
+  // The player's orbit angle (S.camAzimuth) is theirs: it persists
+  // across turns and games until they rotate again. The rendered angle
+  // (S.camView) follows it — except on the AI's turn, when the camera
+  // swings round to the AI's shooting side so the player watches the
+  // opponent play like a human across the table, then swings back.
+  function _refitCamera() {
+    try {
+      var P = _proj();
+      if (!P || !S.geom) return;
+      S.geom.cam = P.createCamera(S.geom.cssW, S.geom.cssH, S.camView);
+    } catch (e) { /* best-effort */ }
+  }
+  function _startCamAnim(to, dur, now) {
+    try {
+      var P = _proj();
+      if (!P) return;
+      S.camAnim = { from: S.camView, to: P.normAngle(to), start: now, dur: dur };
+    } catch (e) { /* best-effort */ }
+  }
+  function _tickCamAnim(ts) {
+    try {
+      if (!S.camAnim) return;
+      var P = _proj();
+      if (!P) { S.camAnim = null; return; }
+      var a = S.camAnim;
+      var t = (ts - a.start) / a.dur;
+      if (t >= 1) {
+        S.camView = a.to;
+        S.camAnim = null;
+        _refitCamera();
+        return;
+      }
+      if (t < 0) t = 0;
+      var e = t * t * (3 - 2 * t); // smoothstep: no snap at either end
+      S.camView = P.normAngle(a.from + P.angleDiff(a.to, a.from) * e);
+      _refitCamera();
+    } catch (err) { S.camAnim = null; }
+  }
+  // Camera azimuth for watching the AI's shot: opposite the shot
+  // direction — behind the cue ball from the AI's side. Always the
+  // AI's side, even when the cue ball sits on the player's end: the
+  // point is seeing the opponent play, not the shortest move.
+  function _aiCameraAzimuth(angleRad) {
+    var P = _proj();
+    return P ? P.azimuthForShot(angleRad) : 180;
+  }
+  function setRotateMode(on) {
+    S.rotateMode = !!on;
+    try {
+      if (S.tableEls.rotate) S.tableEls.rotate.classList.toggle('bp-on', S.rotateMode);
+    } catch (e) { /* best-effort */ }
+    _updateHud();
   }
 
   // Ball tray: rebuilt only when the pocketed set changes (the HUD
@@ -187072,7 +187273,9 @@ var PoolGame = (function () {
       S.canvas.height = Math.max(1, Math.round(h * S.dpr));
       S.canvas.style.width = w + 'px';
       S.canvas.style.height = h + 'px';
-      S.geom = { cssW: w, cssH: h, cam: P.createCamera(w, h) };
+      // The camera renders S.camView (the player's orbit angle, or the
+      // AI's side during the AI turn) — never a fixed angle.
+      S.geom = { cssW: w, cssH: h, cam: P.createCamera(w, h, S.camView) };
     } catch (e) { /* sizing is best-effort */ }
   }
 
@@ -187391,9 +187594,10 @@ var PoolGame = (function () {
 
       if (S.engine) {
         // Aim guide (player's turn, aiming; or the AI's visible aim).
+        // Hidden in rotate mode: the drags are orbiting, not aiming.
         var showAim = false, aimAngle = S.aim.angle;
         if (S.engine.phase === 'aim' && !S.paused) {
-          if (S.engine.turn === 'P') { showAim = true; }
+          if (S.engine.turn === 'P') { showAim = !S.rotateMode; }
           else if (S.aiPending) { showAim = true; aimAngle = S.aiPending.angle; }
         }
         if (showAim) {
@@ -187512,6 +187716,13 @@ var PoolGame = (function () {
         try {
           if (!S.engine || S.engine.phase !== 'aim' || S.engine.turn !== 'P' || S.paused) return;
           ev.preventDefault();
+          if (S.rotateMode) {
+            // Orbit drag: horizontal movement swings the camera around
+            // the table. (No aim drag starts: the two never mix.)
+            S.orbitDrag = { active: true, lastX: ev.clientX };
+            try { S.canvas.setPointerCapture(ev.pointerId); } catch (e) { /* best-effort */ }
+            return;
+          }
           S.drag = { active: true, lastAngle: null, lastAim: S.aim.angle };
           _aimFromPoint(_canvasPos(ev));
           try { S.canvas.setPointerCapture(ev.pointerId); } catch (e) { /* best-effort */ }
@@ -187519,12 +187730,29 @@ var PoolGame = (function () {
       });
       S.canvas.addEventListener('pointermove', function (ev) {
         try {
+          if (S.orbitDrag && S.orbitDrag.active) {
+            ev.preventDefault();
+            // Drag right swings the camera round the table one way
+            // (azimuth decreases, 0.5 deg per px); drag left the
+            // other. The rendered angle AND the player's stored angle
+            // move together, so the view stays where the player left
+            // it across turns.
+            var dx = ev.clientX - S.orbitDrag.lastX;
+            S.orbitDrag.lastX = ev.clientX;
+            var P = _proj();
+            var az = S.camAzimuth - dx * 0.5;
+            S.camAzimuth = P ? P.normAngle(az) : ((az % 360) + 360) % 360;
+            S.camView = S.camAzimuth;
+            S.camAnim = null; // a live drag beats any swing in flight
+            _refitCamera();
+            return;
+          }
           if (!S.drag || !S.drag.active) return;
           ev.preventDefault();
           _aimFromPoint(_canvasPos(ev));
         } catch (e) { /* never throw */ }
       });
-      var endDrag = function () { try { S.drag = null; } catch (e) { /* best-effort */ } };
+      var endDrag = function () { try { S.drag = null; S.orbitDrag = null; } catch (e) { /* best-effort */ } };
       S.canvas.addEventListener('pointerup', endDrag);
       S.canvas.addEventListener('pointercancel', endDrag);
     } catch (e) { /* binding is best-effort */ }
@@ -187538,6 +187766,11 @@ var PoolGame = (function () {
       el.style.touchAction = 'none';
       var setFromEvent = function (ev) {
         try {
+          // Read-only on the AI's turn: the meter is showing the AI's
+          // chosen power then, and a player drag must not fight it
+          // (it would only move the player's own stored setting, which
+          // the display is not showing).
+          if (S.engine && S.engine.turn === 'AI') return;
           var rect = el.getBoundingClientRect();
           var frac = (ev.clientX - rect.left) / rect.width;
           S.aim.power = Math.max(5, Math.min(100, Math.round(frac * 100)));
