@@ -185058,6 +185058,10 @@ var PoolEngine = (function () {
     var mode = (opts.mode === 'career') ? 'career' : 'quick';
     var stage = (mode === 'career' && opts.stage >= 1 && opts.stage <= 5) ? opts.stage : 0;
     var rng = _mulberry32(typeof opts.seed === 'number' ? opts.seed : 12345);
+    // Breaker (Dec 2, 2026 — alternate-break rule): opts.breaker is
+    // 'P' (player breaks) or 'AI' (AI breaks); anything else defaults
+    // to the player. The game layer alternates it every new game.
+    var breaker = (opts.breaker === 'AI') ? 'AI' : 'P';
     return {
       mode: mode,
       level: level,
@@ -185065,7 +185069,7 @@ var PoolEngine = (function () {
       seed: (typeof opts.seed === 'number' ? opts.seed : 12345),
       rng: rng,
       balls: _rackBalls(D),
-      turn: 'P',               // 'P' (player) | 'AI'
+      turn: breaker,           // who breaks: 'P' (player) | 'AI'
       groups: { P: null, AI: null }, // null = open table
       phase: 'aim',            // 'aim' | 'rolling' | 'over'
       winner: null,            // 'P' | 'AI' when phase === 'over'
@@ -185565,7 +185569,13 @@ var PoolEngine = (function () {
       var apex = _ball(state, 1);
       if (!apex || apex.pocketed) return null;
       var ang = Math.atan2(apex.y - cue.y, apex.x - cue.x);
-      var err = (state.rng() * 2 - 1) * lvl.aimErr * Math.PI / 180;
+      // Break aim is capped at 1 deg (Dec 2, 2026): the apex ball is
+      // 22.5u wide at 500u, so a bigger error can miss the rack
+      // entirely — a level-3 break whiffed in the proof (only 2 balls
+      // moved). The level's power error still differentiates break
+      // quality; the cap only guarantees the rack is actually hit.
+      var breakAimErr = Math.min(lvl.aimErr, 1.0);
+      var err = (state.rng() * 2 - 1) * breakAimErr * Math.PI / 180;
       // NOV 11 FIX: the break is always full strength — the required
       // power for a break IS the maximum; error only ever trims it by
       // the level's power error, never by a cap.
@@ -185813,7 +185823,7 @@ if (typeof window !== 'undefined') {
 // bp-save.js — 8 Ball Pool persistent data + SaveRegistry entry.
 //
 // Keys (all jmf-phone-*, per the registry convention):
-//   jmf-phone-bp-save-v1   — profile (quick level, career progress, snapshot)
+//   jmf-phone-bp-save-v1   — profile (quick level, career progress, snapshot, lastBreaker)
 //   jmf-phone-bp-stats-v1  — games/wins/losses per AI level + career wins
 //
 // UMD: global PoolSave + module.exports. Never throws. Registers
@@ -185830,6 +185840,10 @@ var PoolSave = (function () {
     quickLevel: 1,
     careerStage: 1,      // highest stage unlocked: 1 = School open, 5 = World open / champion
     careerWins: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    // Alternate-break rule (Dec 2, 2026): who broke the last new game
+    // ('P' | 'AI'). Default 'AI' so a fresh install starts with the
+    // player breaking; takeNextBreaker() flips it every new game.
+    lastBreaker: 'AI',
     snapshot: null       // serialized engine state + mode, or null when not mid-game
   };
   var DEFAULT_STATS = {
@@ -185888,6 +185902,9 @@ var PoolSave = (function () {
           }
         }
       }
+      if (saved.lastBreaker === 'P' || saved.lastBreaker === 'AI') {
+        out.lastBreaker = saved.lastBreaker;
+      }
       if (saved.snapshot === null || typeof saved.snapshot === 'object') {
         out.snapshot = saved.snapshot;
       }
@@ -185917,6 +185934,19 @@ var PoolSave = (function () {
     p.quickLevel = level;
     saveProfile(p);
     return p;
+  }
+  // Alternate-break rule (Dec 2, 2026): the break alternates every new
+  // game — the player breaks one game, the AI the next. Returns the
+  // breaker for the new game ('P' | 'AI') and persists it as
+  // lastBreaker, so the alternation continues across sessions and app
+  // restarts. A fresh profile (lastBreaker 'AI') starts with the
+  // player breaking.
+  function takeNextBreaker() {
+    var p = loadProfile();
+    var next = (p.lastBreaker === 'AI') ? 'P' : 'AI';
+    p.lastBreaker = next;
+    saveProfile(p);
+    return next;
   }
   // Winning a career stage unlocks the next one (stage+1, capped at 5)
   // and counts the win. Returns the updated profile.
@@ -186013,6 +186043,7 @@ var PoolSave = (function () {
     loadProfile: loadProfile,
     saveProfile: saveProfile,
     setQuickLevel: setQuickLevel,
+    takeNextBreaker: takeNextBreaker,
     recordCareerWin: recordCareerWin,
     saveSnapshot: saveSnapshot,
     clearSnapshot: clearSnapshot,
@@ -186344,7 +186375,8 @@ var PoolGame = (function () {
       'Drag on the table to aim — the line shows where the cue ball goes, ' +
       'the ghost ball shows where it stops, and the short line shows where ' +
       'the target ball goes. Set power on the meter, then tap SHOOT.<br><br>' +
-      '<b>Rules</b> — you break. The first ball pocketed picks your group ' +
+      '<b>Rules</b> — the break alternates each game: you break one game, ' +
+      'your rival breaks the next. The first ball pocketed picks your group ' +
       '(solids 1–7 or stripes 9–15). Pocket one of yours to shoot again. ' +
       'Scratch and the cue ball respots at the head spot, turn passes. ' +
       'Pocket the 8 early and you lose; pocket it after clearing your ' +
@@ -186724,8 +186756,17 @@ var PoolGame = (function () {
     S.felt = info ? info.felt : '#15803d';
     S.rivalName = info ? info.rival.name : D.AI_LEVELS[level].name + ' AI';
     S.rivalStyle = info ? info.rival.style : null;
+    // Alternate-break rule (Dec 2, 2026): the break alternates every
+    // new game — player, AI, player, AI… — persisted in the save so it
+    // continues across sessions. A fresh install starts with the player
+    // breaking. Applies to quick play AND every career stage match.
+    var breaker = 'P';
+    try {
+      var svB = _save();
+      if (svB && svB.takeNextBreaker) breaker = svB.takeNextBreaker();
+    } catch (e) { /* default: player breaks */ }
     var seed = (Date.now() % 2147483647) || 1;
-    S.engine = E.createGame({ mode: S.mode, level: level, stage: S.stage, seed: seed });
+    S.engine = E.createGame({ mode: S.mode, level: level, stage: S.stage, seed: seed, breaker: breaker });
     S.aim = { angle: 0, power: S.engine.breakShot ? 100 : 55 };
     S.aiPending = null;
     S.aiAimStart = 0;
@@ -187092,7 +187133,9 @@ var PoolGame = (function () {
       // disabled and the player is not breaking — the hint must say so.
       var hint = (eng.turn === 'P' && S.rotateMode) ?
         'Drag on the table to rotate the view. Tap 🔄 Rotate again to aim.' :
-        (eng.breakShot ? 'Break! Full power, dead centre on the 1.' :
+        (eng.breakShot ? (eng.turn === 'P' ?
+          'Break! Full power, dead centre on the 1.' :
+          S.rivalName + ' is breaking…') :
         (eng.turn === 'P' ?
           'Drag on the table to aim. Set power, then SHOOT.' :
           S.rivalName + ' is lining up a shot…'));
