@@ -23042,6 +23042,24 @@ button.mr-setup-preview:focus-visible {
   color: #fca5a5;
   white-space: nowrap;
 }
+/* v2: the HUD best pulses gold while the player is passing their best. */
+#app-br .br-best.br-best-live {
+  color: #fef08a;
+  animation: br-best-pulse 0.7s ease-in-out infinite;
+}
+@keyframes br-best-pulse {
+  0%, 100% { transform: scale(1); text-shadow: 0 0 0 rgba(254, 240, 138, 0); }
+  50% { transform: scale(1.12); text-shadow: 0 0 12px rgba(254, 240, 138, 0.9); }
+}
+/* v2: hearts shake when a fruit is missed. */
+#app-br .br-lives.br-lives-shake {
+  animation: br-lives-shake 0.35s ease-out;
+}
+@keyframes br-lives-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
 
 /* ---------- stage / canvas ---------- */
 #app-br .br-stage {
@@ -23050,8 +23068,13 @@ button.mr-setup-preview:focus-visible {
   min-height: 0;
   border-radius: 14px;
   overflow: hidden;
+  /* v2: generated dark backdrop (bg.webp) under the gradient tint so
+     the stage has depth and atmosphere; the gradients double as the
+     fallback if the image is missing. */
   background:
     radial-gradient(120% 60% at 50% 0%, rgba(254, 215, 130, 0.14) 0%, rgba(254, 215, 130, 0) 60%),
+    linear-gradient(180deg, rgba(74, 21, 34, 0.55) 0%, rgba(43, 14, 24, 0.65) 55%, rgba(26, 10, 16, 0.8) 100%),
+    url(assets/blade-rush/bg.webp) center / cover no-repeat,
     linear-gradient(180deg, #4a1522 0%, #2b0e18 55%, #1a0a10 100%);
   border: 1px solid rgba(253, 230, 138, 0.25);
 }
@@ -23080,6 +23103,13 @@ button.mr-setup-preview:focus-visible {
 }
 #app-br .br-combo.br-combo-show {
   animation: br-combo-pop 0.9s ease-out forwards;
+}
+/* v2: bigger combos look bigger — 4 = large, 5+ = huge + gold. */
+#app-br .br-combo.br-combo-4 { font-size: 32px; }
+#app-br .br-combo.br-combo-5 {
+  font-size: 38px;
+  color: #fde047;
+  text-shadow: 0 2px 0 #7c2d12, 0 0 26px rgba(253, 224, 71, 0.9);
 }
 @keyframes br-combo-pop {
   0% { opacity: 0; transform: scale(0.6); }
@@ -191094,6 +191124,16 @@ var BladeEngine = (function () {
     return _distToSegment(cx, cy, x1, y1, x2, y2) <= r;
   }
 
+  // v2 (pure, tested): true when the segment passes NEAR a circle
+  // without hitting it — distance within factor * r but beyond r.
+  // Used for the bomb near-miss warning: a swipe that almost cuts a
+  // bomb makes it pulse red. factor must be > 1.
+  function segmentNearCircle(x1, y1, x2, y2, cx, cy, r, factor) {
+    if (typeof factor !== 'number' || factor <= 1) factor = 1.6;
+    var d = _distToSegment(cx, cy, x1, y1, x2, y2);
+    return d > r && d <= r * factor;
+  }
+
   // --- run state ---------------------------------------------------------------
   function _rngOrDefault(opts) {
     if (opts && typeof opts.rng === 'function') return opts.rng;
@@ -191120,6 +191160,7 @@ var BladeEngine = (function () {
       halves: [],
       particles: [],
       stains: [],
+      rings: [], // expanding shockwave rings from cuts (v2)
       nextId: 1,
       lastSwipe: null, // {n, bonus, total} of the most recent scoring swipe
       _rng: _rngOrDefault(opts)
@@ -191141,6 +191182,7 @@ var BladeEngine = (function () {
     state.halves = [];
     state.particles = [];
     state.stains = [];
+    state.rings = [];
     state.lastSwipe = null;
     return state;
   }
@@ -191207,21 +191249,32 @@ var BladeEngine = (function () {
     state.overReason = reason;
   }
 
+  // v2 juice burst: 16–24 particles — round droplets plus elongated
+  // droplet streaks (kind 'drop', oriented along velocity, faster and
+  // longer-lived) — and one expanding shockwave ring at the cut point.
   function _burstJuice(state, fruit) {
     var rng = state._rng;
-    var count = 10 + Math.floor(rng() * 7);
+    var count = 16 + Math.floor(rng() * 9);
     for (var i = 0; i < count; i++) {
       var a = rng() * Math.PI * 2;
-      var sp = 90 + rng() * 320;
+      var isDrop = rng() < 0.4;
+      var sp = isDrop ? 220 + rng() * 320 : 90 + rng() * 320;
       state.particles.push({
         x: fruit.x, y: fruit.y,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
-        r: 2 + rng() * 3.5,
+        r: isDrop ? 2 + rng() * 2.5 : 2 + rng() * 3.5,
         color: fruit.juice,
+        kind: isDrop ? 'drop' : 'dot',
         life: 0.45 + rng() * 0.4,
         maxLife: 0.85
       });
     }
+    state.rings.push({
+      x: fruit.x, y: fruit.y,
+      r: fruit.r * 0.4, maxR: fruit.r * 1.7,
+      color: fruit.juice,
+      life: 0.35, maxLife: 0.35
+    });
     state.stains.push({
       x: fruit.x, y: fruit.y,
       r: fruit.r * (0.85 + rng() * 0.3),
@@ -191240,12 +191293,13 @@ var BladeEngine = (function () {
     var cutAngle = Math.atan2(dy, dx);
     var spread = 130;
     var rng = state._rng;
-    var spinA = 2 + rng() * 3;
-    var spinB = -(2 + rng() * 3);
+    // v2: halves tumble harder (3–6 rad/s) with a stronger upward pop.
+    var spinA = 3 + rng() * 3;
+    var spinB = -(3 + rng() * 3);
     state.halves.push({
       kind: fruit.kind, bomb: fruit.bomb,
       x: fruit.x, y: fruit.y,
-      vx: fruit.vx + nx * spread, vy: fruit.vy + ny * spread - 40,
+      vx: fruit.vx + nx * spread, vy: fruit.vy + ny * spread - 70,
       r: fruit.r, angle: fruit.angle, spin: spinA,
       cutAngle: cutAngle, side: 1,
       color: fruit.color, juice: fruit.juice, pitch: fruit.pitch,
@@ -191254,7 +191308,7 @@ var BladeEngine = (function () {
     state.halves.push({
       kind: fruit.kind, bomb: fruit.bomb,
       x: fruit.x, y: fruit.y,
-      vx: fruit.vx - nx * spread, vy: fruit.vy - ny * spread - 40,
+      vx: fruit.vx - nx * spread, vy: fruit.vy - ny * spread - 70,
       r: fruit.r, angle: fruit.angle, spin: spinB,
       cutAngle: cutAngle, side: -1,
       color: fruit.color, juice: fruit.juice, pitch: fruit.pitch,
@@ -191370,6 +191424,17 @@ var BladeEngine = (function () {
     }
     state.particles = keptParts;
 
+    // Shockwave rings expand and fade.
+    var keptRings = [];
+    for (i = 0; i < state.rings.length; i++) {
+      var rg = state.rings[i];
+      rg.life -= dt;
+      var t = 1 - Math.max(0, rg.life / rg.maxLife);
+      rg.r = rg.maxR * (0.25 + 0.75 * t);
+      if (rg.life > 0) keptRings.push(rg);
+    }
+    state.rings = keptRings;
+
     // Splash stains fade over ~4 s.
     var keptStains = [];
     for (i = 0; i < state.stains.length; i++) {
@@ -191394,6 +191459,7 @@ var BladeEngine = (function () {
     comboBonus: comboBonus,
     swipeScore: swipeScore,
     segmentHitsCircle: segmentHitsCircle,
+    segmentNearCircle: segmentNearCircle,
     createRun: createRun,
     start: start,
     pause: pause,
@@ -191859,6 +191925,45 @@ var BladeGame = (function () {
     return run;
   }
 
+  // Pure (v2): HUD best shown live mid-run — the max of the saved
+  // best and the current run score. The v1 HUD only showed the saved
+  // best, so "BEST 0" never moved until the run ended.
+  function liveBest(saved, score) {
+    var s = (typeof saved === 'number' && saved > 0) ? saved : 0;
+    var c = (typeof score === 'number' && score > 0) ? score : 0;
+    return s > c ? s : c;
+  }
+  // Pure (v2): blade-trail ribbon style for a trail point ageMs old.
+  // The trail tapers: fresh points are wide and bright, old points
+  // thin and faint; dead past 220 ms.
+  function trailStyle(ageMs) {
+    var t = ageMs / 220;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    var k = 1 - t;
+    return { width: 3 + 8 * k, alpha: k, coreWidth: 1 + 3 * k };
+  }
+  // Pure (v2): spawn-in scale for a fruit at height y in a stage of
+  // given height — eases 0.9 -> 1 over the first 120 px above the
+  // bottom edge, so launches feel snappy instead of popping in.
+  function spawnScale(fruit, height) {
+    if (!fruit || typeof height !== 'number' || height <= 0) return 1;
+    var t = (height + (fruit.r || 0) - fruit.y) / 120;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return 0.9 + 0.1 * t;
+  }
+  // Pure (v2): drop popups/flashes older than their maxLife.
+  // Entries carry born (ms timestamp) and maxLife (ms).
+  function stepPopups(list, now) {
+    var out = [];
+    var arr = list || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && (now - arr[i].born) < arr[i].maxLife) out.push(arr[i]);
+    }
+    return out;
+  }
+
   var S = {
     mount: null, root: null, canvas: null, ctx: null,
     stage: null, hud: null, comboEl: null,
@@ -191866,6 +191971,7 @@ var BladeGame = (function () {
     run: null, screen: 'menu', // 'menu' | 'playing' | 'over'
     paused: false,
     raf: 0, lastT: 0,
+    ambientRaf: 0, // v2: menu ambience redraw loop handle
     trail: [], // {x, y, t}
     pointerDown: false, lastPt: null,
     gesture: null, // {n, scored} accumulator for the in-flight swipe
@@ -191873,7 +191979,14 @@ var BladeGame = (function () {
     images: {}, artReady: {},
     lastScore: -1, lastLives: -1, lastMisses: 0,
     comboTimer: 0,
-    dpr: 1
+    dpr: 1,
+    // v2 feel state
+    popups: [], // {x, y, text, color, born, maxLife}
+    flashes: [], // {x1, y1, x2, y2, born, maxLife}
+    shakeMag: 0, shakeUntil: 0,
+    bombWarnUntil: 0, // ms timestamp: bomb pulses red while now < this
+    savedBest: 0, // best from the save, for the live HUD best
+    blastPending: false, blastUntil: 0, blastStart: 0, blastX: 0, blastY: 0
   };
 
   function _win() {
@@ -192140,7 +192253,39 @@ var BladeGame = (function () {
       if (S.menuEls && S.menuEls.root) S.menuEls.root.style.display = (name === 'menu') ? '' : 'none';
       if (S.overEls && S.overEls.root) S.overEls.root.style.display = (name === 'over') ? '' : 'none';
       if (S.pauseEls && S.pauseEls.root) S.pauseEls.root.style.display = (name === 'playing' && S.paused) ? '' : 'none';
-      if (name === 'menu') refreshMenu();
+      if (name === 'menu') { refreshMenu(); _startAmbient(); }
+      else _stopAmbient();
+    } catch (e) { /* best-effort */ }
+  }
+
+  // --- menu ambience ---------------------------------------------------------
+  // v2: the drifting fruit behind the menu is time-based, so it needs a
+  // live redraw while the menu is up. A single _draw() at open is wiped
+  // by any canvas resize and never advances, which is why the menu
+  // shipped with NO visible drifting fruit. Runs only on the menu.
+  function _startAmbient() {
+    try {
+      var w = _win();
+      if (!w || typeof w.requestAnimationFrame !== 'function') return;
+      if (S.ambientRaf) return;
+      var tick = function () {
+        try {
+          S.ambientRaf = 0;
+          if (S.screen !== 'menu') return;
+          _draw();
+          S.ambientRaf = w.requestAnimationFrame(tick);
+        } catch (e) { /* best-effort */ }
+      };
+      S.ambientRaf = w.requestAnimationFrame(tick);
+    } catch (e) { /* best-effort */ }
+  }
+  function _stopAmbient() {
+    try {
+      var w = _win();
+      if (w && typeof w.cancelAnimationFrame === 'function' && S.ambientRaf) {
+        w.cancelAnimationFrame(S.ambientRaf);
+      }
+      S.ambientRaf = 0;
     } catch (e) { /* best-effort */ }
   }
 
@@ -192148,6 +192293,7 @@ var BladeGame = (function () {
     try {
       var sv = _save();
       var s = sv ? sv.load() : { best: 0, games: 0, totalSliced: 0, bestCombo: 0 };
+      S.savedBest = s.best || 0; // v2: HUD best goes live from here
       if (S.menuEls) {
         if (S.menuEls.best) S.menuEls.best.textContent = 'BEST ' + (s.best || 0);
         if (S.menuEls.stats) {
@@ -192175,6 +192321,13 @@ var BladeGame = (function () {
       S.trail = [];
       S.gesture = null;
       S.endRunDone = false;
+      // v2: fresh feel state per run; saved best for the live HUD.
+      S.popups = []; S.flashes = [];
+      S.shakeMag = 0; S.shakeUntil = 0;
+      S.bombWarnUntil = 0;
+      S.blastPending = false; S.blastUntil = 0; S.blastStart = 0;
+      var sv0 = _save();
+      S.savedBest = sv0 ? ((sv0.load() || {}).best || 0) : 0;
       var au = _audio();
       if (au && typeof au.click === 'function') { try { au.click(); } catch (e) { /* best-effort */ } }
       showScreen('playing');
@@ -192285,7 +192438,7 @@ var BladeGame = (function () {
 
   function render() {
     try {
-      if (S.screen === 'menu') refreshMenu();
+      if (S.screen === 'menu') { refreshMenu(); _draw(); /* v2: ambient fruit drifts behind the menu */ }
       else if (S.screen === 'playing' || S.screen === 'over') { _draw(); _updateHud(); }
     } catch (e) { /* render is best-effort */ }
   }
@@ -192304,14 +192457,43 @@ var BladeGame = (function () {
           var now = (typeof t === 'number') ? t : 0;
           var dt = S.lastT ? (now - S.lastT) / 1000 : 0.016;
           S.lastT = now;
+          // v2 blast beat: the world freezes while the explosion ring
+          // expands; the overlay appears when the beat ends (the
+          // setTimeout in _onSwipeResult is the fallback if rAF dies).
+          if (S.blastPending) {
+            _draw();
+            _updateHud();
+            if (Date.now() >= S.blastUntil) {
+              S.blastPending = false;
+              _endRun();
+            } else {
+              S.raf = w.requestAnimationFrame(tick);
+            }
+            return;
+          }
           var E = _engine();
           var beforeMisses = S.run.misses;
           var beforePhase = S.run.phase;
           if (E) E.update(S.run, dt);
           var au = _audio();
-          if (S.run.misses > beforeMisses && au && typeof au.miss === 'function') {
-            try { au.miss(); } catch (e) { /* best-effort */ }
+          if (S.run.misses > beforeMisses) {
+            if (au && typeof au.miss === 'function') {
+              try { au.miss(); } catch (e) { /* best-effort */ }
+            }
+            // v2 miss wisp: red "-1 ♥" floats up from the bottom edge,
+            // and the HUD hearts shake briefly.
+            S.popups.push({ x: 60 + Math.random() * Math.max(1, (S.run.width - 120)),
+              y: S.run.height - 24, text: '-1 \u2665', color: '#f87171',
+              born: Date.now(), maxLife: 900 });
+            if (S.hud && S.hud.lives && S.hud.lives.classList) {
+              S.hud.lives.classList.remove('br-lives-shake');
+              void S.hud.lives.offsetWidth;
+              S.hud.lives.classList.add('br-lives-shake');
+            }
           }
+          var nowMs = Date.now();
+          S.popups = stepPopups(S.popups, nowMs);
+          S.flashes = stepPopups(S.flashes, nowMs);
           _draw();
           _updateHud();
           if (S.run.phase === 'over' && beforePhase !== 'over') {
@@ -192368,7 +192550,18 @@ var BladeGame = (function () {
           if (prev) {
             var E = _engine();
             if (E && S.run) {
-              _onSwipeResult(E.swipe(S.run, prev.x, prev.y, p.x, p.y));
+              var res = E.swipe(S.run, prev.x, prev.y, p.x, p.y);
+              _onSwipeResult(res, prev.x, prev.y, p.x, p.y);
+              if (res && res.n === 0 && !res.bomb) {
+                // v2: a swipe that almost cuts a bomb warns the player.
+                var fr = S.run.fruits;
+                for (var bi = 0; bi < fr.length; bi++) {
+                  if (fr[bi].bomb && E.segmentNearCircle(prev.x, prev.y, p.x, p.y, fr[bi].x, fr[bi].y, fr[bi].r)) {
+                    S.bombWarnUntil = Date.now() + 600;
+                    break;
+                  }
+                }
+              }
             }
           }
           S.lastPt = p;
@@ -192403,13 +192596,16 @@ var BladeGame = (function () {
   }
 
   // Combo callout for a settled gesture (n >= 3): "N FRUIT COMBO! +T".
+  // v2: the callout scales with size — 4 = large, 5+ = huge + gold.
   function _showCombo(settled) {
     try {
       var au = _audio();
       if (au && typeof au.combo === 'function') { try { au.combo(settled.n); } catch (e) { /* best-effort */ } }
       if (S.comboEl) {
         S.comboEl.textContent = settled.n + ' FRUIT COMBO! +' + settled.total;
-        S.comboEl.classList.remove('br-combo-show');
+        S.comboEl.classList.remove('br-combo-show', 'br-combo-4', 'br-combo-5');
+        if (settled.n >= 5) S.comboEl.classList.add('br-combo-5');
+        else if (settled.n >= 4) S.comboEl.classList.add('br-combo-4');
         void S.comboEl.offsetWidth; // restart the animation
         S.comboEl.classList.add('br-combo-show');
       }
@@ -192441,24 +192637,50 @@ var BladeGame = (function () {
   // One per-segment swipe result from the pointermove handler:
   // accumulate it into the in-flight gesture, play the slice SFX
   // immediately (halves/particles/trail already happened in the
-  // engine), and on a bomb settle the gesture and end the run right
-  // here — the rAF tick only observes phase changes made inside
-  // update(), so a bomb sliced between ticks would otherwise never
-  // fire _endRun (no overlay, no save, no sounds).
-  function _onSwipeResult(res) {
+  // engine), and on a bomb start the v2 blast beat — the run ends
+  // after 450 ms of ring + shake, via the rAF tick (with a setTimeout
+  // fallback if the loop dies), so the explosion reads before the
+  // overlay appears. The rAF tick only observes phase changes made
+  // inside update(), so a bomb sliced between ticks would otherwise
+  // never fire _endRun (no overlay, no save, no sounds).
+  function _onSwipeResult(res, x1, y1, x2, y2) {
     try {
       if (!res) return;
       S.gesture = accumulateGesture(S.gesture, res);
-      if (res.n > 0) _onSlice(res);
+      var now = Date.now();
+      if (res.n > 0) {
+        _onSlice(res);
+        // v2: cut flash along the swipe + floating score popup at the cut.
+        S.flashes.push({ x1: x1, y1: y1, x2: x2, y2: y2, born: now, maxLife: 120 });
+        if (S.flashes.length > 6) S.flashes.shift();
+        S.popups.push({ x: (x1 + x2) / 2, y: (y1 + y2) / 2,
+          text: '+' + res.total, color: '#fef08a', born: now, maxLife: 800 });
+        if (S.popups.length > 8) S.popups.shift();
+        if (res.n >= 4) { S.shakeMag = 4; S.shakeUntil = now + 200; }
+      }
       if (res.bomb) {
         S.pointerDown = false;
         _settleGesture(true);
-        _endRun();
+        S.blastPending = true;
+        S.blastStart = now;
+        S.blastUntil = now + 450;
+        S.blastX = (x1 + x2) / 2; S.blastY = (y1 + y2) / 2;
+        S.shakeMag = 10; S.shakeUntil = now + 350;
+        var w = _win();
+        if (w && typeof w.setTimeout === 'function') {
+          w.setTimeout(function () {
+            try { if (S.blastPending) { S.blastPending = false; _endRun(); } } catch (e) { /* best-effort */ }
+          }, 600);
+        } else {
+          _endRun();
+        }
       }
     } catch (e) { /* never throws */ }
   }
 
   // --- HUD ---------------------------------------------------------------------------
+  // v2: BEST shows max(saved best, current score) LIVE mid-run and
+  // pulses gold the moment the player passes their best (R9).
   function _updateHud(force) {
     try {
       if (!S.run || !S.hud) return;
@@ -192472,6 +192694,11 @@ var BladeGame = (function () {
         S.hud.lives.textContent = hearts;
         S.lastLives = S.run.lives;
       }
+      var lb = liveBest(S.savedBest, S.run.score);
+      var bestText = 'BEST ' + lb;
+      if (S.hud.best.textContent !== bestText) S.hud.best.textContent = bestText;
+      var passing = S.run.score > S.savedBest && S.run.score > 0;
+      if (S.hud.best.classList) S.hud.best.classList.toggle('br-best-live', passing);
     } catch (e) { /* best-effort */ }
   }
 
@@ -192496,12 +192723,14 @@ var BladeGame = (function () {
   }
 
   // --- drawing ---------------------------------------------------------------------------
-  function _drawFruitImage(ctx, kind, x, y, r, angle) {
+  function _drawFruitImage(ctx, kind, x, y, r, angle, scale) {
     var img = S.images[kind];
     if (img && S.artReady[kind]) {
+      var s = (typeof scale === 'number' && scale > 0) ? scale : 1;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
+      ctx.scale(s, s);
       ctx.drawImage(img, -r, -r, r * 2, r * 2);
       ctx.restore();
       return true;
@@ -192534,7 +192763,22 @@ var BladeGame = (function () {
   }
 
   function _drawFruit(ctx, fruit) {
-    if (!_drawFruitImage(ctx, fruit.kind, fruit.x, fruit.y, fruit.r, fruit.angle)) {
+    // v2: a warned bomb pulses a red glow ring (near-miss warning).
+    if (fruit.bomb && Date.now() < S.bombWarnUntil) {
+      var pulse = 14 + 8 * Math.sin(Date.now() / 90);
+      ctx.save();
+      ctx.shadowColor = 'rgba(239,68,68,0.95)';
+      ctx.shadowBlur = pulse;
+      ctx.strokeStyle = 'rgba(239,68,68,0.9)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(fruit.x, fruit.y, fruit.r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // v2: spawn-in scale — fruit eases in as it rises from the bottom.
+    var scale = spawnScale(fruit, S.run ? S.run.height : 600);
+    if (!_drawFruitImage(ctx, fruit.kind, fruit.x, fruit.y, fruit.r, fruit.angle, scale)) {
       _drawFallbackFruit(ctx, fruit);
     }
   }
@@ -192600,31 +192844,57 @@ var BladeGame = (function () {
     ctx.restore();
   }
 
+  // v2: tapered ribbon — each segment's width/alpha falls off with the
+  // age of its newer end, so the trail reads as a blade swoosh.
   function _drawTrail(ctx, now) {
     try {
       var pts = [];
       for (var i = 0; i < S.trail.length; i++) {
-        if (now - S.trail[i].t < 180) pts.push(S.trail[i]);
+        if (now - S.trail[i].t < 220) pts.push(S.trail[i]);
       }
       S.trail = pts;
       if (pts.length < 2) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (var pass = 0; pass < 2; pass++) {
+      for (var j = 1; j < pts.length; j++) {
+        var st = trailStyle(now - pts[j].t);
         ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
-        if (pass === 0) {
-          ctx.strokeStyle = 'rgba(147,197,253,0.55)';
-          ctx.lineWidth = 11;
-        } else {
-          ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-          ctx.lineWidth = 4;
-        }
+        ctx.moveTo(pts[j - 1].x, pts[j - 1].y);
+        ctx.lineTo(pts[j].x, pts[j].y);
+        ctx.globalAlpha = st.alpha * 0.55;
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = st.width + 6;
+        ctx.stroke();
+        ctx.globalAlpha = st.alpha;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = st.coreWidth + 2;
         ctx.stroke();
       }
       ctx.restore();
+    } catch (e) { /* best-effort */ }
+  }
+
+  // v2 menu ambience: fruit drift slowly upward behind the
+  // semi-transparent menu overlay. Positions are pure functions of
+  // the clock, so no per-frame state is needed.
+  var AMBIENT_KINDS = ['watermelon', 'orange', 'apple', 'banana', 'kiwi', 'mango', 'pineapple', 'coconut'];
+  function _drawAmbient(ctx, w, h, now) {
+    try {
+      for (var i = 0; i < 5; i++) {
+        var kind = AMBIENT_KINDS[i % AMBIENT_KINDS.length];
+        if (!S.artReady[kind]) continue;
+        var speed = 11 + i * 2;
+        var off = i * 137;
+        var span = h + 200;
+        var y = h + 100 - (((now / 1000) * speed + off) % span);
+        var x = 40 + ((i * 67) % Math.max(1, (w - 80)));
+        var r = 24 + (i % 3) * 5;
+        ctx.save();
+        ctx.globalAlpha = 0.85; // menu overlay is 0.72 dark: 0.5 was invisible
+        _drawFruitImage(ctx, kind, x, y, r, (now / 4000) + i, 1);
+        ctx.restore();
+      }
     } catch (e) { /* best-effort */ }
   }
 
@@ -192634,9 +192904,18 @@ var BladeGame = (function () {
       if (!ctx || !S.canvas || !S.run) return;
       var w = S.stage ? (S.stage.clientWidth || 390) : 390;
       var h = S.stage ? (S.stage.clientHeight || 600) : 600;
+      var now = Date.now();
       ctx.clearRect(0, 0, w, h);
+      // v2 screen shake (combo / bomb): translate everything briefly.
+      ctx.save();
+      if (S.shakeMag > 0 && now < S.shakeUntil) {
+        var m = S.shakeMag;
+        ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
+      }
       var run = S.run;
       var i;
+      // Menu ambience behind the overlay.
+      if (S.screen === 'menu') _drawAmbient(ctx, w, h, now);
       // Splash stains (fade over ~4 s).
       for (i = 0; i < run.stains.length; i++) {
         var st = run.stains[i];
@@ -192653,18 +192932,94 @@ var BladeGame = (function () {
       for (i = 0; i < run.fruits.length; i++) _drawFruit(ctx, run.fruits[i]);
       // Halves.
       for (i = 0; i < run.halves.length; i++) _drawHalf(ctx, run.halves[i]);
-      // Juice particles.
+      // Shockwave rings (v2).
+      for (i = 0; i < run.rings.length; i++) {
+        var rg = run.rings[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, rg.life / rg.maxLife)) * 0.7;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Juice particles: dots as circles, drops as velocity streaks (v2).
       for (i = 0; i < run.particles.length; i++) {
         var p = run.particles[i];
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.kind === 'drop') {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.atan2(p.vy, p.vx));
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * 2.2, p.r * 0.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
-      _drawTrail(ctx, Date.now());
+      // Cut flashes: bright lines along fresh swipes (v2).
+      for (i = 0; i < S.flashes.length; i++) {
+        var fl = S.flashes[i];
+        var fa = 1 - (now - fl.born) / fl.maxLife;
+        if (fa <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = fa;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(fl.x1, fl.y1);
+        ctx.lineTo(fl.x2, fl.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      _drawTrail(ctx, now);
+      // Floating score popups (v2).
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '900 22px system-ui, sans-serif';
+      for (i = 0; i < S.popups.length; i++) {
+        var pu = S.popups[i];
+        var age = now - pu.born;
+        var pa = 1 - age / pu.maxLife;
+        if (pa <= 0) continue;
+        ctx.globalAlpha = pa;
+        ctx.fillStyle = pu.color;
+        ctx.fillText(pu.text, pu.x, pu.y - age * 0.05);
+      }
+      ctx.restore();
+      // Bomb blast beat (v2): red flash + expanding rings.
+      if (S.blastPending) {
+        var bt = (now - S.blastStart) / 450;
+        if (bt < 0) bt = 0;
+        if (bt > 1) bt = 1;
+        ctx.save();
+        ctx.globalAlpha = 0.45 * (1 - bt);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 1 - bt;
+        ctx.strokeStyle = '#fca5a5';
+        ctx.lineWidth = 6 * (1 - bt) + 2;
+        ctx.beginPath();
+        ctx.arc(S.blastX, S.blastY, 20 + bt * 180, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = (1 - bt) * 0.6;
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 12 * (1 - bt) + 2;
+        ctx.beginPath();
+        ctx.arc(S.blastX, S.blastY, 10 + bt * 120, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore(); // shake
     } catch (e) { /* a draw must never throw */ }
   }
 
@@ -192689,6 +193044,10 @@ var BladeGame = (function () {
     accumulateGesture: accumulateGesture,
     finalizeGesture: finalizeGesture,
     applyGestureScore: applyGestureScore,
+    liveBest: liveBest, // v2
+    trailStyle: trailStyle, // v2
+    spawnScale: spawnScale, // v2
+    stepPopups: stepPopups, // v2
     onSwipeResult: _onSwipeResult,
     settleGesture: _settleGesture,
     endRun: _endRun,
