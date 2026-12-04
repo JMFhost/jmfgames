@@ -23636,7 +23636,7 @@ button.mr-setup-preview:focus-visible {
 }
 #app-wk .wk-card li { margin-bottom: 4px; }
 #app-wk .wk-card li b { color: #ffd94d; }
-#app-wk .wk-recipe-cta { flex: 0 0 auto; }
+#app-wk .wk-recipe-cta { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
 
 /* ---------- recall intro ---------- */
 #app-wk .wk-recall-mascot {
@@ -199999,6 +199999,16 @@ var WorldKitchenSave = (function () {
     } catch (e) { return null; }
   }
 
+  // A dish is MASTERED when it already has at least 1 star earned.
+  // The "Skip teaching" button is offered only for mastered dishes
+  // (first-time / unstarred dishes always teach). Pure — never throws.
+  function isMastered(record) {
+    try {
+      return !!(record && typeof record === 'object' &&
+        typeof record.stars === 'number' && record.stars > 0);
+    } catch (e) { return false; }
+  }
+
   // Stars earned across one cuisine: sum of the best stars of its dishes.
   // dishIds is the list of dish ids in the cuisine; cuisineId is kept
   // for API symmetry with the dish data (lookup is by dish id).
@@ -200110,6 +200120,7 @@ var WorldKitchenSave = (function () {
     save: save,
     recordDish: recordDish,
     dishBest: dishBest,
+    isMastered: isMastered,
     cuisineStars: cuisineStars,
     recordStageWin: recordStageWin,
     saveCreation: saveCreation,
@@ -202297,6 +202308,15 @@ var WorldKitchenGame = (function () {
       return (s.dishes && s.dishes[dishId]) ? s.dishes[dishId] : null;
     } catch (e) { return null; }
   }
+  // Mastered = at least 1 star earned on this dish. The "Skip
+  // teaching" button is offered only for mastered dishes.
+  function _isMastered(best) {
+    try {
+      var sv = _save();
+      if (sv && typeof sv.isMastered === 'function') return sv.isMastered(best);
+    } catch (e) { /* fall through to the inline check */ }
+    return !!(best && typeof best.stars === 'number' && best.stars > 0);
+  }
   function _cuisineStars(cuisineId, dishIds) {
     try {
       var sv = _save();
@@ -202668,7 +202688,12 @@ var WorldKitchenGame = (function () {
       var best = _dishBest(dish.id);
       var bestEl = _el('div', 'wk-recipe-best', best ? 'Best: ' + best.best + '  ' + _starsText(best.stars) : 'Not cooked yet — earn up to 3 stars!');
       scroll.appendChild(bestEl);
-      var teachNote = _el('div', 'wk-teach-note', 'Chef Linh will teach you first, then you cook it from memory — the judges score your memory cook!');
+      // Mastered dishes (≥ 1 star) may skip the teaching pass and cook
+      // from memory straight away; first-time dishes always teach.
+      var mastered = _isMastered(best);
+      var teachNote = _el('div', 'wk-teach-note', mastered ?
+        'You\u2019ve already mastered this dish — skip the teaching and cook from memory, or let Chef Linh teach you again!' :
+        'Chef Linh will teach you first, then you cook it from memory — the judges score your memory cook!');
       scroll.appendChild(teachNote);
       var ingCard = _el('div', 'wk-card');
       var ingH = _el('h3', '', 'Ingredients');
@@ -202702,6 +202727,14 @@ var WorldKitchenGame = (function () {
         try { _sfx('click'); startLearn(dish); } catch (e) { /* never throw */ }
       });
       cta.appendChild(start);
+      if (mastered) {
+        var skip = _el('button', 'wk-btn wk-secondary wk-skip-teaching', 'Skip teaching');
+        skip.type = 'button';
+        skip.addEventListener('click', function () {
+          try { _sfx('click'); startRecall(dish); } catch (e) { /* never throw */ }
+        });
+        cta.appendChild(skip);
+      }
       scroll.appendChild(cta);
       S.content.appendChild(scroll);
     } catch (e) { _log(e); }
@@ -202735,6 +202768,22 @@ var WorldKitchenGame = (function () {
       S.dish = dish;
       S.session = { mode: 'learn', dish: dish, pass: 'teach',
         present: 'full', scoreThisPass: false, onDone: null, creative: null };
+      _beginPass();
+    } catch (e) { _log(e); }
+  }
+
+  // Skip teaching: straight to the recall cook (learn mode, scored,
+  // judges screen after). Only offered for mastered dishes — see
+  // showRecipe. The session is identical to the recall pass that
+  // follows a teach pass, so scoring, judges, stars, unlocks, and
+  // saves work exactly as after a taught cook.
+  function startRecall(dish) {
+    try {
+      if (!dish) return;
+      S.dish = dish;
+      S.session = { mode: 'learn', dish: dish, pass: 'recall',
+        present: 'minimal', scoreThisPass: true, onDone: null,
+        creative: null, skippedTeach: true };
       _beginPass();
     } catch (e) { _log(e); }
   }
@@ -204626,6 +204675,7 @@ var WorldKitchenGame = (function () {
             mode: (S.session && S.session.mode) || null,
             present: (S.session && S.session.present) || null,
             pass: (S.session && S.session.pass) || null,
+            skippedTeach: !!(S.session && S.session.skippedTeach),
             dishId: (S.dish && S.dish.id) || null,
             dishName: (S.dish && S.dish.name) || null,
             stepIndex: _currentStepIndex(),
@@ -204770,6 +204820,7 @@ var WorldKitchenGame = (function () {
     showCreative: showCreative,
     startCook: startCook,
     startLearn: startLearn,
+    startRecall: startRecall,
     startSet: startSet,
     startCreative: startCreative,
     skipStep: skipStep,
@@ -204778,7 +204829,8 @@ var WorldKitchenGame = (function () {
         screen: S.screen, paused: S.paused,
         mode: (S.session && S.session.mode) || null,
         present: (S.session && S.session.present) || null,
-        pass: (S.session && S.session.pass) || null
+        pass: (S.session && S.session.pass) || null,
+        skippedTeach: !!(S.session && S.session.skippedTeach)
       };
     }
   };
