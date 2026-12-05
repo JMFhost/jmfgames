@@ -23813,6 +23813,52 @@ button.mr-setup-preview:focus-visible {
   flex: 0 0 auto;
 }
 
+/* ---------- Chef Linh teaches the step ---------- */
+/* Portrait + speech bubble replace the plain step detail in the teach
+   pass only. The portrait is a head-and-shoulders crop (cover, top)
+   of the tall mascot art; it bobs gently while she talks. */
+#app-wk .wk-teach-strip {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex: 0 0 auto;
+}
+#app-wk .wk-mascot.wk-teach-linh {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 217, 77, 0.45);
+  background: rgba(0, 0, 0, 0.25);
+  animation: wk-linh-talk 1.4s ease-in-out infinite;
+}
+@keyframes wk-linh-talk {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+#app-wk .wk-teach-bubble {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 217, 77, 0.35);
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+#app-wk .wk-teach-who {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd94d;
+  line-height: 1.2;
+}
+#app-wk .wk-teach-says {
+  font-size: 14px;
+  line-height: 1.35;
+  color: #fcd9a0;
+}
+
 /* ---------- play area (3D canvas + DOM overlays) ---------- */
 #app-wk .wk-play {
   position: relative;
@@ -24247,6 +24293,7 @@ button.mr-setup-preview:focus-visible {
 /* ---------- short screens ---------- */
 @media (max-height: 620px) {
   #app-wk .wk-mascot { width: 60px; height: 60px; }
+  #app-wk .wk-mascot.wk-teach-linh { width: 48px; height: 48px; }
   #app-wk .wk-menu-title { font-size: 24px; }
   #app-wk .wk-hero { max-height: 110px; }
   #app-wk .wk-dish-hero { width: 58px; height: 58px; }
@@ -204336,7 +204383,7 @@ var WorldKitchenGame = (function () {
       var D = _data();
       var scroll = _el('div', 'wk-scroll');
       var head = _el('div', 'wk-menu-head');
-      var mascot = _img(ART_BASE + 'mascot.webp', 'wk-mascot');
+      var mascot = _img(ART_BASE + 'mascot-warm.webp', 'wk-mascot');
       head.appendChild(mascot);
       var headText = _el('div');
       var title = _el('div', 'wk-menu-title', 'World Kitchen');
@@ -204631,7 +204678,7 @@ var WorldKitchenGame = (function () {
       _showPauseOverlay(false);
       _clearContent();
       var scroll = _el('div', 'wk-scroll');
-      var mascot = _img(ART_BASE + 'mascot.webp', 'wk-mascot wk-recall-mascot');
+      var mascot = _img(ART_BASE + 'mascot-cheer.webp', 'wk-mascot wk-recall-mascot');
       scroll.appendChild(mascot);
       var title = _el('div', 'wk-section-title', 'Your turn, chef!');
       scroll.appendChild(title);
@@ -204702,13 +204749,32 @@ var WorldKitchenGame = (function () {
     hud.appendChild(sc);
     // In recall (minimal) presentation there is NO step title and NO
     // step detail — the player cooks from memory. In teach / creative
-    // (full) presentation both are shown.
-    var title = null, detail = null;
+    // (full) presentation both are shown. In the teach pass the detail
+    // is Chef Linh speaking: her portrait + speech bubble carry the
+    // instruction, so she is on screen talking through every step.
+    var title = null, detail = null, teach = null;
     if (!sess || sess.present === 'full') {
       title = _el('div', 'wk-step-title', step.title || '');
-      detail = _el('div', 'wk-step-detail', step.detail || '');
+      if (sess && sess.present === 'full' && sess.mode === 'learn' && sess.pass === 'teach') {
+        teach = _teachStrip(step);
+      } else {
+        detail = _el('div', 'wk-step-detail', step.detail || '');
+      }
     }
-    return { hud: hud, title: title, detail: detail };
+    return { hud: hud, title: title, detail: detail, teach: teach };
+  }
+
+  // Chef Linh teaches the step: her portrait (calm teaching look) +
+  // a speech bubble with the step instruction as her spoken line.
+  function _teachStrip(step) {
+    var row = _el('div', 'wk-teach-strip');
+    var pic = _img(ART_BASE + 'mascot.webp', 'wk-mascot wk-teach-linh');
+    row.appendChild(pic);
+    var bubble = _el('div', 'wk-teach-bubble');
+    bubble.appendChild(_el('div', 'wk-teach-who', 'Chef Linh'));
+    bubble.appendChild(_el('div', 'wk-teach-says', step.detail || ''));
+    row.appendChild(bubble);
+    return row;
   }
 
   function renderStep() {
@@ -204731,6 +204797,7 @@ var WorldKitchenGame = (function () {
       var head = _stepHeader(step);
       col.appendChild(head.hud);
       if (head.title) col.appendChild(head.title);
+      if (head.teach) col.appendChild(head.teach);
       if (head.detail) col.appendChild(head.detail);
       var play = _el('div', 'wk-play');
       col.appendChild(play);
@@ -205096,7 +205163,7 @@ var WorldKitchenGame = (function () {
       _clearContent();
       var scroll = _el('div', 'wk-scroll');
       scroll.appendChild(_el('div', 'wk-section-title', stage.name));
-      var mascot = _img(ART_BASE + 'mascot.webp', 'wk-mascot wk-recall-mascot');
+      var mascot = _img(ART_BASE + 'mascot-warm.webp', 'wk-mascot wk-recall-mascot');
       scroll.appendChild(mascot);
       scroll.appendChild(_el('div', 'wk-recall-line', stage.intro || ''));
       var roundCard = _el('div', 'wk-card');
