@@ -24268,6 +24268,29 @@ button.mr-setup-preview:focus-visible {
   z-index: 40;
 }
 #app-wk .wk-overlay.wk-hidden { display: none; }
+/* Step-result card (Dec 5, 2026 — wrong answers are final): the list
+   of what went wrong on the step, each line a red-tinted row. */
+#app-wk .wk-result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+  width: 100%;
+  box-sizing: border-box;
+}
+#app-wk .wk-result-mistake {
+  font-size: 15px;
+  color: #fff3d6;
+  line-height: 1.4;
+  background: rgba(220, 38, 38, 0.18);
+  border: 1px solid rgba(220, 38, 38, 0.55);
+  border-radius: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
 #app-wk .wk-overlay-title {
   font-size: 26px;
   font-weight: 900;
@@ -201359,6 +201382,12 @@ if (typeof window !== 'undefined') {
 // dish 2 at 2, dish 3 at 4, ..., dish 20 at 38. Max per cuisine is 60 stars,
 // so the last dish is reachable with strong play, not a grind wall.
 // A step that scores 0 still completes; Skip scores 0 for that step.
+// (Dec 5, 2026 — wrong answers are final: a wrong choice is
+// committed and graded, never retried. Chop / stir have no wrong
+// choice — a missed swipe is not a hit, a slow stir is just slow.
+// Timed taps and the season amount are committed as played. Assemble
+// wrong-slot drops are committed (see resolveAssembleDrop). Serve
+// wrong taps consume the garnish they were aimed at.)
 //
 // UMD: global WorldKitchenEngine + module.exports. Never throws.
 var WorldKitchenEngine = (function () {
@@ -201442,10 +201471,49 @@ var WorldKitchenEngine = (function () {
     return _clampScore(100 * (1 - Math.abs(amount - centre) / half));
   }
 
-  // assemble: 100 * correct placements / slots (a drop on the wrong
-  // slot bounces back — it simply is not a correct placement).
+  // assemble: 100 * correct placements / slots. (Dec 5, 2026 — wrong
+  // answers are final: a drop on the wrong slot is COMMITTED, not
+  // bounced back — the chip is consumed, the slot is marked wrong,
+  // and it can never be corrected. scoreAssemble counts only the
+  // correct placements, so a step with wrong drops scores badly.)
   function scoreAssemble(correct, total) {
     return _clampScore(100 * _ratio(correct, total));
+  }
+
+  // Assemble drop resolution (Dec 5, 2026 — wrong answers are final):
+  // drop on your own empty slot -> 'correct'; drop on another slot
+  // that is still empty -> 'wrong' (the chip is consumed and the slot
+  // is marked wrong — no retry, no do-over); drop on a filled slot or
+  // on no slot at all -> 'ignored' (the chip bounces back — no answer
+  // was made, so there is nothing to commit). Never throws.
+  function resolveAssembleDrop(chipItem, slotItem, slotFilled) {
+    if (slotItem === null || slotItem === undefined) return 'ignored';
+    if (slotFilled) return 'ignored';
+    return (chipItem === slotItem) ? 'correct' : 'wrong';
+  }
+
+  // Timed tap verdict (Dec 5, 2026): a tap at or beyond the green
+  // half-width scores 0 for that tap — it is a wrong answer, committed
+  // like every other tap (the mean already grades it). Never throws.
+  function isWrongTimedTap(distance, window) {
+    var d = _num(distance, null);
+    var w = _num(window, 0);
+    if (d === null || w <= 0) return false;
+    return Math.max(0, d) >= w;
+  }
+
+  // Season verdict (Dec 5, 2026): an amount outside the band scores 0
+  // — it is a wrong answer, committed when the player taps Done.
+  // An amount inside the band (even off-centre) is a graded answer,
+  // not a wrong one. Never throws.
+  function isWrongSeason(amount, band) {
+    var a = _num(amount, null);
+    if (a === null) return false;
+    if (!Array.isArray(band) || band.length < 2) return false;
+    var lo = _num(band[0], null);
+    var hi = _num(band[1], null);
+    if (lo === null || hi === null || hi <= lo) return false;
+    return (a < lo || a > hi);
   }
 
   // serve: 100 * correct taps / garnishes, -15 per wrong tap (floor 0).
@@ -201664,6 +201732,9 @@ var WorldKitchenEngine = (function () {
     scoreTimed: scoreTimed,
     scoreSeason: scoreSeason,
     scoreAssemble: scoreAssemble,
+    resolveAssembleDrop: resolveAssembleDrop,
+    isWrongTimedTap: isWrongTimedTap,
+    isWrongSeason: isWrongSeason,
     scoreServe: scoreServe,
     dishScore: dishScore,
     starsFor: starsFor,
@@ -203189,7 +203260,9 @@ var WorldKitchenScene = (function () {
 
   // Garnish ring: floating ring above the plate. num shown in teach
   // mode only; state: 'next' (pulsing gold), 'done' (green check),
-  // 'idle' (dashed). t (ms) drives the pulse.
+  // 'idle' (dashed), 'failed' (Dec 5, 2026 — wrong answers are final:
+  // a wrong tap consumes that garnish, shown as a red X, never
+  // retried). t (ms) drives the pulse.
   function drawGarnishRing(ctx, cam, x, y, num, state, t) {
     try {
       var P = _proj();
@@ -203212,6 +203285,14 @@ var WorldKitchenScene = (function () {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('✓', p.x, p.y + 1);
+      } else if (state === 'failed') {
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('\u2717', p.x, p.y + 1);
       } else {
         ctx.fillStyle = state === 'next' ? 'rgba(255, 217, 77, 0.5)' : 'rgba(253, 230, 138, 0.2)';
         ctx.fill();
@@ -203381,7 +203462,12 @@ var WorldKitchenScene = (function () {
   // ingredient icon + name (wrapped to two lines), recall mode passes
   // showLabel=false so the card is blank; a filled slot is gold with a
   // green check. rect is canvas coords {x, y, w, h}.
-  function drawSlotCard(ctx, rect, label, iconImg, filled, showLabel) {
+  // Slot card. wrongIcon (Dec 5, 2026 — wrong answers are final): the
+  // image of an ingredient wrongly placed on this slot. A wrong card
+  // is red with a red X and shows the WRONG ingredient's icon — the
+  // slot is filled and can never be corrected. Pass null for a normal
+  // (empty / correctly filled) card.
+  function drawSlotCard(ctx, rect, label, iconImg, filled, showLabel, wrongIcon) {
     try {
       if (!ctx || !rect) return;
       var x = rect.x, y = rect.y, w = rect.w, h = rect.h;
@@ -203394,7 +203480,11 @@ var WorldKitchenScene = (function () {
       ctx.arcTo(x, y + h, x, y, rr);
       ctx.arcTo(x, y, x + w, y, rr);
       ctx.closePath();
-      if (filled) {
+      if (wrongIcon) {
+        ctx.fillStyle = '#fecaca';
+        ctx.fill();
+        ctx.strokeStyle = '#dc2626';
+      } else if (filled) {
         ctx.fillStyle = '#fde68a';
         ctx.fill();
         ctx.strokeStyle = '#92400e';
@@ -203408,6 +203498,18 @@ var WorldKitchenScene = (function () {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
+      if (wrongIcon) {
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '900 16px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('\u2717', x + w - 12, y + 12);
+        if (_imgReady(wrongIcon)) {
+          var wh = 20;
+          ctx.drawImage(wrongIcon, x + 6, y + (h - wh) / 2, wh, wh);
+        }
+        return;
+      }
       if (filled) {
         ctx.fillStyle = '#16a34a';
         ctx.font = '900 16px system-ui, sans-serif';
@@ -204047,6 +204149,9 @@ var WorldKitchenGame = (function () {
     cook: null, stepScores: [],
     paused: false,
     step: null, // per-step runtime state
+    // Step-result card (Dec 5, 2026 — wrong answers are final): the
+    // score waiting behind the card until the player taps Continue.
+    pendingResult: null,
     lastResult: null,
     saveCache: null,
     // Cook session (Dec 4 rework): one object drives teach / recall /
@@ -204339,6 +204444,95 @@ var WorldKitchenGame = (function () {
     } catch (e) { /* best-effort */ }
   }
 
+  // --- step-result card (Dec 5, 2026 — wrong answers are final) --------
+  // A step that ends with mistakes shows this card before advancing:
+  // what was wrong and what the right move was. In teach mode Chef
+  // Linh delivers it as the lesson; in a scored pass it is the step
+  // result. A root child (like the pause overlay) so it covers the
+  // step foot too — Continue is the only way forward.
+  function _buildStepResultOverlay() {
+    var ov = _el('div', 'wk-overlay wk-hidden');
+    ov.id = 'wkStepResultOverlay';
+    var t = _el('div', 'wk-overlay-title', 'Step result');
+    t.id = 'wkStepResultTitle';
+    ov.appendChild(t);
+    var list = _el('ul', 'wk-result-list');
+    list.id = 'wkStepResultList';
+    ov.appendChild(list);
+    var cont = _el('button', 'wk-btn', 'Continue');
+    cont.id = 'wkStepResultContinue';
+    cont.type = 'button';
+    cont.addEventListener('click', function () {
+      try {
+        _sfx('click');
+        var pr = S.pendingResult;
+        S.pendingResult = null;
+        _hideStepResult();
+        if (pr) completeStep(pr.score);
+      } catch (e) { /* never throw */ }
+    });
+    ov.appendChild(cont);
+    S.stepResultOv = ov;
+    S.stepResultTitle = t;
+    S.stepResultList = list;
+    return ov;
+  }
+  function _stepResultVisible() {
+    try {
+      var ov = S.stepResultOv || document.getElementById('wkStepResultOverlay');
+      return !!(ov && !ov.classList.contains('wk-hidden'));
+    } catch (e) { return false; }
+  }
+  function _showStepResult(title, mistakes) {
+    try {
+      var ov = S.stepResultOv || document.getElementById('wkStepResultOverlay');
+      if (!ov) return;
+      if (S.stepResultTitle) S.stepResultTitle.textContent = title || 'Step result';
+      if (S.stepResultList) {
+        while (S.stepResultList.firstChild) S.stepResultList.removeChild(S.stepResultList.firstChild);
+        for (var i = 0; i < mistakes.length; i++) {
+          S.stepResultList.appendChild(_el('li', 'wk-result-mistake', mistakes[i]));
+        }
+      }
+      ov.classList.remove('wk-hidden');
+    } catch (e) { /* best-effort */ }
+  }
+  function _hideStepResult() {
+    try {
+      var ov = S.stepResultOv || document.getElementById('wkStepResultOverlay');
+      if (ov) ov.classList.add('wk-hidden');
+    } catch (e) { /* best-effort */ }
+  }
+  // Freeze the step's timers without destroying the scene, so the
+  // final board (wrong cards / failed rings) stays visible behind
+  // the result card. completeStep destroys the scene as usual.
+  function _freezeStepTimers() {
+    try {
+      var st = S.step;
+      if (st) {
+        if (st.raf != null) { try { cancelAnimationFrame(st.raf); } catch (e) { /* silent */ } st.raf = null; }
+        if (st.timer != null) { try { clearInterval(st.timer); } catch (e) { /* silent */ } st.timer = null; }
+      }
+      var au = _audio();
+      if (au && typeof au.sizzleStop === 'function') au.sizzleStop();
+    } catch (e) { /* best-effort */ }
+  }
+  // Step completion with wrong answers (Dec 5, 2026): a step that
+  // ended with mistakes shows the result card first and only advances
+  // on Continue. A clean step completes immediately, as before.
+  function _finishStep(idx, score, mistakes) {
+    try {
+      if (!S.cook || S.screen !== 'playing') return;
+      if (S.cook.stepIndex() !== idx) return;
+      var m = Array.isArray(mistakes) ? mistakes : [];
+      if (!m.length) { completeStep(score); return; }
+      _freezeStepTimers();
+      S.pendingResult = { score: score };
+      var teach = !!(S.session && S.session.mode === 'learn' && S.session.pass === 'teach');
+      _showStepResult(teach ? 'Chef Linh\u2019s note' : 'Step result', m);
+    } catch (e) { /* never throw */ }
+  }
+
   function _onBack() {
     try {
       if (S.screen === 'dishes') { showMenu(); return; }
@@ -204359,6 +204553,8 @@ var WorldKitchenGame = (function () {
   function _quitToMenu() {
     try {
       _stopStepTimers();
+      _hideStepResult();
+      S.pendingResult = null;
       S.paused = false;
       _showPauseOverlay(false);
       S.cook = null;
@@ -204824,7 +205020,10 @@ var WorldKitchenGame = (function () {
       var foot = null;
       if (type === 'season') {
         foot = _stepFoot(function () {
-          try { completeStep(_seasonScore(step)); } catch (e) { /* never throw */ }
+          try {
+            var sc = _seasonScore(step);
+            _finishStep(_currentStepIndex(), sc, _seasonMistakes(step));
+          } catch (e) { /* never throw */ }
         }, 'Done seasoning');
       } else {
         foot = _stepFoot(null, null);
@@ -205705,6 +205904,10 @@ var WorldKitchenGame = (function () {
 
   function pauseStep() {
     try {
+      // The step-result card owns the screen while it is up — Continue
+      // is the only way forward (Dec 5, 2026); pausing under it would
+      // strand the Resume button beneath the card.
+      if (_stepResultVisible()) return;
       if (S.screen !== 'playing' || S.paused) return;
       S.paused = true;
       var st = S.step;
@@ -206043,7 +206246,7 @@ var WorldKitchenGame = (function () {
     if (!_isMinimal()) play.appendChild(_el('div', 'wk-play-hint', 'Tap when the needle is in the green zone.'));
     var st = {
       kind: 'timed', window: win, tapsNeeded: taps, distances: [],
-      pos: 0, scene: scene, parts: [], lastSteam: 0,
+      pos: 0, scene: scene, parts: [], lastSteam: 0, mistakes: [],
       tapBtn: tapBtn, countEl: count,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
       dialX: 500, dialY: 170, dialR: 130, panX: 500, panY: 390, panR: 150
@@ -206079,13 +206282,20 @@ var WorldKitchenGame = (function () {
         if (S.paused) return;
         var d = Math.abs((st.pos || 0) - 50);
         st.distances.push(d);
+        // A tap outside the green zone is a wrong answer, committed
+        // like every other tap (Dec 5, 2026) — the mean already
+        // grades it; the card names it at the end of the step.
+        var Ew = _engine();
+        if (Ew && typeof Ew.isWrongTimedTap === 'function' && Ew.isWrongTimedTap(d, st.window)) {
+          st.mistakes.push('Tap ' + st.distances.length + ' missed the green zone.');
+        }
         _sfx('click');
         count.textContent = _countText('Taps', st.distances.length, st.tapsNeeded);
         if (st.distances.length >= st.tapsNeeded) {
           var E = _engine();
           var score = (E && typeof E.scoreTimed === 'function') ? E.scoreTimed(st.distances, st.window) : 0;
           var idx = _currentStepIndex();
-          setTimeout(function () { try { _completeIfCurrent(idx, score); } catch (err) { /* never throw */ } }, 200);
+          setTimeout(function () { try { _finishStep(idx, score, st.mistakes); } catch (err) { /* never throw */ } }, 200);
         }
       } catch (err) { /* never throw */ }
     });
@@ -206101,6 +206311,23 @@ var WorldKitchenGame = (function () {
       if (E && typeof E.scoreSeason === 'function') return E.scoreSeason(amount, band);
     } catch (e) { /* fall through */ }
     return 0;
+  }
+
+  // Season mistake line (Dec 5, 2026 — wrong answers are final): an
+  // amount outside the band is a wrong answer — the card names the
+  // band as the right move. An in-band amount is a graded answer,
+  // not a mistake, even off-centre.
+  function _seasonMistakes(step) {
+    try {
+      var st = S.step;
+      var E = _engine();
+      var amount = (st && typeof st.amount === 'number') ? st.amount : 0;
+      var band = (step.params && step.params.band) ? step.params.band : [40, 60];
+      if (E && typeof E.isWrongSeason === 'function' && E.isWrongSeason(amount, band)) {
+        return ['Seasoned to ' + amount + '% \u2014 the green band was ' + band[0] + ' to ' + band[1] + '%.'];
+      }
+    } catch (e) { /* fall through */ }
+    return [];
   }
 
   function _buildSeason(play, step) {
@@ -206197,7 +206424,11 @@ var WorldKitchenGame = (function () {
       try { if (Sc && sIcon) sIm = Sc.loadImage(ART_BASE + sIcon); } catch (e) { sIm = null; }
       slotObjs.push({ item: slots[s].item, rect: rc,
         x: rc.x + rc.w / 2, y: rc.y + rc.h / 2,
-        filled: false, icon: sIm, fillOrder: -1 });
+        // wrong (Dec 5, 2026 — wrong answers are final): the slot was
+        // filled with the wrong ingredient; wrongIcon is that
+        // ingredient's image for the red card. Never correctable.
+        filled: false, wrong: false, wrongIcon: null,
+        icon: sIm, fillOrder: -1 });
     }
     var chips = [];
     try {
@@ -206214,6 +206445,11 @@ var WorldKitchenGame = (function () {
     } catch (e) { chips = []; }
     var st = {
       kind: 'assemble', placed: 0, total: slots.length, countEl: count,
+      // correct / wrong (Dec 5, 2026 — wrong answers are final): every
+      // chip is placed exactly once, right or wrong; placed counts
+      // chips consumed, correct counts right ones. mistakes feeds the
+      // step-result card.
+      correct: 0, wrong: 0, mistakes: [],
       scene: scene, slots: slotObjs, chips: chips, dragChip: null, dragDX: 0, dragDY: 0,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
       plateX: 500, plateY: 270, plateR: 170
@@ -206233,15 +206469,17 @@ var WorldKitchenGame = (function () {
         }
         Sc.drawPlate(ctx, cam, st.plateX, st.plateY, st.plateR);
         // Placed ingredients accumulate on the plate (stacked by fill order).
+        // Only CORRECT placements land on the plate — a wrong ingredient
+        // stays on its red slot card, never in the dish (Dec 5, 2026).
         var filled = [];
-        for (var f = 0; f < st.slots.length; f++) if (st.slots[f].filled) filled.push(st.slots[f]);
+        for (var f = 0; f < st.slots.length; f++) if (st.slots[f].filled && !st.slots[f].wrong) filled.push(st.slots[f]);
         for (var g = 0; g < filled.length; g++) {
           var py = st.plateY + (g - (filled.length - 1) / 2) * 34;
           Sc.drawItemBillboard(ctx, cam, filled[g].icon, st.plateX, py, 0, 30, {});
         }
         for (var i = 0; i < st.slots.length; i++) {
           var sl = st.slots[i];
-          Sc.drawSlotCard(ctx, sl.rect, sl.item, sl.icon, sl.filled, !_isMinimal());
+          Sc.drawSlotCard(ctx, sl.rect, sl.item, sl.icon, sl.filled, !_isMinimal(), sl.wrong ? sl.wrongIcon : null);
         }
         for (var jj = 0; jj < st.chips.length; jj++) Sc.drawChip(ctx, st.chips[jj]);
       } catch (e) { /* drawing never throws */ }
@@ -206285,33 +206523,54 @@ var WorldKitchenGame = (function () {
         c.lifted = false;
         if (S.paused) { c.x = c.homeX; c.y = c.homeY; return; }
         var p = _playPoint(play, e);
-        var placed = false;
+        // The slot under the pointer, if any — match or not. A drop on
+        // a slot is a COMMITTED answer (Dec 5, 2026): the right slot
+        // fills gold, the wrong slot fills red and can never be
+        // corrected. A drop on no slot (or a filled slot) bounces
+        // back — no answer was made, so there is nothing to commit.
+        var target = null;
         for (var s = 0; s < st.slots.length; s++) {
-          var sl = st.slots[s];
-          if (sl.filled || sl.item !== c.item) continue;
-          var rc = sl.rect;
+          var rc = st.slots[s].rect;
           if (p.x >= rc.x - 4 && p.x <= rc.x + rc.w + 4 &&
-              p.y >= rc.y - 4 && p.y <= rc.y + rc.h + 4) {
-            sl.filled = true;
-            sl.fillOrder = st.placed;
-            c.placed = true;
-            st.placed += 1;
-            _sfx('chime');
-            count.textContent = _countText('Placed', st.placed, st.total);
-            placed = true;
-            break;
-          }
+              p.y >= rc.y - 4 && p.y <= rc.y + rc.h + 4) { target = st.slots[s]; break; }
         }
-        if (!placed) {
+        var E2 = _engine();
+        var res = 'ignored';
+        if (target) {
+          res = (E2 && typeof E2.resolveAssembleDrop === 'function')
+            ? E2.resolveAssembleDrop(c.item, target.item, target.filled)
+            : (target.filled ? 'ignored' : (target.item === c.item ? 'correct' : 'wrong'));
+        }
+        if (res === 'correct') {
+          target.filled = true;
+          target.fillOrder = st.placed;
+          c.placed = true;
+          st.placed += 1;
+          st.correct += 1;
+          _sfx('chime');
+          count.textContent = _countText('Placed', st.placed, st.total);
+        } else if (res === 'wrong') {
+          target.filled = true;
+          target.wrong = true;
+          target.wrongIcon = c.icon;
+          c.placed = true;
+          st.placed += 1;
+          st.wrong += 1;
+          _sfx('fail');
+          st.mistakes.push(_isMinimal()
+            ? (c.item + ' went on the wrong slot.')
+            : (c.item + ' went on the wrong slot \u2014 it belongs on the ' + target.item + ' slot.'));
+          count.textContent = _countText('Placed', st.placed, st.total);
+        } else {
           _sfx('click');
           c.x = c.homeX;
           c.y = c.homeY;
         }
         if (st.placed >= st.total) {
           var E = _engine();
-          var score = (E && typeof E.scoreAssemble === 'function') ? E.scoreAssemble(st.placed, st.total) : 100;
+          var score = (E && typeof E.scoreAssemble === 'function') ? E.scoreAssemble(st.correct, st.total) : 100;
           var idx = _currentStepIndex();
-          setTimeout(function () { try { _completeIfCurrent(idx, score); } catch (err) { /* never throw */ } }, 250);
+          setTimeout(function () { try { _finishStep(idx, score, st.mistakes); } catch (err) { /* never throw */ } }, 250);
         }
       } catch (err) { /* never throw */ }
     }
@@ -206358,6 +206617,10 @@ var WorldKitchenGame = (function () {
     for (var i = 0; i < total; i++) spots.push({ x: positions[i].x, y: positions[i].y, idx: i });
     var st = {
       kind: 'serve', total: total, correct: 0, wrong: 0, next: 0,
+      // failed (Dec 5, 2026 — wrong answers are final): garnish
+      // indices lost to a wrong tap, shown as red X rings and never
+      // retried. mistakes feeds the step-result card.
+      failed: {}, mistakes: [],
       spots: spots, countEl: count, scene: scene, heroImg: heroImg,
       garnishDone: false, dragging: false,
       dishX: 500, dishY: 300, dishLift: 0,
@@ -206375,7 +206638,7 @@ var WorldKitchenGame = (function () {
         Sc.drawHeroOnPlate(ctx, cam, st.heroImg, st.dishX, st.dishY, st.plateR, st.dishLift);
         for (var i = 0; i < st.spots.length; i++) {
           var sp = st.spots[i];
-          var state = (i < st.next) ? 'done' : (i === st.next ? 'next' : 'idle');
+          var state = st.failed[i] ? 'failed' : ((i < st.next) ? 'done' : (i === st.next ? 'next' : 'idle'));
           Sc.drawGarnishRing(ctx, cam, sp.x, sp.y,
             _isMinimal() ? null : (i + 1), state, t);
         }
@@ -206398,20 +206661,27 @@ var WorldKitchenGame = (function () {
                 st.next += 1;
                 st.correct += 1;
                 _sfx('chime');
-                if (st.next < st.total) {
-                  count.textContent = _isMinimal()
-                    ? ('Garnish: ' + st.correct + ' done')
-                    : ('Garnish in order: tap spot ' + (st.next + 1));
-                } else {
-                  st.garnishDone = true;
-                  count.textContent = 'Now drag the dish to the tray!';
-                }
               } else {
+                // Wrong answers are final (Dec 5, 2026): the tap
+                // consumes the garnish it was aimed at — that spot
+                // is failed, the next spot comes up, no retry. The
+                // -15 per wrong tap still stings on top of the lost
+                // garnish (see scoreServe).
                 st.wrong += 1;
+                st.failed[st.next] = true;
+                st.mistakes.push(_isMinimal()
+                  ? 'Tapped a garnish spot out of order.'
+                  : ('Tapped spot ' + (i + 1) + ' \u2014 spot ' + (st.next + 1) + ' was next.'));
                 _sfx('fail');
+                st.next += 1;
+              }
+              if (st.next < st.total) {
                 count.textContent = _isMinimal()
-                  ? 'Wrong spot! Try again.'
-                  : ('Wrong spot! Tap spot ' + (st.next + 1) + ' next.');
+                  ? ('Garnish: ' + st.correct + ' done')
+                  : ('Garnish in order: tap spot ' + (st.next + 1));
+              } else {
+                st.garnishDone = true;
+                count.textContent = 'Now drag the dish to the tray!';
               }
               return;
             }
@@ -206449,7 +206719,7 @@ var WorldKitchenGame = (function () {
           var E = _engine();
           var score = (E && typeof E.scoreServe === 'function') ? E.scoreServe(st.correct, st.total, st.wrong) : 100;
           var idx = _currentStepIndex();
-          setTimeout(function () { try { _completeIfCurrent(idx, score); } catch (err) { /* never throw */ } }, 200);
+          setTimeout(function () { try { _finishStep(idx, score, st.mistakes); } catch (err) { /* never throw */ } }, 200);
         } else {
           st.dishX = 500; st.dishY = 300; st.dishLift = 0;
         }
@@ -206488,6 +206758,9 @@ var WorldKitchenGame = (function () {
         present: (S.session && S.session.present) || null,
         mode: (S.session && S.session.mode) || null
       };
+      // Wrong-answer state (Dec 5, 2026): mistakes recorded so far on
+      // this step, for the browser proof drivers.
+      if (st.mistakes) out.mistakes = st.mistakes.slice();
       if (st.kind === 'chop') {
         out.itemCenter = sp(st.itemX, st.itemY, 0);
         out.itemRadius = sr(st.itemX, st.itemY, st.itemR);
@@ -206522,7 +206795,7 @@ var WorldKitchenGame = (function () {
           // Slots are screen-space cards (canvas px), not world coords.
           out.slots.push({ x: sl.x + rect.left, y: sl.y + rect.top,
             w: sl.rect ? sl.rect.w : 0, h: sl.rect ? sl.rect.h : 0,
-            item: sl.item, filled: sl.filled });
+            item: sl.item, filled: sl.filled, wrong: !!sl.wrong });
         }
         out.chips = [];
         for (var j = 0; j < st.chips.length; j++) {
@@ -206531,14 +206804,18 @@ var WorldKitchenGame = (function () {
         }
         out.placed = st.placed;
         out.total = st.total;
+        out.correct = st.correct;
+        out.wrong = st.wrong;
       } else if (st.kind === 'serve') {
         out.spots = [];
         for (var k = 0; k < st.spots.length; k++) {
           var spt = st.spots[k];
           var pp = sp(spt.x, spt.y, 14);
-          out.spots.push({ x: pp ? pp.x : 0, y: pp ? pp.y : 0, idx: spt.idx, done: spt.idx < st.next });
+          out.spots.push({ x: pp ? pp.x : 0, y: pp ? pp.y : 0, idx: spt.idx, done: spt.idx < st.next, failed: !!st.failed[spt.idx] });
         }
         out.next = st.next;
+        out.correct = st.correct;
+        out.wrong = st.wrong;
         out.garnishDone = st.garnishDone;
         out.dishCenter = sp(st.dishX, st.dishY, 0);
         out.dishRadius = sr(st.dishX, st.dishY, st.plateR);
@@ -206610,6 +206887,7 @@ var WorldKitchenGame = (function () {
       S.content = content;
       root.appendChild(_buildPauseOverlay());
       root.appendChild(_buildConfirmOverlay());
+      root.appendChild(_buildStepResultOverlay());
       mount.appendChild(root);
       S.root = root;
       var w = _win();
