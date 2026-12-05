@@ -15602,7 +15602,12 @@ button.mr-setup-preview:focus-visible {
    fighters and log stay readable; never intercepts taps. */
 .oath-battle-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .oath-battle-bg img { width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
-.oath-battle > *:not(.oath-battle-bg) { position: relative; z-index: 1; }
+.oath-battle > *:not(.oath-battle-bg):not(.oath-boss-intro):not(.oath-ult-cutin):not(.oath-skill-banner) { position: relative; z-index: 1; }
+/* (The three transient overlays keep their own absolute positioning:
+   the blanket rule above used to flatten them into in-flow flex items,
+   so the boss intro sat 48px tall above the topbar for the whole
+   opening phase and stole 48px from the field — Berdan fit at scale
+   0.38 on short phones for that reason alone.) */
 /* Render-driven fx live inside .oath-battle: keep the cutin/banner
    above the field (the base rule above would flatten their z-index). */
 .oath-battle > .oath-ult-cutin { z-index: 20; }
@@ -15924,6 +15929,76 @@ button.mr-setup-preview:focus-visible {
 .oath-item-buy:disabled { opacity: 0.45; }
 .oath-item-buy b { font-size: 12px; }
 .oath-item-buy span { font-size: 11px; color: var(--oath-muted); }
+
+/* ---- Battle-fit (Dec 5, 2026 — Jesse: the battle scrolled on his
+   phone: GODWIN cut off at the bottom, panels only after scrolling).
+   The battle is a fixed-height flex column: _fitBattle() sets its height
+   to the section height (minus the .oath-root bottom pad) and scales the
+   field portraits via --ff-scale just enough to fit. Fonts, HP text and
+   tap targets never shrink — only portraits do. The 64px screen bottom
+   pad was legacy home-indicator clearance (that strip was removed
+   Nov 28, 2026); nothing overlays the bottom of a game screen, so the
+   battle keeps 24px. */
+.oath-battle--ff { display: flex; flex-direction: column; box-sizing: border-box; padding-bottom: 24px; }
+.oath-battle--ff > .oath-topbar, .oath-battle--ff > .oath-turn-order,
+.oath-battle--ff > .oath-battle-log, .oath-battle--ff > .oath-ff-menu,
+.oath-battle--ff > .oath-endcard { flex-shrink: 0; }
+.oath-battle--ff .oath-ff-field { flex: 1 1 auto; min-height: 0; }
+/* Allies stand in two columns (3 rows) on the right; the summoner
+   (commander) spans both columns below the party. Foes keep the single
+   left column from Jesse's screenshot. */
+.oath-ff-allies { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; align-content: center; align-items: center; justify-content: end; }
+.oath-ff-allies .oath-fighter.is-summoner { grid-column: 1 / -1; justify-self: center; }
+/* Portrait sizes follow --ff-scale (set by _fitBattle). */
+.oath-ff-field .oath-portrait--md { width: calc(72px * var(--ff-scale, 1)); height: calc(72px * var(--ff-scale, 1)); }
+.oath-ff-field .oath-portrait--lg { width: calc(120px * var(--ff-scale, 1)); height: calc(120px * var(--ff-scale, 1)); }
+/* Party/target rows: name + HP bar only — exact HP numbers already show
+   on each fighter in the field, so the panels stay short. (The ULT-ready
+   marker still shows on the fighter itself + the Magic tab.) */
+.oath-ff-party-row .oath-hptext, .oath-ff-target .oath-hptext { display: none; }
+.oath-ff-party-row { padding: 2px 6px; }
+.oath-ff-party-row span:first-child { font-size: 11px; }
+.oath-ff-target { padding: 2px 6px; }
+.oath-ff-target span:first-child { font-size: 11px; }
+/* Magic/Items skill lists: skill button + its Lv-up button share one
+   row (item buttons span the full row). Same buttons, less height. */
+.oath-ff-skills { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.oath-ff-skills .oath-ff-skill[data-act="battle-item"] { grid-column: 1 / -1; }
+.oath-ff-skills .oath-skill-up { align-self: center; }
+.oath-ff-skills .oath-ff-skill span { font-size: 10px; white-space: nowrap; }
+
+/* Battle-fit, short heights (viewport <= 700px): the M13 compression,
+   extended to the FF layout (the v2 battle never got short-height rules
+   — that is the bug). Portraits shrink, field HP/fx/guard tags hide
+   (numbers live in the party panel), menu boxes go tight, and the Magic
+   / Items lists drop their detail lines (kind/Lv/CD stay on the fighter
+   card). Foes also go two-column so a 4-foe battle still fits. */
+@media (max-height: 700px) {
+  .oath-battle--ff .oath-ff-field .oath-portrait--md { width: calc(52px * var(--ff-scale, 1)); height: calc(52px * var(--ff-scale, 1)); }
+  .oath-battle--ff .oath-ff-field .oath-portrait--lg { width: calc(64px * var(--ff-scale, 1)); height: calc(64px * var(--ff-scale, 1)); }
+  /* The old M13 boss rule (.oath-fighter.is-boss .oath-portrait--lg,
+     64px fixed) outranks the plain FF rule and would pin Berdan at 64px
+     while the fit crushes every other portrait to compensate — the boss
+     must follow --ff-scale too. */
+  .oath-battle--ff .oath-ff-field .oath-fighter.is-boss .oath-portrait--lg { width: calc(64px * var(--ff-scale, 1)); height: calc(64px * var(--ff-scale, 1)); }
+  .oath-ff-field .oath-hptext { display: none; }
+  .oath-ff-field .oath-fx-tag, .oath-ff-field .oath-guard-tag { display: none; }
+  .oath-ff-foes { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; align-content: center; align-items: center; justify-content: start; }
+  .oath-ff-foes .oath-fighter.is-boss { width: 76px; }
+  .oath-ff-menu { margin-top: 6px; }
+  .oath-ff-box { min-height: 0; padding: 6px; }
+  .oath-ff-cmd { padding: 10px 4px; }
+  .oath-ff-skill { padding: 6px 8px; }
+  .oath-ff-skills .oath-ff-skill span { display: none; }
+  .oath-ff-skills .oath-skill-up { display: none; }
+}
+/* Battle-fit, narrow screens (<= 340px): the two-column fighter grids
+   would overflow their half, so fighters go narrower. */
+@media (max-width: 340px) {
+  .oath-ff-foes .oath-fighter, .oath-ff-allies .oath-fighter { width: 64px; }
+  .oath-ff-foes .oath-fighter.is-boss { width: 64px; }
+  .oath-ff-allies .oath-fighter.is-summoner { width: 84px; }
+}
 </style>
 <style>
 /* source: sn-game.css */
@@ -153417,6 +153492,66 @@ var OathGame = (function () {
      menu of three blue boxes (targets / commands / party HP). The driver
      contract is unchanged: _battleStep/_playerAct/_aiAct call _render()
      after each event, and floats land on [data-fighter] nodes. */
+  /* Battle-fit (Dec 5, 2026): the FF battle must fit one viewport with
+     no vertical scroll at every height (Jesse: the battle scrolled on
+     his phone — GODWIN cut off, panels only after scrolling). After each
+     battle render, size the battle to the section height and scale the
+     field portraits (via --ff-scale) just enough to fit. Fonts, HP text
+     and tap targets never shrink — only portraits do. Field height is
+     affine in --ff-scale, so measure it at 1 and 0.5 and interpolate
+     exactly. The battle div's own height is set (border-box), so the
+     field's flex:1 absorbs any slack and the fighters centre. */
+  var _ffFitListening = false;
+
+  function _fitBattle() {
+    var doc = _doc();
+    if (!doc || !G || !G.mount) return;
+    var battle = null, section = null;
+    try { battle = G.mount.querySelector('.oath-battle--ff'); } catch (e) { battle = null; }
+    if (!battle) return;
+    try { section = doc.getElementById('app-oath'); } catch (e) { section = null; }
+    var avail = 0;
+    try { avail = section ? section.clientHeight : 0; } catch (e) { avail = 0; }
+    if (!avail) { try { var w0 = _win(); avail = w0 ? (w0.innerHeight || 0) : 0; } catch (e) { avail = 0; } }
+    if (!avail) return;
+    avail -= 24; /* .oath-root bottom padding */
+    if (avail <= 0) return;
+    try {
+      /* Measure the natural content height FIRST with the battle at its
+         natural height: an explicit height would make scrollHeight
+         report the set height instead of the content, and a flex:1 field
+         reports its stretched height instead of its content height. */
+      battle.style.height = '';
+      battle.style.setProperty('--ff-scale', '1');
+      var natural = battle.scrollHeight;
+      battle.style.height = avail + 'px';
+      if (natural <= avail + 2) return; /* fits (2px: subpixel rounding) */
+      var field = battle.querySelector('.oath-ff-field');
+      if (!field) return;
+      /* Take the field out of flex sizing so its height is its content
+         height, then interpolate the affine scale law exactly. */
+      var prevFlex = field.style.flex;
+      field.style.flex = '0 0 auto';
+      var fieldFull = field.offsetHeight;
+      battle.style.setProperty('--ff-scale', '0.5');
+      var fieldHalf = field.offsetHeight;
+      field.style.flex = prevFlex;
+      var slope = (fieldFull - fieldHalf) / 0.5;
+      if (slope <= 0) { battle.style.setProperty('--ff-scale', '1'); return; }
+      var target = fieldFull - (natural - avail);
+      var scale = (target - (fieldFull - slope)) / slope;
+      if (!(scale > 0)) scale = 0.5;
+      scale = Math.max(0.38, Math.min(1, scale));
+      battle.style.setProperty('--ff-scale', String(scale));
+    } catch (e) { /* best-effort: never break the battle render */ }
+  }
+
+  /* Browser chrome show/hide (URL bar) changes the viewport without a
+     reload — re-fit the live battle when it does. Guarded: battle only. */
+  function _onViewportChange() {
+    try { if (G && G.screen === 'battle' && G.mount) _fitBattle(); } catch (e) { /* ignore */ }
+  }
+
   function _renderBattle() {
     var B = G.battle, U = G.battleUi;
     if (!B || !U) return '<div class="oath-screen"><p class="oath-hint">No battle.</p></div>';
@@ -154253,6 +154388,9 @@ var OathGame = (function () {
     /* A _render() wipes the mount's children, including an open card
        sheet — re-mount it from live state (read-only overlay). */
     if (G.card) _mountCard();
+    /* Battle-fit: size + scale the battle to the live viewport after
+       every battle render (turns, tab switches, victory all re-render). */
+    if (G.screen === 'battle') _fitBattle();
     var input = null;
     try { input = G.mount.querySelector('#oath-name-input'); } catch (e) { input = null; }
     if (input && G.screen === 'create') {
@@ -154711,6 +154849,18 @@ var OathGame = (function () {
     G.screen = G.save.summoner ? 'hub' : 'create';
     try { mount.classList.add('oath-root'); } catch (e) { /* ignore */ }
     try { mount.addEventListener('click', _onClick); } catch (e) { /* ignore */ }
+    /* Battle-fit: re-fit on viewport changes (rotation, URL-bar show/hide).
+       Registered once per page load — init() can run again via reinit(). */
+    if (!_ffFitListening) {
+      _ffFitListening = true;
+      try {
+        var w = _win();
+        if (w && w.addEventListener) {
+          w.addEventListener('resize', _onViewportChange);
+          if (w.visualViewport && w.visualViewport.addEventListener) w.visualViewport.addEventListener('resize', _onViewportChange);
+        }
+      } catch (e) { /* ignore */ }
+    }
     try {
       if (!mount.__oathPortraitErr) {
         mount.__oathPortraitErr = true;
