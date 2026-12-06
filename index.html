@@ -21732,6 +21732,12 @@ button.mr-setup-preview:focus-visible {
 .tt-board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  /* Explicit equal rows (Dec 5, 2026 fix): implicit auto rows sized
+     to content, so a row holding a 64px mark grew ~64px taller than
+     an empty row and the middle row looked compressed whenever it
+     was empty while other rows had marks. 1fr rows are exactly equal
+     at every size, marks or not — the win-line thirds assume this. */
+  grid-template-rows: repeat(3, 1fr);
   gap: 8px;
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -182167,8 +182173,144 @@ var TicTacToeEngine = (function () {
     return moves[Math.floor(rand() * moves.length)];
   }
 
+  /* Very Hard / Super Hard (Dec 5, 2026) — both are minimax-perfect,
+     so neither can ever lose; they differ from Hard (and each other)
+     ONLY in how they break ties among equally optimal moves.
+
+     The minimax value already encodes win speed (win = 10 - depth),
+     so two moves with the same value end the game equally fast under
+     optimal play. What differs is pressure, measured per candidate:
+       threats  — lines with exactly 2 AI marks + 1 empty after the
+                  move (a fork = 2 threats; the opponent can block
+                  at most one, so the other wins next move).
+       escapes  — opponent replies after which the AI has NO
+                  immediate winning move (0 = the move is forcing:
+                  every reply still loses on the spot).
+     Very Hard:  value -> fastest win / slowest loss (depth) ->
+                 fewest escapes -> TIE_BREAK order.
+     Super Hard: value -> most threats -> fastest win / slowest loss
+                 -> fewest escapes -> TIE_BREAK order, and the game
+                 plays it with NO think pause (see tt-game.js).
+     Hard stays exactly as it is: value -> static TIE_BREAK order. */
+
+  /* Minimax with the plies-to-terminal on the optimal line.
+     No alpha-beta pruning here: depth must be exact, and the tree
+     is tiny (<= 9! leaves). Returns { value, depth }. */
+  function minimaxFull(board, turn, aiMark, depth) {
+    var w = winner(board);
+    if (w) return { value: (w.player === aiMark ? 10 - depth : depth - 10), depth: 0 };
+    if (isFull(board)) return { value: 0, depth: 0 };
+    var opp = other(turn);
+    var best = null;
+    for (var i = 0; i < 9; i++) {
+      if (board[i] !== null) continue;
+      var next = board.slice();
+      next[i] = turn;
+      var r = minimaxFull(next, opp, aiMark, depth + 1);
+      r.depth = 1 + r.depth;
+      if (best === null) { best = r; continue; }
+      if (turn === aiMark) {
+        if (r.value > best.value || (r.value === best.value && r.depth < best.depth)) best = r;
+      } else {
+        if (r.value < best.value || (r.value === best.value && r.depth < best.depth)) best = r;
+      }
+    }
+    return best;
+  }
+
+  /* Lines with exactly 2 `mark` and 1 empty — immediate winning
+     threats after the candidate move. 2 = a fork. */
+  function countThreats(board, mark) {
+    var n = 0;
+    for (var i = 0; i < WIN_LINES.length; i++) {
+      var line = WIN_LINES[i];
+      var m = 0, e = 0;
+      for (var j = 0; j < 3; j++) {
+        if (board[line[j]] === mark) m++;
+        else if (board[line[j]] === null) e++;
+      }
+      if (m === 2 && e === 1) n++;
+    }
+    return n;
+  }
+
+  /* Opponent replies after which the AI has no immediate winning
+     move. 0 means the candidate is forcing: every reply still
+     loses on the spot. `board` already includes the candidate move. */
+  function countEscapes(board, aiMark) {
+    var opp = other(aiMark);
+    var escapes = 0;
+    for (var i = 0; i < 9; i++) {
+      if (board[i] !== null) continue;
+      var after = board.slice();
+      after[i] = opp;
+      if (winningMove(after, aiMark) === null) escapes++;
+    }
+    return escapes;
+  }
+
+  function _rankCandidate(board, aiMark, idx, useThreats) {
+    var next = board.slice();
+    next[idx] = aiMark;
+    var r = minimaxFull(next, other(aiMark), aiMark, 1);
+    return {
+      idx: idx,
+      value: r.value,
+      depth: r.depth,
+      threats: useThreats ? countThreats(next, aiMark) : 0,
+      escapes: countEscapes(next, aiMark)
+    };
+  }
+
+  /* Is candidate `a` strictly better than `b` under the Very Hard
+     ordering (value, depth, escapes, TIE_BREAK)? */
+  function _vhBetter(a, b) {
+    if (a.value !== b.value) return a.value > b.value;
+    if (a.value > 0 && a.depth !== b.depth) return a.depth < b.depth;
+    if (a.value < 0 && a.depth !== b.depth) return a.depth > b.depth;
+    if (a.escapes !== b.escapes) return a.escapes < b.escapes;
+    return TIE_BREAK.indexOf(a.idx) < TIE_BREAK.indexOf(b.idx);
+  }
+
+  /* Is candidate `a` strictly better than `b` under the Super Hard
+     ordering (value, threats, depth, escapes, TIE_BREAK)? */
+  function _shBetter(a, b) {
+    if (a.value !== b.value) return a.value > b.value;
+    if (a.threats !== b.threats) return a.threats > b.threats;
+    if (a.value > 0 && a.depth !== b.depth) return a.depth < b.depth;
+    if (a.value < 0 && a.depth !== b.depth) return a.depth > b.depth;
+    if (a.escapes !== b.escapes) return a.escapes < b.escapes;
+    return TIE_BREAK.indexOf(a.idx) < TIE_BREAK.indexOf(b.idx);
+  }
+
+  function bestMoveVeryHard(board, aiMark) {
+    if (!isValidBoard(board) || !isMark(aiMark)) return null;
+    if (isGameOver(board)) return null;
+    var best = null;
+    for (var i = 0; i < 9; i++) {
+      if (board[i] !== null) continue;
+      var c = _rankCandidate(board, aiMark, i, false);
+      if (best === null || _vhBetter(c, best)) best = c;
+    }
+    return best ? best.idx : null;
+  }
+
+  function bestMoveSuperHard(board, aiMark) {
+    if (!isValidBoard(board) || !isMark(aiMark)) return null;
+    if (isGameOver(board)) return null;
+    var best = null;
+    for (var i = 0; i < 9; i++) {
+      if (board[i] !== null) continue;
+      var c = _rankCandidate(board, aiMark, i, true);
+      if (best === null || _shBetter(c, best)) best = c;
+    }
+    return best ? best.idx : null;
+  }
+
   function bestMove(board, aiMark, difficulty, rng) {
     if (difficulty === 'hard') return bestMoveHard(board, aiMark);
+    if (difficulty === 'veryhard') return bestMoveVeryHard(board, aiMark);
+    if (difficulty === 'superhard') return bestMoveSuperHard(board, aiMark);
     if (difficulty === 'medium') return bestMoveMedium(board, aiMark);
     return bestMoveEasy(board, aiMark, rng);
   }
@@ -182201,9 +182343,14 @@ var TicTacToeEngine = (function () {
     winningMove: winningMove,
     blockingMove: blockingMove,
     bestMoveHard: bestMoveHard,
+    bestMoveVeryHard: bestMoveVeryHard,
+    bestMoveSuperHard: bestMoveSuperHard,
     bestMoveMedium: bestMoveMedium,
     bestMoveEasy: bestMoveEasy,
     bestMove: bestMove,
+    minimaxFull: minimaxFull,
+    countThreats: countThreats,
+    countEscapes: countEscapes,
     positionValue: positionValue
   };
 })();
@@ -182219,8 +182366,9 @@ if (typeof window !== 'undefined') {
 //
 // Key (jmf-phone-tictactoe-save-v1, per the registry convention — the
 // 'jmf-phone-' prefix is REQUIRED for registration):
-//   version, scores { twoPlayer {X, O, draws}, ai { easy/medium/hard
-//   {wins, losses, draws} } }, prefs { mode, difficulty, side, starts }.
+//   version, scores { twoPlayer {X, O, draws}, ai { easy/medium/hard/
+//   veryhard/superhard {wins, losses, draws} } }, prefs { mode,
+//   difficulty, side, starts }.
 // Auto-saved on every finished game and on every pref change; the menu
 // offers a delete-save (with confirm) that wipes the whole record and
 // starts over with zeroed scores.
@@ -182237,7 +182385,7 @@ var TTSave = (function () {
   var SAVE_VERSION = 1;
 
   var MODE_IDS = ['two', 'ai'];
-  var DIFF_IDS = ['easy', 'medium', 'hard'];
+  var DIFF_IDS = ['easy', 'medium', 'hard', 'veryhard', 'superhard'];
   var SIDE_IDS = ['X', 'O'];
   var START_IDS = ['you', 'ai'];
 
@@ -182302,7 +182450,9 @@ var TTSave = (function () {
       ai: {
         easy: { wins: 0, losses: 0, draws: 0 },
         medium: { wins: 0, losses: 0, draws: 0 },
-        hard: { wins: 0, losses: 0, draws: 0 }
+        hard: { wins: 0, losses: 0, draws: 0 },
+        veryhard: { wins: 0, losses: 0, draws: 0 },
+        superhard: { wins: 0, losses: 0, draws: 0 }
       }
     };
   }
@@ -182615,7 +182765,7 @@ var TicTacToeGame = (function () {
     '<button class="tt-btn tt-primary" id="ttAiBtn" type="button">Play vs AI</button></div>' +
     '<div class="tt-scores" id="ttMenuScores"></div>' +
     '<button class="tt-linkbtn" id="ttDeleteBtn" type="button">Delete saved scores</button>' +
-    '<div class="tt-hint">Pass-and-play with a friend, or take on the AI —<br>Easy, Medium, or Hard (Unbeatable).</div>' +
+    '<div class="tt-hint">Pass-and-play with a friend, or take on the AI —<br>Easy, Medium, Hard, Very Hard, or Super Hard.</div>' +
     '</div>' +
     '<div class="tt-screen tt-setup" id="ttSetupScreen">' +
     '<h2 class="tt-h2">Play vs AI</h2>' +
@@ -182623,7 +182773,9 @@ var TicTacToeGame = (function () {
     '<div class="tt-segrow" id="ttDiffRow">' +
     '<button class="tt-seg" type="button" data-diff="easy">Easy</button>' +
     '<button class="tt-seg" type="button" data-diff="medium">Medium</button>' +
-    '<button class="tt-seg" type="button" data-diff="hard">Hard</button></div>' +
+    '<button class="tt-seg" type="button" data-diff="hard">Hard</button>' +
+    '<button class="tt-seg" type="button" data-diff="veryhard">Very Hard</button>' +
+    '<button class="tt-seg" type="button" data-diff="superhard">Super Hard</button></div>' +
     '<div class="tt-diffdesc" id="ttDiffDesc"></div>' +
     '<div class="tt-label">Play as</div>' +
     '<div class="tt-segrow" id="ttSideRow">' +
@@ -182652,7 +182804,9 @@ var TicTacToeGame = (function () {
   var DIFF_DESC = {
     easy: 'Relaxed — makes real mistakes. Easy to beat.',
     medium: 'Clever — takes wins and blocks you, but misses traps.',
-    hard: 'Unbeatable — perfect play. The best you can do is a draw.'
+    hard: 'Unbeatable — perfect play. The best you can do is a draw.',
+    veryhard: 'Relentless — perfect play that forces the fastest win.',
+    superhard: 'Merciless — perfect play, maximum pressure, and it strikes instantly with no pause.'
   };
 
   var _mounted = false;
@@ -182672,6 +182826,7 @@ var TicTacToeGame = (function () {
   var _over = false;
   var _winner = null; // { player, line } | null
   var _aiTimer = null;
+  var _aiWatchdog = null;
   var _deleteArmed = false;
 
   function _win() {
@@ -182723,7 +182878,7 @@ var TicTacToeGame = (function () {
         if (save && typeof save.defaultProfile === 'function') _profile = save.defaultProfile(Date.now());
       } catch (e2) { /* fall through */ }
     }
-    if (!_profile) _profile = { scores: { two: { X: 0, O: 0, draws: 0 }, ai: { easy: { wins: 0, losses: 0, draws: 0 }, medium: { wins: 0, losses: 0, draws: 0 }, hard: { wins: 0, losses: 0, draws: 0 } } }, prefs: { mode: 'ai', difficulty: 'medium', side: 'X', starts: 'you' }, gamesPlayed: 0 };
+    if (!_profile) _profile = { scores: { two: { X: 0, O: 0, draws: 0 }, ai: { easy: { wins: 0, losses: 0, draws: 0 }, medium: { wins: 0, losses: 0, draws: 0 }, hard: { wins: 0, losses: 0, draws: 0 }, veryhard: { wins: 0, losses: 0, draws: 0 }, superhard: { wins: 0, losses: 0, draws: 0 } } }, prefs: { mode: 'ai', difficulty: 'medium', side: 'X', starts: 'you' }, gamesPlayed: 0 };
     _difficulty = _profile.prefs.difficulty || 'medium';
     _humanMark = _profile.prefs.side || 'X';
     _mode = _profile.prefs.mode || 'ai';
@@ -182738,13 +182893,18 @@ var TicTacToeGame = (function () {
 
   function _clearAiTimer() {
     try {
+      var w = _win();
       if (_aiTimer !== null) {
-        var w = _win();
         if (w && typeof w.clearTimeout === 'function') w.clearTimeout(_aiTimer);
         else if (typeof clearTimeout === 'function') clearTimeout(_aiTimer);
       }
+      if (_aiWatchdog !== null) {
+        if (w && typeof w.clearTimeout === 'function') w.clearTimeout(_aiWatchdog);
+        else if (typeof clearTimeout === 'function') clearTimeout(_aiWatchdog);
+      }
     } catch (e) { /* best-effort */ }
     _aiTimer = null;
+    _aiWatchdog = null;
   }
 
   function _showScreen(name) {
@@ -182767,8 +182927,8 @@ var TicTacToeGame = (function () {
       var s = _profile.scores;
       var html = '<div class="tt-scores-title">Lifetime scores</div>' +
         '<div class="tt-scores-row"><span>2 Players</span><span>X ' + s.two.X + ' &middot; Draws ' + s.two.draws + ' &middot; O ' + s.two.O + '</span></div>';
-      var names = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-      var diffs = ['easy', 'medium', 'hard'];
+      var names = { easy: 'Easy', medium: 'Medium', hard: 'Hard', veryhard: 'Very Hard', superhard: 'Super Hard' };
+      var diffs = ['easy', 'medium', 'hard', 'veryhard', 'superhard'];
       for (var i = 0; i < diffs.length; i++) {
         var d = diffs[i];
         var a = s.ai[d];
@@ -182946,17 +183106,32 @@ var TicTacToeGame = (function () {
     return true;
   }
 
+  // Watchdog: if the move timer is ever lost (cleared without the
+  // game leaving the AI's turn — e.g. an exception in _aiMove, or a
+  // timer that never fired), force the AI move instead of stranding
+  // the game on "AI is thinking..." forever. No-op when a move timer
+  // is still pending: that timer fires and re-arms the watchdog.
+  function _aiWatchdogFired() {
+    _aiWatchdog = null;
+    if (_over || _mode !== 'ai' || _turn !== _aiMark) return;
+    if (_aiTimer !== null) return;
+    _aiMove();
+  }
+
   function _scheduleAiMove() {
     _clearAiTimer();
     if (_over || _mode !== 'ai' || _turn !== _aiMark) return;
     _renderTurn();
     try {
       var w = _win();
-      var delay = 550;
+      // Super Hard strikes instantly — no think pause (Dec 5, 2026).
+      var delay = (_difficulty === 'superhard') ? 0 : 550;
       if (w && typeof w.setTimeout === 'function') {
         _aiTimer = w.setTimeout(_aiMove, delay);
+        _aiWatchdog = w.setTimeout(_aiWatchdogFired, 3000);
       } else if (typeof setTimeout === 'function') {
         _aiTimer = setTimeout(_aiMove, delay);
+        _aiWatchdog = setTimeout(_aiWatchdogFired, 3000);
       }
     } catch (e) { /* best-effort */ }
   }
@@ -182964,10 +183139,22 @@ var TicTacToeGame = (function () {
   function _aiMove() {
     _aiTimer = null;
     if (_over || _mode !== 'ai' || _turn !== _aiMark) return;
+    // Defensive: if the board is already terminal but _over never got
+    // set (e.g. the engine was missing when the last mark landed),
+    // finish the game instead of asking the engine for a move it
+    // cannot give — bestMove returns null on a terminal board.
+    if (_finishIfOver()) { _renderAll(); return; }
     var engine = _engine();
     if (!engine) return;
-    var move = engine.bestMove(_board, _aiMark, _difficulty);
-    if (move === null || move === undefined) return;
+    var move;
+    try {
+      move = engine.bestMove(_board, _aiMark, _difficulty);
+    } catch (e) {
+      _log(e);
+      _scheduleAiMove();
+      return;
+    }
+    if (move === null || move === undefined) { _scheduleAiMove(); return; }
     _placeMark(move, _aiMark);
     _scheduleAiMove();
   }
@@ -183209,7 +183396,14 @@ var TicTacToeGame = (function () {
     try {
       if (!_mounted) init();
       _syncSoundBtn();
-      if (_screen === 'board' && !_over) _renderAll();
+      if (_screen === 'board' && !_over) {
+        _renderAll();
+        // Re-arm the AI move: onClose clears the pending AI timer when
+        // the player leaves the app, and without this the game would
+        // sit on "AI is thinking..." forever after reopening. No-op
+        // unless it is the AI's turn (guarded inside _scheduleAiMove).
+        _scheduleAiMove();
+      }
     } catch (e) { /* never throws */ }
   }
 
