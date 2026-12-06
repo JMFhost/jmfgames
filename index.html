@@ -24318,6 +24318,14 @@ button.mr-setup-preview:focus-visible {
 }
 
 /* ---------- play area (3D canvas + DOM overlays) ---------- */
+/* Step-to-step transition: each freshly rendered step fades + rises
+   in over 0.35s. renderStep rebuilds the column per step, so the
+   animation replays on every step change. */
+#app-wk .wk-step-enter { animation: wk-step-in 0.35s ease-out both; }
+@keyframes wk-step-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 #app-wk .wk-play {
   position: relative;
   flex: 1 1 auto;
@@ -24410,7 +24418,7 @@ button.mr-setup-preview:focus-visible {
   cursor: pointer;
   z-index: 3;
 }
-#app-wk .wk-tap-btn:active { filter: brightness(1.2); }
+#app-wk .wk-tap-btn:active { filter: brightness(1.2); transform: translateX(-50%) scale(0.96); }
 #app-wk .wk-sprinkle-btn {
   position: absolute;
   left: 50%;
@@ -24427,7 +24435,7 @@ button.mr-setup-preview:focus-visible {
   cursor: pointer;
   z-index: 3;
 }
-#app-wk .wk-sprinkle-btn:active { filter: brightness(1.2); }
+#app-wk .wk-sprinkle-btn:active { filter: brightness(1.2); transform: translateX(-50%) scale(0.96); }
 
 /* ---------- results ---------- */
 #app-wk .wk-stars {
@@ -24499,6 +24507,19 @@ button.mr-setup-preview:focus-visible {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid rgba(var(--wk-accent-rgb), 0.18);
+  /* Judges arrive one by one on the results screen (the card's first
+     child is the h3 heading, so rows are children 2..6). */
+  animation: wk-judge-in 0.4s ease-out backwards;
+}
+#app-wk .wk-judges .wk-judge-row:nth-child(2) { animation-delay: 0.1s; }
+#app-wk .wk-judges .wk-judge-row:nth-child(3) { animation-delay: 0.25s; }
+#app-wk .wk-judges .wk-judge-row:nth-child(4) { animation-delay: 0.4s; }
+#app-wk .wk-judges .wk-judge-row:nth-child(5) { animation-delay: 0.55s; }
+#app-wk .wk-judges .wk-judge-row:nth-child(6) { animation-delay: 0.7s; }
+@keyframes wk-judge-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 }
 #app-wk .wk-judge-row:last-child { border-bottom: none; }
 #app-wk .wk-judge-portrait {
@@ -204404,10 +204425,13 @@ var WorldKitchenScene = (function () {
   }
 
   // Serving tray: a 3D wooden box (top face + front edge) at (cx, cy).
-  function drawTray(ctx, cam, cx, cy, w, d, thick) {
+  // opts.glow (with opts.t, the scene clock) pulses a gold outline
+  // around the tray top while the dish hovers over it. Returns the
+  // top quad's screen points, or null.
+  function drawTray(ctx, cam, cx, cy, w, d, thick, opts) {
     try {
       var P = _proj();
-      if (!P || !ctx || !cam) return;
+      if (!P || !ctx || !cam) return null;
       thick = _num(thick, 22);
       var x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - d / 2, y1 = cy + d / 2;
       drawShadow(ctx, cam, cx, cy + 8, Math.max(w, d) * 0.5, 0, 0.38);
@@ -204431,8 +204455,16 @@ var WorldKitchenScene = (function () {
         ctx.setLineDash([8, 6]);
         ctx.stroke();
         ctx.setLineDash([]);
+        if (opts && opts.glow) {
+          var pulse = 0.45 + 0.3 * Math.sin(_num(opts.t, 0) / 150);
+          ctx.strokeStyle = 'rgba(255, 217, 77, ' + pulse.toFixed(3) + ')';
+          ctx.lineWidth = 4;
+          _pathQuad(ctx, top);
+          ctx.stroke();
+        }
       }
-    } catch (e) { /* drawing never throws */ }
+      return top || null;
+    } catch (e) { return null; }
   }
 
   // Frying pan: ellipse pan + handle + food mounds + bubbles.
@@ -204486,8 +204518,10 @@ var WorldKitchenScene = (function () {
   // 3D arc gauge: an elliptical dial band (red -> green -> red) with a
   // needle sweeping it as a 3D pointer with a hub. pos 0..100 maps to
   // dialAngleForPos. win is the green half-width in % (as in the
-  // timed step params). Returns the needle tip screen point.
-  function drawDial(ctx, cam, cx, cy, rx, pos, win) {
+  // timed step params). trail (optional) is the needle's recent
+  // positions, oldest -> newest, drawn as fading arcs so the sweep
+  // reads as fast, not jumpy. Returns the needle tip screen point.
+  function drawDial(ctx, cam, cx, cy, rx, pos, win, trail) {
     try {
       var P = _proj();
       if (!P || !ctx || !cam) return null;
@@ -204519,6 +204553,18 @@ var WorldKitchenScene = (function () {
       ctx.strokeStyle = '#bbf7d0';
       ctx.lineWidth = 2;
       ctx.stroke();
+      // Motion trail: faint arcs at the needle's recent positions.
+      if (trail && trail.length) {
+        for (var ti = 0; ti < trail.length; ti++) {
+          var tp = _clamp(_num(trail[ti], 50), 0, 100);
+          var ta = posAngle(tp);
+          ctx.beginPath();
+          ctx.ellipse(e.cx, e.cy, e.rx, ry, 0, ta - 0.07, ta + 0.07);
+          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.06 + 0.16 * (ti + 1) / trail.length).toFixed(3) + ')';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        }
+      }
       // Needle: from the hub to the band at the current pos.
       var na = posAngle(_clamp(_num(pos, 0), 0, 100));
       var tx = e.cx + Math.cos(na) * e.rx;
@@ -204650,6 +204696,9 @@ var WorldKitchenScene = (function () {
       // The projected centre already includes the lift; draw the
       // image centred on it, squashed vertically for volume.
       var cx = c.x, cy = c.y;
+      // jolt: a short-lived screen offset (chop impact wobble), set by
+      // the caller and decayed there.
+      if (opts.jolt) { cx += _num(opts.jolt.dx, 0); cy += _num(opts.jolt.dy, 0); }
       function drawHalf(clipLeft, dx) {
         ctx.save();
         ctx.beginPath();
@@ -204716,6 +204765,12 @@ var WorldKitchenScene = (function () {
     try {
       if (!ctx || !chip || chip.placed) return;
       var x = chip.x, y = chip.y, w = chip.w, h = chip.h;
+      // A lifted (dragged) chip grows slightly, so it reads as picked up.
+      if (chip.lifted) {
+        var sc = 1.07;
+        var nw = w * sc, nh = h * sc;
+        x = x + (w - nw) / 2; y = y + (h - nh) / 2; w = nw; h = nh;
+      }
       ctx.save();
       if (chip.lifted) {
         ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
@@ -204887,6 +204942,61 @@ var WorldKitchenScene = (function () {
     };
   }
 
+  // Celebration / impact burst: n particles fanning out from (x, y, z).
+  // opts: grav (default 260), maxLife (default 0.7), up (extra vz).
+  // Returns the particle array; the caller pushes them onto the step's
+  // parts list. Used for chop juice, garnish sparkles, dish landings.
+  function makeBurst(x, y, z, color, n, opts) {
+    try {
+      opts = opts || {};
+      var out = [];
+      var count = Math.max(0, Math.floor(_num(n, 8)));
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var sp = 40 + Math.random() * 110;
+        out.push({
+          x: x + (Math.random() * 30 - 15), y: y + (Math.random() * 30 - 15),
+          z: z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7,
+          vz: 50 + Math.random() * 90 + _num(opts.up, 0),
+          life: 1, maxLife: _num(opts.maxLife, 0.7),
+          size: 5 + Math.random() * 4, color: color || '255,217,77',
+          grav: _num(opts.grav, 260)
+        });
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+
+  // Expanding ring: a stroked circle that grows and fades (drawParticles
+  // sizes it from life). size = starting radius, world units.
+  function makeRing(x, y, z, color, size) {
+    return {
+      x: x, y: y, z: z, vx: 0, vy: 0, vz: 0,
+      life: 1, maxLife: 0.55, size: _num(size, 60),
+      color: color || '255,217,77', grav: 0, ring: true
+    };
+  }
+
+  // Gold sparkle: slow-falling, long-lived, drawn as a twinkling star.
+  function makeSparkle(x, y, z) {
+    return {
+      x: x + (Math.random() * 50 - 25), y: y + (Math.random() * 40 - 20),
+      z: z + Math.random() * 30, vx: (Math.random() * 20 - 10),
+      vy: (Math.random() * 16 - 8), vz: 25 + Math.random() * 35,
+      life: 1, maxLife: 0.9 + Math.random() * 0.4,
+      size: 5 + Math.random() * 4, color: '255,217,77',
+      grav: 40, twinkle: true
+    };
+  }
+
+  // Ease-out cubic for the small cosmetic tweens (chip fly / return):
+  // 0 -> 0, 1 -> 1, fast start, gentle landing. Pure, node-tested.
+  function easeOutCubic(p) {
+    p = _clamp(_num(p, 0), 0, 1);
+    var q = 1 - p;
+    return 1 - q * q * q;
+  }
+
   function drawParticles(ctx, cam, parts) {
     try {
       var P = _proj();
@@ -204896,9 +205006,37 @@ var WorldKitchenScene = (function () {
         if (!p) continue;
         var s = _pt(P, cam, p.x, p.y, Math.max(0, p.z));
         if (!s) continue;
+        if (p.ring) {
+          // Expanding ring: radius grows as life falls, alpha fades.
+          var rr = _num(p.size, 60) * P.screenRadius(cam, p.x, p.y, 10) / 10;
+          rr = Math.max(1, rr * (2 - p.life));
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(' + (p.color || '255,217,77') + ',' + (p.life * 0.85).toFixed(3) + ')';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          continue;
+        }
         var rad = _num(p.size, 8) * P.screenRadius(cam, p.x, p.y, 10) / 10;
         rad = Math.max(1, rad * (p.steam ? (1.6 - p.life * 0.6) : 1));
         var a = Math.max(0, Math.min(0.85, p.life * (p.steam ? 0.5 : 0.9)));
+        if (p.twinkle) {
+          // Twinkling star: a small diamond whose size pulses with life.
+          var tr = rad * (0.6 + 0.4 * Math.sin(p.life * 12));
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y - tr);
+          ctx.lineTo(s.x + tr * 0.45, s.y - tr * 0.45);
+          ctx.lineTo(s.x + tr, s.y);
+          ctx.lineTo(s.x + tr * 0.45, s.y + tr * 0.45);
+          ctx.lineTo(s.x, s.y + tr);
+          ctx.lineTo(s.x - tr * 0.45, s.y + tr * 0.45);
+          ctx.lineTo(s.x - tr, s.y);
+          ctx.lineTo(s.x - tr * 0.45, s.y - tr * 0.45);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(' + (p.color || '255,217,77') + ',' + a.toFixed(3) + ')';
+          ctx.fill();
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(s.x, s.y, rad, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(' + (p.color || '255,255,255') + ',' + a.toFixed(3) + ')';
@@ -205000,16 +205138,23 @@ var WorldKitchenScene = (function () {
   // Assemble slot card: dashed rounded rect; teach mode shows the
   // ingredient icon + name (wrapped to two lines), recall mode passes
   // showLabel=false so the card is blank; a filled slot is gold with a
-  // green check. rect is canvas coords {x, y, w, h}.
-  // Slot card. wrongIcon (Dec 5, 2026 — wrong answers are final): the
+  // green check. pop (0..1) scales the card up briefly right after it
+  // fills; hover brightens the card while the matching dragged chip
+  // is over it. wrongIcon (Dec 5, 2026 — wrong answers are final): the
   // image of an ingredient wrongly placed on this slot. A wrong card
   // is red with a red X and shows the WRONG ingredient's icon — the
   // slot is filled and can never be corrected. Pass null for a normal
-  // (empty / correctly filled) card.
-  function drawSlotCard(ctx, rect, label, iconImg, filled, showLabel, wrongIcon) {
+  // (empty / correctly filled) card. rect is canvas coords {x, y, w, h}.
+  function drawSlotCard(ctx, rect, label, iconImg, filled, showLabel, pop, hover, wrongIcon) {
     try {
       if (!ctx || !rect) return;
       var x = rect.x, y = rect.y, w = rect.w, h = rect.h;
+      pop = _clamp(_num(pop, 0), 0, 1);
+      if (pop > 0) {
+        var psc = 1 + 0.12 * pop;
+        var pw = w * psc, ph = h * psc;
+        x = x + (w - pw) / 2; y = y + (h - ph) / 2; w = pw; h = ph;
+      }
       ctx.save();
       ctx.beginPath();
       var rr = 9;
@@ -205028,12 +205173,12 @@ var WorldKitchenScene = (function () {
         ctx.fill();
         ctx.strokeStyle = '#92400e';
       } else {
-        ctx.fillStyle = 'rgba(180, 83, 9, 0.14)';
+        ctx.fillStyle = hover ? 'rgba(255, 217, 77, 0.45)' : 'rgba(180, 83, 9, 0.14)';
         ctx.fill();
-        ctx.strokeStyle = '#d97706';
+        ctx.strokeStyle = hover ? '#ffd94d' : '#d97706';
         ctx.setLineDash([5, 4]);
       }
-      ctx.lineWidth = 2;
+      ctx.lineWidth = hover ? 3 : 2;
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -205118,6 +205263,10 @@ var WorldKitchenScene = (function () {
     drawGarnishRing: drawGarnishRing,
     updateParticles: updateParticles,
     makeSteam: makeSteam,
+    makeBurst: makeBurst,
+    makeRing: makeRing,
+    makeSparkle: makeSparkle,
+    easeOutCubic: easeOutCubic,
     drawParticles: drawParticles,
     slotToWorld: slotToWorld,
     dialAngleForPos: dialAngleForPos,
@@ -206700,7 +206849,7 @@ var WorldKitchenGame = (function () {
       S.paused = false;
       _showPauseOverlay(false);
       _clearContent();
-      var col = _el('div');
+      var col = _el('div', 'wk-step-enter');
       col.style.display = 'flex';
       col.style.flexDirection = 'column';
       col.style.flex = '1 1 auto';
@@ -207753,7 +207902,8 @@ var WorldKitchenGame = (function () {
       itemImg: img, cutAngle: 0, sep: 0, parts: [], last: null,
       strokeCounted: false, raf: null, timer: null, loopFn: null,
       t0: null, elapsed: 0, lastT: null,
-      itemX: 500, itemY: 310, itemR: 110
+      itemX: 500, itemY: 310, itemR: 110,
+      slash: null, jolt: 0, fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -207763,12 +207913,35 @@ var WorldKitchenGame = (function () {
         if (!ctx || !cam) return;
         Sc.drawCounter(ctx, cam, scene.w, scene.h, t);
         Sc.drawBoard(ctx, cam, 500, 330, 440, 300, 26);
+        // Impact wobble: the item rocks for ~300ms after each cut.
+        if (st.jolt > 0) st.jolt = Math.max(0, st.jolt - dt / 300);
         var opts = (st.hits > 0) ? { cut: { angle: st.cutAngle, sep: st.sep } } : null;
-        Sc.drawItemBillboard(ctx, cam, st.itemImg, st.itemX, st.itemY, 0, st.itemR, opts);
+        if (st.jolt > 0) {
+          opts = opts || {};
+          opts.jolt = { dx: Math.sin(t / 36) * 7 * st.jolt, dy: 0 };
+        }
+        var bb = Sc.drawItemBillboard(ctx, cam, st.itemImg, st.itemX, st.itemY, 0, st.itemR, opts);
+        // Knife slash: a bright streak across the item, fading in ~400ms.
+        if (st.slash && bb) {
+          var age = _now() - st.slash.at;
+          if (age < 400) {
+            var al = 1 - age / 400;
+            var sa = st.slash.angle * Math.PI / 180;
+            var sdx = Math.cos(sa), sdy = Math.sin(sa);
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.9 * al).toFixed(3) + ')';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(bb.x - sdx * bb.r, bb.y - sdy * bb.r * 0.86);
+            ctx.lineTo(bb.x + sdx * bb.r, bb.y + sdy * bb.r * 0.86);
+            ctx.stroke();
+          } else { st.slash = null; }
+        }
         if (st.parts.length) {
           st.parts = Sc.updateParticles(st.parts, dt);
           Sc.drawParticles(ctx, cam, st.parts);
         }
+        st.fx.slash = !!st.slash;
       } catch (e) { /* drawing never throws */ }
     }
     _startLoop(st, draw);
@@ -207798,13 +207971,14 @@ var WorldKitchenGame = (function () {
         _sfx('chop');
         st.cutAngle = Math.atan2(cur.y - a.y, cur.x - a.x) * 180 / Math.PI;
         st.sep = Math.min(8 + st.hits * 10, 42);
-        for (var i = 0; i < 8; i++) {
-          st.parts.push({
-            x: st.itemX + (Math.random() * 60 - 30), y: st.itemY + (Math.random() * 60 - 30),
-            z: 20, vx: (Math.random() * 120 - 60), vy: (Math.random() * 80 - 40),
-            vz: 40 + Math.random() * 60, life: 1, maxLife: 0.7,
-            size: 7, color: '255,120,40', grav: 260
-          });
+        // Juice burst + gold sparks + slash + wobble on every cut.
+        st.slash = { angle: st.cutAngle, at: _now() };
+        st.jolt = 1;
+        if (Sc && typeof Sc.makeBurst === 'function') {
+          var juice = Sc.makeBurst(st.itemX, st.itemY, 20, '255,120,40', 10);
+          var sparks = Sc.makeBurst(st.itemX, st.itemY, 30, '255,200,90', 5, { grav: 120, maxLife: 0.9 });
+          for (var bi = 0; bi < juice.length; bi++) st.parts.push(juice[bi]);
+          for (var bj = 0; bj < sparks.length; bj++) st.parts.push(sparks[bj]);
         }
         count.textContent = _countText('Cuts', st.hits, st.cuts);
         if (st.hits >= st.cuts) {
@@ -207856,7 +208030,8 @@ var WorldKitchenGame = (function () {
       scene: scene, parts: [], lastSteam: 0,
       spoon: null, spoonActive: false,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      potX: 500, potY: 300, potR: 150
+      potX: 500, potY: 300, potR: 150,
+      angleLog: [], stirSpeed: 0, spoonTrail: [], lastBubble: 0, lastMoveT: 0, fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -207871,14 +208046,54 @@ var WorldKitchenGame = (function () {
           var ang = Math.atan2(st.spoon.y - st.potY, st.spoon.x - st.potX);
           Sc.drawSpoon(ctx, cam, st.spoon.x, st.spoon.y, 26, ang, st.potR);
         }
-        if (t - st.lastSteam > 450) {
+        // Stir speed: angle turned in the trailing 800ms, so the value
+        // holds steady between pointer moves instead of flickering with
+        // the frame rate. A full circle per second reads as ~1.
+        var nowMs = _now();
+        var winSum = 0;
+        while (st.angleLog.length && nowMs - st.angleLog[0].at > 800) st.angleLog.shift();
+        for (var ai = 0; ai < st.angleLog.length; ai++) winSum += st.angleLog[ai].d;
+        st.stirSpeed = Math.min(1, winSum / Math.PI);
+        var stirring = (st.stirSpeed > 0.25) || (_now() - (st.lastMoveT || 0) < 400);
+        // Steam thickens while stirring (a puff every 240ms, two at a
+        // time) and thins to a wisp when idle (every 500ms).
+        var steamEvery = stirring ? 240 : 500;
+        if (t - st.lastSteam > steamEvery) {
           st.lastSteam = t;
           st.parts.push(Sc.makeSteam(st.potX, st.potY, 30));
+          if (stirring) st.parts.push(Sc.makeSteam(st.potX, st.potY, 30));
+        }
+        // Simmer bubbles pop on the liquid surface, more while stirring.
+        if (t - st.lastBubble > (stirring ? 420 : 900)) {
+          st.lastBubble = t;
+          st.parts.push({
+            x: st.potX + (Math.random() * 160 - 80), y: st.potY + (Math.random() * 100 - 50),
+            z: 34, vx: 0, vy: 0, vz: 30 + Math.random() * 25, life: 1, maxLife: 0.6,
+            size: 4 + Math.random() * 3, color: '255,170,40', grav: -20
+          });
+        }
+        // Spoon wake: fading dots where the spoon just travelled.
+        if (st.spoonActive && st.spoon) {
+          var sp = _screenPoint(st, st.spoon.x, st.spoon.y, 30);
+          if (sp) {
+            st.spoonTrail.push({ x: sp.x, y: sp.y, at: _now() });
+            if (st.spoonTrail.length > 10) st.spoonTrail.shift();
+          }
+        }
+        for (var wi = st.spoonTrail.length - 1; wi >= 0; wi--) {
+          var wpt = st.spoonTrail[wi];
+          var wage = _now() - wpt.at;
+          if (wage > 350) { st.spoonTrail.splice(wi, 1); continue; }
+          ctx.beginPath();
+          ctx.arc(wpt.x, wpt.y, Math.max(1, 6 * (1 - wage / 350)), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 243, 214, ' + (0.22 * (1 - wage / 350)).toFixed(3) + ')';
+          ctx.fill();
         }
         if (st.parts.length) {
           st.parts = Sc.updateParticles(st.parts, dt);
           Sc.drawParticles(ctx, cam, st.parts);
         }
+        st.fx.stirSpeed = +st.stirSpeed.toFixed(2);
       } catch (e) { /* drawing never throws */ }
     }
     _startLoop(st, draw);
@@ -207903,6 +208118,7 @@ var WorldKitchenGame = (function () {
         st.lastAngle = angleOf(e);
         st.spoon = spoonOf(e);
         st.spoonActive = true;
+        st.lastMoveT = _now();
       } catch (err) { /* never throw */ }
     }
     function onMove(e) {
@@ -207916,6 +208132,9 @@ var WorldKitchenGame = (function () {
         while (d < -Math.PI) d += 2 * Math.PI;
         st.lastAngle = a;
         st.totalAngle += Math.abs(d);
+        st.angleLog.push({ at: _now(), d: Math.abs(d) });
+        if (st.angleLog.length > 60) st.angleLog.shift();
+        st.lastMoveT = _now();
         var done = Math.floor(st.totalAngle / (2 * Math.PI));
         if (done > st.circlesDone) {
           st.circlesDone = done;
@@ -207954,7 +208173,8 @@ var WorldKitchenGame = (function () {
       pos: 0, scene: scene, parts: [], lastSteam: 0, mistakes: [],
       tapBtn: tapBtn, countEl: count,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      dialX: 500, dialY: 170, dialR: 130, panX: 500, panY: 390, panR: 150
+      dialX: 500, dialY: 170, dialR: 130, panX: 500, panY: 390, panR: 150,
+      trail: [], lastPop: 0, fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -207968,9 +208188,23 @@ var WorldKitchenGame = (function () {
         var cycle = (t % 1800) / 900; // 0..2
         var pos = (cycle < 1) ? cycle * 100 : (2 - cycle) * 100;
         st.pos = pos;
+        st.trail.push(pos);
+        if (st.trail.length > 6) st.trail.shift();
         Sc.drawCounter(ctx, cam, scene.w, scene.h, t);
         Sc.drawPan(ctx, cam, st.panX, st.panY, st.panR, t);
-        Sc.drawDial(ctx, cam, st.dialX, st.dialY, st.dialR, pos, st.window);
+        Sc.drawDial(ctx, cam, st.dialX, st.dialY, st.dialR, pos, st.window, st.trail);
+        // Sizzle pops: tiny oil droplets bursting off the pan.
+        if (t - st.lastPop > 650) {
+          st.lastPop = t;
+          for (var pi = 0; pi < 2; pi++) {
+            st.parts.push({
+              x: st.panX + (Math.random() * 160 - 80), y: st.panY + (Math.random() * 90 - 45),
+              z: 26, vx: (Math.random() * 30 - 15), vy: (Math.random() * 20 - 10),
+              vz: 55 + Math.random() * 40, life: 1, maxLife: 0.5,
+              size: 3 + Math.random() * 2, color: '255,200,60', grav: 300
+            });
+          }
+        }
         if (t - st.lastSteam > 500) {
           st.lastSteam = t;
           st.parts.push(Sc.makeSteam(st.panX, st.panY, 30));
@@ -207995,6 +208229,17 @@ var WorldKitchenGame = (function () {
           st.mistakes.push('Tap ' + st.distances.length + ' missed the green zone.');
         }
         _sfx('click');
+        // Tap feedback: an expanding ring at the dial — green for a hit
+        // in the zone, red for a miss — plus a burst of sparks.
+        var hit = d <= st.window;
+        if (Sc && typeof Sc.makeRing === 'function') {
+          var ring = Sc.makeRing(st.dialX, st.dialY, 40, hit ? '22,163,74' : '220,38,38', 70);
+          if (ring) st.parts.push(ring);
+        }
+        if (Sc && typeof Sc.makeBurst === 'function') {
+          var burst = Sc.makeBurst(st.dialX, st.dialY, 40, hit ? '255,217,77' : '220,38,38', hit ? 8 : 4, { grav: 120, maxLife: 0.8 });
+          for (var bi = 0; bi < burst.length; bi++) st.parts.push(burst[bi]);
+        }
         count.textContent = _countText('Taps', st.distances.length, st.tapsNeeded);
         if (st.distances.length >= st.tapsNeeded) {
           var E = _engine();
@@ -208051,7 +208296,8 @@ var WorldKitchenGame = (function () {
       kind: 'season', amount: 0, band: band, scene: scene, parts: [],
       countEl: count, sprinkleBtn: btn,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      bowlX: 500, bowlY: 330, bowlR: 130, shakerX: 500, shakerY: 120, jugX: 830, jugY: 470
+      bowlX: 500, bowlY: 330, bowlR: 130, shakerX: 500, shakerY: 120, jugX: 830, jugY: 470,
+      shakeAt: null, streamUntil: 0, fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -208061,8 +208307,35 @@ var WorldKitchenGame = (function () {
         if (!ctx || !cam) return;
         Sc.drawCounter(ctx, cam, scene.w, scene.h, t);
         Sc.drawBowl(ctx, cam, st.bowlX, st.bowlY, st.bowlR, st.amount / 100);
-        Sc.drawShaker(ctx, cam, st.shakerX, st.shakerY, 0, 25);
-        Sc.drawJug(ctx, cam, st.jugX, st.jugY, st.amount, st.band, !_isMinimal());
+        // The shaker shakes: a quick tilt wobble for ~320ms after each
+        // sprinkle tap (tilt 25° -> 43° -> 7° -> 25°).
+        var tilt = 25;
+        if (st.shakeAt != null) {
+          var shAge = _now() - st.shakeAt;
+          if (shAge < 320) tilt = 25 + Math.sin(shAge / 320 * Math.PI * 2) * 18;
+          else st.shakeAt = null;
+        }
+        Sc.drawShaker(ctx, cam, st.shakerX, st.shakerY, 0, tilt);
+        var jugR = Sc.drawJug(ctx, cam, st.jugX, st.jugY, st.amount, st.band, !_isMinimal());
+        // In the green band the jug glows gold, so the sweet spot reads.
+        if (jugR && st.amount >= st.band[0] && st.amount <= st.band[1]) {
+          var glow = 0.4 + 0.3 * Math.sin(t / 150);
+          ctx.strokeStyle = 'rgba(255, 217, 77, ' + glow.toFixed(3) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.rect(jugR.x - jugR.w / 2 - 4, jugR.y - jugR.h - 4, jugR.w + 8, jugR.h + 8);
+          ctx.stroke();
+        }
+        // Sprinkle stream: a falling shower for ~220ms after each tap.
+        if (_now() < st.streamUntil) {
+          for (var si = 0; si < 2; si++) {
+            st.parts.push({
+              x: st.shakerX + (Math.random() * 36 - 18), y: st.shakerY + (Math.random() * 16 - 8),
+              z: 50, vx: (Math.random() * 10 - 5), vy: (Math.random() * 8 - 4),
+              vz: -40, life: 1, maxLife: 0.7, size: 4, color: (si % 2) ? '255,255,255' : '220,38,38', grav: 320
+            });
+          }
+        }
         if (st.parts.length) {
           st.parts = Sc.updateParticles(st.parts, dt);
           Sc.drawParticles(ctx, cam, st.parts);
@@ -208075,6 +208348,8 @@ var WorldKitchenGame = (function () {
         if (S.paused) return;
         st.amount = Math.min(100, st.amount + 5);
         _sfx('sprinkle');
+        st.shakeAt = _now();
+        st.streamUntil = _now() + 220;
         for (var i = 0; i < 6; i++) {
           st.parts.push({
             x: st.shakerX + (Math.random() * 40 - 20), y: st.shakerY + (Math.random() * 20 - 10),
@@ -208133,7 +208408,7 @@ var WorldKitchenGame = (function () {
         // filled with the wrong ingredient; wrongIcon is that
         // ingredient's image for the red card. Never correctable.
         filled: false, wrong: false, wrongIcon: null,
-        icon: sIm, fillOrder: -1 });
+        icon: sIm, fillOrder: -1, fillAt: null, popAt: null });
     }
     var chips = [];
     try {
@@ -208145,7 +208420,7 @@ var WorldKitchenGame = (function () {
         var im = null;
         try { if (Sc && icon) im = Sc.loadImage(ART_BASE + icon); } catch (e) { im = null; }
         chips.push({ x: rc2.x, y: rc2.y, w: rc2.w, h: rc2.h, homeX: rc2.x, homeY: rc2.y,
-          label: items[m], icon: im, lifted: false, placed: false, item: items[m] });
+          label: items[m], icon: im, lifted: false, placed: false, item: items[m], ret: null });
       }
     } catch (e) { chips = []; }
     var st = {
@@ -208157,7 +208432,8 @@ var WorldKitchenGame = (function () {
       correct: 0, wrong: 0, mistakes: [],
       scene: scene, slots: slotObjs, chips: chips, dragChip: null, dragDX: 0, dragDY: 0,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      plateX: 500, plateY: 270, plateR: 170
+      plateX: 500, plateY: 270, plateR: 170,
+      fly: null, dragPos: null, fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -208165,6 +208441,7 @@ var WorldKitchenGame = (function () {
     function draw(t, dt) {
       try {
         if (!ctx || !cam) return;
+        var now = _now();
         Sc.drawCounter(ctx, cam, scene.w, scene.h, t);
         // Shelf plank behind the slot cards.
         if (slotObjs.length && Sc.drawShelf) {
@@ -208173,20 +208450,54 @@ var WorldKitchenGame = (function () {
           Sc.drawShelf(ctx, scene.w, top, bot);
         }
         Sc.drawPlate(ctx, cam, st.plateX, st.plateY, st.plateR);
-        // Placed ingredients accumulate on the plate (stacked by fill order).
-        // Only CORRECT placements land on the plate — a wrong ingredient
-        // stays on its red slot card, never in the dish (Dec 5, 2026).
+        // Placed ingredients accumulate on the plate (stacked by fill order)
+        // — but only once their fly-in has landed (~320ms after the drop);
+        // the flying icon covers the gap. Only CORRECT placements land on
+        // the plate — a wrong ingredient stays on its red slot card, never
+        // in the dish (Dec 5, 2026).
         var filled = [];
-        for (var f = 0; f < st.slots.length; f++) if (st.slots[f].filled && !st.slots[f].wrong) filled.push(st.slots[f]);
+        for (var f = 0; f < st.slots.length; f++) {
+          if (st.slots[f].filled && !st.slots[f].wrong && (!st.slots[f].fillAt || now - st.slots[f].fillAt > 320)) filled.push(st.slots[f]);
+        }
         for (var g = 0; g < filled.length; g++) {
           var py = st.plateY + (g - (filled.length - 1) / 2) * 34;
           Sc.drawItemBillboard(ctx, cam, filled[g].icon, st.plateX, py, 0, 30, {});
         }
+        // Fly-in: the dropped ingredient arcs from the drop point to its
+        // spot on the plate over ~350ms.
+        if (st.fly) {
+          var fp = (now - st.fly.t0) / 350;
+          if (fp >= 1) { st.fly = null; }
+          else {
+            var fe = (Sc && typeof Sc.easeOutCubic === 'function') ? Sc.easeOutCubic(fp) : fp;
+            var fxx = st.fly.fromX + (st.fly.toX - st.fly.fromX) * fe;
+            var fyy = st.fly.fromY + (st.fly.toY - st.fly.fromY) * fe;
+            var fzz = 70 * Math.sin(fp * Math.PI);
+            Sc.drawItemBillboard(ctx, cam, st.fly.icon, fxx, fyy, fzz, 30, {});
+          }
+        }
+        // Chips glide home after a wrong drop instead of teleporting.
+        for (var ri = 0; ri < st.chips.length; ri++) {
+          var rc = st.chips[ri];
+          if (!rc.ret) continue;
+          var rp = (now - rc.ret.t0) / 220;
+          if (rp >= 1) { rc.x = rc.homeX; rc.y = rc.homeY; rc.ret = null; }
+          else {
+            var re = (Sc && typeof Sc.easeOutCubic === 'function') ? Sc.easeOutCubic(rp) : rp;
+            rc.x = rc.ret.x + (rc.homeX - rc.ret.x) * re;
+            rc.y = rc.ret.y + (rc.homeY - rc.ret.y) * re;
+          }
+        }
         for (var i = 0; i < st.slots.length; i++) {
           var sl = st.slots[i];
-          Sc.drawSlotCard(ctx, sl.rect, sl.item, sl.icon, sl.filled, !_isMinimal(), sl.wrong ? sl.wrongIcon : null);
+          var pop = (sl.popAt != null) ? Math.max(0, 1 - (now - sl.popAt) / 260) : 0;
+          var hover = !!(st.dragChip && !sl.filled && sl.item === st.dragChip.item &&
+            st.dragPos && st.dragPos.x >= sl.rect.x - 6 && st.dragPos.x <= sl.rect.x + sl.rect.w + 6 &&
+            st.dragPos.y >= sl.rect.y - 6 && st.dragPos.y <= sl.rect.y + sl.rect.h + 6);
+          Sc.drawSlotCard(ctx, sl.rect, sl.item, sl.icon, sl.filled, !_isMinimal(), pop, hover, sl.wrong ? sl.wrongIcon : null);
         }
         for (var jj = 0; jj < st.chips.length; jj++) Sc.drawChip(ctx, st.chips[jj]);
+        st.fx.fly = !!st.fly;
       } catch (e) { /* drawing never throws */ }
     }
     _startLoop(st, draw);
@@ -208207,6 +208518,8 @@ var WorldKitchenGame = (function () {
         if (!c) return;
         st.dragChip = c;
         c.lifted = true;
+        c.ret = null;
+        st.dragPos = p;
         st.dragDX = p.x - c.x;
         st.dragDY = p.y - c.y;
       } catch (err) { /* never throw */ }
@@ -208216,6 +208529,7 @@ var WorldKitchenGame = (function () {
         if (S.paused || !st.dragChip) return;
         if (e.preventDefault) e.preventDefault();
         var p = _playPoint(play, e);
+        st.dragPos = p;
         st.dragChip.x = p.x - st.dragDX;
         st.dragChip.y = p.y - st.dragDY;
       } catch (err) { /* never throw */ }
@@ -208224,9 +208538,10 @@ var WorldKitchenGame = (function () {
       try {
         var c = st.dragChip;
         st.dragChip = null;
+        st.dragPos = null;
         if (!c) return;
         c.lifted = false;
-        if (S.paused) { c.x = c.homeX; c.y = c.homeY; return; }
+        if (S.paused) { c.ret = { x: c.x, y: c.y, t0: _now() }; return; }
         var p = _playPoint(play, e);
         // The slot under the pointer, if any — match or not. A drop on
         // a slot is a COMMITTED answer (Dec 5, 2026): the right slot
@@ -208249,11 +208564,26 @@ var WorldKitchenGame = (function () {
         if (res === 'correct') {
           target.filled = true;
           target.fillOrder = st.placed;
+          target.fillAt = _now();
+          target.popAt = _now();
           c.placed = true;
           st.placed += 1;
           st.correct += 1;
           _sfx('chime');
           count.textContent = _countText('Placed', st.placed, st.total);
+          // Fly-in: the chip arcs from its drop point to its spot on
+          // the plate (screen -> world, ~350ms).
+          var fromW = _worldPoint(st, p.x, p.y);
+          var gIdx = 0;
+          for (var q = 0; q < st.slots.length; q++) {
+            if (st.slots[q] === target) break;
+            if (st.slots[q].filled && !st.slots[q].wrong) gIdx++;
+          }
+          var py = st.plateY + (gIdx - (st.placed - 1) / 2) * 34;
+          if (fromW && Sc && typeof Sc.easeOutCubic === 'function') {
+            st.fly = { icon: c.icon, fromX: fromW.x, fromY: fromW.y,
+              toX: st.plateX, toY: py, t0: _now() };
+          }
         } else if (res === 'wrong') {
           target.filled = true;
           target.wrong = true;
@@ -208268,8 +208598,7 @@ var WorldKitchenGame = (function () {
           count.textContent = _countText('Placed', st.placed, st.total);
         } else {
           _sfx('click');
-          c.x = c.homeX;
-          c.y = c.homeY;
+          c.ret = { x: c.x, y: c.y, t0: _now() };
         }
         if (st.placed >= st.total) {
           var E = _engine();
@@ -208286,9 +208615,9 @@ var WorldKitchenGame = (function () {
       try {
         if (st.dragChip) {
           st.dragChip.lifted = false;
-          st.dragChip.x = st.dragChip.homeX;
-          st.dragChip.y = st.dragChip.homeY;
+          st.dragChip.ret = { x: st.dragChip.x, y: st.dragChip.y, t0: _now() };
           st.dragChip = null;
+          st.dragPos = null;
         }
       } catch (err) { /* silent */ }
     });
@@ -208330,7 +208659,8 @@ var WorldKitchenGame = (function () {
       garnishDone: false, dragging: false,
       dishX: 500, dishY: 300, dishLift: 0,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      plateR: 150, trayX: 500, trayY: 565, trayW: 380, trayD: 120
+      plateR: 150, trayX: 500, trayY: 565, trayW: 380, trayD: 120,
+      parts: [], fx: {}
     };
     S.step = st;
     if (!scene) return;
@@ -208339,7 +208669,11 @@ var WorldKitchenGame = (function () {
       try {
         if (!ctx || !cam) return;
         Sc.drawCounter(ctx, cam, scene.w, scene.h, t);
-        Sc.drawTray(ctx, cam, st.trayX, st.trayY, st.trayW, st.trayD, 22);
+        // The tray glows gold while the dish hovers over it.
+        var overTray = !!(st.dragging &&
+          st.dishX >= st.trayX - st.trayW / 2 - 40 && st.dishX <= st.trayX + st.trayW / 2 + 40 &&
+          st.dishY >= st.trayY - st.trayD / 2 - 40 && st.dishY <= st.trayY + st.trayD / 2 + 40);
+        Sc.drawTray(ctx, cam, st.trayX, st.trayY, st.trayW, st.trayD, 22, { glow: overTray, t: t });
         Sc.drawHeroOnPlate(ctx, cam, st.heroImg, st.dishX, st.dishY, st.plateR, st.dishLift);
         for (var i = 0; i < st.spots.length; i++) {
           var sp = st.spots[i];
@@ -208347,6 +208681,11 @@ var WorldKitchenGame = (function () {
           Sc.drawGarnishRing(ctx, cam, sp.x, sp.y,
             _isMinimal() ? null : (i + 1), state, t);
         }
+        if (st.parts.length) {
+          st.parts = Sc.updateParticles(st.parts, dt);
+          Sc.drawParticles(ctx, cam, st.parts);
+        }
+        st.fx.trayGlow = overTray;
       } catch (e) { /* drawing never throws */ }
     }
     _startLoop(st, draw);
@@ -208366,6 +208705,14 @@ var WorldKitchenGame = (function () {
                 st.next += 1;
                 st.correct += 1;
                 _sfx('chime');
+                // Gold burst + sparkles on the garnished spot.
+                if (Sc && typeof Sc.makeBurst === 'function') {
+                  var gb = Sc.makeBurst(sp.x, sp.y, 30, '255,217,77', 8, { grav: 60, maxLife: 0.8 });
+                  for (var gi = 0; gi < gb.length; gi++) st.parts.push(gb[gi]);
+                }
+                if (Sc && typeof Sc.makeSparkle === 'function') {
+                  for (var gs = 0; gs < 3; gs++) st.parts.push(Sc.makeSparkle(sp.x, sp.y, 30));
+                }
               } else {
                 // Wrong answers are final (Dec 5, 2026): the tap
                 // consumes the garnish it was aimed at — that spot
@@ -208378,6 +208725,15 @@ var WorldKitchenGame = (function () {
                   ? 'Tapped a garnish spot out of order.'
                   : ('Tapped spot ' + (i + 1) + ' \u2014 spot ' + (st.next + 1) + ' was next.'));
                 _sfx('fail');
+                // Red puff + ring on a wrong spot.
+                if (Sc && typeof Sc.makeBurst === 'function') {
+                  var rb = Sc.makeBurst(sp.x, sp.y, 30, '220,38,38', 5, { grav: 120, maxLife: 0.6 });
+                  for (var ri2 = 0; ri2 < rb.length; ri2++) st.parts.push(rb[ri2]);
+                }
+                if (Sc && typeof Sc.makeRing === 'function') {
+                  var rr2 = Sc.makeRing(sp.x, sp.y, 30, '220,38,38', 46);
+                  if (rr2) st.parts.push(rr2);
+                }
                 st.next += 1;
               }
               if (st.next < st.total) {
@@ -208421,6 +208777,11 @@ var WorldKitchenGame = (function () {
           st.dishY >= st.trayY - st.trayD / 2 && st.dishY <= st.trayY + st.trayD / 2);
         if (inTray) {
           _sfx('chime');
+          // Gold celebration burst as the dish lands on the tray.
+          if (Sc && typeof Sc.makeBurst === 'function') {
+            var db = Sc.makeBurst(st.dishX, st.dishY, 40, '255,217,77', 12, { grav: 60, maxLife: 0.9 });
+            for (var di = 0; di < db.length; di++) st.parts.push(db[di]);
+          }
           var E = _engine();
           var score = (E && typeof E.scoreServe === 'function') ? E.scoreServe(st.correct, st.total, st.wrong) : 100;
           var idx = _currentStepIndex();
@@ -208528,6 +208889,32 @@ var WorldKitchenGame = (function () {
         var b = sp(st.trayX + st.trayW / 2, st.trayY + st.trayD / 2, 0);
         if (a && b) out.trayRect = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
       }
+      // Live effect state for the browser proof: how many particles are
+      // on screen right now + the step's effect flags (slash, fly, glow,
+      // stir speed). Computed SYNCHRONOUSLY from the step state — NOT
+      // from st.fx, which is only published by the draw loop and can lag
+      // by whole seconds when rAF is starved (proof runs share the VM
+      // with sibling jobs). A read taken in the same JS task as the
+      // action sees the true state; a read one round-trip later may see
+      // an expired slash/ring/fly.
+      out.particles = (st.parts && st.parts.length) || 0;
+      var fx = {};
+      if (st.kind === 'chop') {
+        fx.slash = !!st.slash;
+      } else if (st.kind === 'assemble') {
+        fx.fly = !!st.fly;
+      } else if (st.kind === 'stir') {
+        var nowMs = _now(), winSum = 0;
+        var log = st.angleLog || [];
+        while (log.length && nowMs - log[0].at > 800) log.shift();
+        for (var li = 0; li < log.length; li++) winSum += log[li].d;
+        fx.stirSpeed = Math.min(1, winSum / Math.PI);
+      } else if (st.kind === 'serve') {
+        fx.trayGlow = !!(st.dragging &&
+          st.dishX >= st.trayX - st.trayW / 2 - 40 && st.dishX <= st.trayX + st.trayW / 2 + 40 &&
+          st.dishY >= st.trayY - st.trayD / 2 - 40 && st.dishY <= st.trayY + st.trayD / 2 + 40);
+      }
+      out.fx = fx;
       return out;
     } catch (e) { return null; }
   }
