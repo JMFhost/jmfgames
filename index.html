@@ -37667,7 +37667,7 @@ var BZSettings = (function () {
       'out. Three drops through and the village burns down. Pick from ' +
       'six mages, fight off attacking monsters as well as the fire ' +
       'rain, and a rare golden drop turns into a cleansing rain that ' +
-      'clears the whole sky. Seven difficulty levels from Baby to ' +
+      'clears the whole sky. Eight difficulty levels from Toddler to ' +
       'Super Hard, all free from the start.'));
     body.appendChild(_el('p', 'bz-about-text',
       'Virtual Pet is a colorful digital pet game built for touch. ' +
@@ -166003,6 +166003,18 @@ var EMData = (function () {
      ~13s, Super Hard ~12s at level 1 — enough to solve even a
      4-digit answer. */
   var GRADES = {
+    toddler: {
+      id: 'toddler', name: 'Toddler', short: 'Toddler',
+      ops: ['+', '-'],
+      fallSpeed: 0.010, spawnMs: 7000,
+      desc: 'Plus & minus up to 10. The embers float down very, very slowly.',
+      gen: {
+        '+': { aMin: 0, aMax: 10, bMin: 0, bMax: 10, sumMax: 10 },
+        '-': { aMin: 1, aMax: 10 }
+      },
+      monsterSpeedMult: 0.5,
+      monsterFirstMs: 30000
+    },
     baby: {
       id: 'baby', name: 'Baby', short: 'Baby',
       ops: ['+', '-'],
@@ -166073,7 +166085,7 @@ var EMData = (function () {
       }
     }
   };
-  var GRADE_IDS = ['baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
+  var GRADE_IDS = ['toddler', 'baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
 
   /* Monsters (Nov 26, 2026) — a SECOND threat beside the fire drops.
      Enemy creatures approach the village along the ground (walkers)
@@ -166368,6 +166380,20 @@ var EMData = (function () {
     return ms < 900 ? 900 : ms;
   }
 
+  /* Toddler monsters walk at half speed and arrive later (Dec 5,
+     2026): the grade entry carries monsterSpeedMult / monsterFirstMs;
+     every other grade falls back to 1x and the global first-spawn
+     time, so no other grade's pacing changes. */
+  function monsterSpeedMultFor(gradeId) {
+    var d = gradeById(gradeId);
+    return (d && typeof d.monsterSpeedMult === 'number') ? d.monsterSpeedMult : 1;
+  }
+
+  function monsterFirstMsFor(gradeId) {
+    var d = gradeById(gradeId);
+    return (d && typeof d.monsterFirstMs === 'number') ? d.monsterFirstMs : MONSTER_FIRST_SPAWN_MS;
+  }
+
   /* Points for one correct solve: base x level + combo bonus.
      combo is the streak AFTER this solve (1 on the first solve of a
      streak, so the first solve earns no combo bonus). */
@@ -166416,6 +166442,8 @@ var EMData = (function () {
     speedMultForLevel: speedMultForLevel,
     fallSpeedFor: fallSpeedFor,
     spawnMsFor: spawnMsFor,
+    monsterSpeedMultFor: monsterSpeedMultFor,
+    monsterFirstMsFor: monsterFirstMsFor,
     scoreForSolve: scoreForSolve
   };
   return api;
@@ -166477,6 +166505,7 @@ var EMEngine = (function () {
   if (!D) {
     D = {
       GRADES: {
+        toddler: { id: 'toddler', ops: ['+', '-'], fallSpeed: 0.010, spawnMs: 7000, gen: { '+': { aMin: 0, aMax: 10, bMin: 0, bMax: 10, sumMax: 10 }, '-': { aMin: 1, aMax: 10 } }, monsterSpeedMult: 0.5, monsterFirstMs: 30000 },
         baby: { id: 'baby', ops: ['+', '-'], fallSpeed: 0.020, spawnMs: 4500, gen: { '+': { aMin: 0, aMax: 20, bMin: 0, bMax: 20, sumMax: 20 }, '-': { aMin: 1, aMax: 20 } } },
         kinder: { id: 'kinder', ops: ['+'], fallSpeed: 0.045, spawnMs: 3000, gen: { '+': { aMin: 0, aMax: 20, bMin: 0, bMax: 20, sumMax: 20 } } },
         first: { id: 'first', ops: ['+', '-'], fallSpeed: 0.05, spawnMs: 2800, gen: { '+': { aMin: 0, aMax: 100, bMin: 0, bMax: 100, sumMax: 100 }, '-': { aMin: 1, aMax: 100 } } },
@@ -166507,6 +166536,8 @@ var EMEngine = (function () {
     D.speedMultForLevel = function (l) { var m = 1 + 0.12 * Math.max(0, (l || 1) - 1); return m > 2.2 ? 2.2 : m; };
     D.fallSpeedFor = function (id, l) { return D.gradeById(id).fallSpeed * D.speedMultForLevel(l); };
     D.spawnMsFor = function (id, l) { var ms = D.gradeById(id).spawnMs / D.speedMultForLevel(l); return ms < 900 ? 900 : ms; };
+    D.monsterSpeedMultFor = function (id) { var g = D.gradeById(id); return (g && typeof g.monsterSpeedMult === 'number') ? g.monsterSpeedMult : 1; };
+    D.monsterFirstMsFor = function (id) { var g = D.gradeById(id); return (g && typeof g.monsterFirstMs === 'number') ? g.monsterFirstMs : (D.MONSTER_FIRST_SPAWN_MS || 20000); };
     D.scoreForSolve = function (level, combo) { return 10 * Math.max(1, level || 1) + 2 * (Math.max(1, combo || 1) - 1); };
   }
 
@@ -166603,7 +166634,7 @@ var EMEngine = (function () {
       targetKind: 'drop',
       monsters: [],
       nextMonsterId: 1,
-      monsterInMs: D.MONSTER_FIRST_SPAWN_MS || 20000,
+      monsterInMs: _monsterFirstMs(grade),
       spawnInMs: 0,
       score: 0,
       best: (typeof opts.best === 'number' && isFinite(opts.best)) ? Math.max(0, Math.floor(opts.best)) : 0,
@@ -166622,6 +166653,21 @@ var EMEngine = (function () {
     var lv = D.levelForSolved(s.solved);
     if (lv !== s.level) s.level = lv;
     return s.level;
+  }
+
+  /* Per-grade monster pacing (Dec 5, 2026 — Toddler): the grade's
+     own multiplier / first-arrival, with the global defaults when
+     the data module does not provide the helpers (fallback D). */
+  function _monsterSpeedMult(gradeId) {
+    if (D && typeof D.monsterSpeedMultFor === 'function') return D.monsterSpeedMultFor(gradeId);
+    var g = D ? D.gradeById(gradeId) : null;
+    return (g && typeof g.monsterSpeedMult === 'number') ? g.monsterSpeedMult : 1;
+  }
+
+  function _monsterFirstMs(gradeId) {
+    if (D && typeof D.monsterFirstMsFor === 'function') return D.monsterFirstMsFor(gradeId);
+    var g = D ? D.gradeById(gradeId) : null;
+    return (g && typeof g.monsterFirstMs === 'number') ? g.monsterFirstMs : ((D && D.MONSTER_FIRST_SPAWN_MS) || 20000);
   }
 
   function _spawnDrop(s, forceGolden) {
@@ -166745,7 +166791,7 @@ var EMEngine = (function () {
     s.targetKind = 'drop';
     s.monsters = [];
     s.nextMonsterId = 1;
-    s.monsterInMs = D.MONSTER_FIRST_SPAWN_MS || 20000;
+    s.monsterInMs = _monsterFirstMs(s.grade);
     s.spawnInMs = 0;
     s.score = 0;
     s.solved = 0;
@@ -166925,13 +166971,14 @@ var EMEngine = (function () {
     /* Monsters walk/fly toward the village. A monster that reaches
        the village burns a house — one miss, like a drop through.
        Monster speed ramps with level too, but capped at 1.5x so the
-       slowest monster still gives ~25s to answer. */
+       slowest monster still gives ~25s to answer. The grade's own
+       multiplier applies on top (Toddler: 0.5x, Dec 5, 2026). */
     var mMult = D.speedMultForLevel(_level(s));
     if (mMult > 1.5) mMult = 1.5;
     for (i = s.monsters.length - 1; i >= 0; i--) {
       var mon = s.monsters[i];
       if (mon.state !== 'approaching') continue;
-      mon.x += mon.dir * mon.speed * mMult * dtS;
+      mon.x += mon.dir * mon.speed * mMult * _monsterSpeedMult(s.grade) * dtS;
       if (Math.abs(mon.x - 0.5) <= (D.MONSTER_ARRIVE_DIST || 0.07)) {
         s.monsters.splice(i, 1);
         s.misses += 1;
@@ -167086,7 +167133,7 @@ var EMSave = (function () {
 
   var SAVE_KEY = 'jmf-embermath-save-v1';
 
-  var GRADE_IDS = ['baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
+  var GRADE_IDS = ['toddler', 'baby', 'kinder', 'first', 'second', 'third', 'fourth', 'fifth'];
   var MAGE_IDS = ['male', 'female', 'kael', 'rowan', 'lyra', 'mira'];
   var THEME_IDS = ['night', 'storm', 'dawn', 'festival', 'dusk', 'frost', 'autumn', 'meadow', 'midnight', 'volcano'];
   var DIFFICULTY_TO_GRADE = { easy: 'first', medium: 'third', hard: 'fifth' };
@@ -167715,6 +167762,7 @@ var EmberMathGame = (function () {
         '<div class="em-mage-line">Mage: <b id="emMenuMage">—</b> <button type="button" class="em-link-btn em-change-mage" id="emChangeMageBtn">Change mage</button></div>' +
         '<div class="em-grade-label">Difficulty</div>' +
         '<div class="em-grade-row" id="emGradeRow" role="group" aria-label="Difficulty">' +
+          '<button type="button" class="em-grade-btn" data-grade="toddler">Toddler</button>' +
           '<button type="button" class="em-grade-btn" data-grade="baby">Baby</button>' +
           '<button type="button" class="em-grade-btn" data-grade="kinder">Very Easy</button>' +
           '<button type="button" class="em-grade-btn" data-grade="first">Easy</button>' +
@@ -167746,7 +167794,7 @@ var EmberMathGame = (function () {
           '<p>A drop that reaches the village sets a house on fire. Three burning houses and the village burns down — game over.</p>' +
           '<p>Monsters attack too: ember imps scuttle in, cinder bats swoop overhead, magma brutes stomp toward the houses. Tap a monster to aim at it and solve its math problem — your mage walks over and blasts it. A monster that reaches the village burns a house, just like a drop.</p>' +
           '<p>A rare golden drop turns into a cleansing rain that clears the whole sky when you solve it. Every 5 solves the fire rain falls faster and you level up.</p>' +
-          '<p>Pick your difficulty on the menu — Baby through Super Hard. Your mage walks the village front and hurries toward the drop or monster you aim at, so the spell comes from where she stands.</p>' +
+          '<p>Pick your difficulty on the menu — Toddler through Super Hard. Your mage walks the village front and hurries toward the drop or monster you aim at, so the spell comes from where she stands.</p>' +
         '</div>' +
         '<button type="button" class="em-link-btn em-delete-btn" id="emDeleteBtn">Delete save</button>' +
         '<p class="em-delete-note" id="emDeleteNote" hidden>Tap again to erase your best score, stats and mage.</p>' +
@@ -167889,7 +167937,7 @@ var EmberMathGame = (function () {
     /* The save module migrates legacy Easy/Medium/Hard records to
        grades on load; here we only accept a valid grade id. */
     if (typeof stats.grade === 'string' &&
-        (stats.grade === 'baby' || stats.grade === 'kinder' || stats.grade === 'first' || stats.grade === 'second' ||
+        (stats.grade === 'toddler' || stats.grade === 'baby' || stats.grade === 'kinder' || stats.grade === 'first' || stats.grade === 'second' ||
          stats.grade === 'third' || stats.grade === 'fourth' || stats.grade === 'fifth')) {
       grade = stats.grade;
     } else if (typeof stats.difficulty === 'string') {
@@ -168918,7 +168966,7 @@ var EmberMathGame = (function () {
 
   function _setGrade(id) {
     try {
-      if (id !== 'baby' && id !== 'kinder' && id !== 'first' && id !== 'second' &&
+      if (id !== 'toddler' && id !== 'baby' && id !== 'kinder' && id !== 'first' && id !== 'second' &&
           id !== 'third' && id !== 'fourth' && id !== 'fifth') return;
       grade = id;
       try {
