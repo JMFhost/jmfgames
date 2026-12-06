@@ -22658,12 +22658,137 @@ button.mr-setup-preview:focus-visible {
   color: #e9d5ff;
 }
 
+/* ---------- story mode ---------- */
+#app-ob .ob-sec-head {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fbbf24;
+  text-align: center;
+  margin-top: 4px;
+}
+#app-ob .ob-story-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c4b5fd;
+  text-align: center;
+}
+#app-ob .ob-ov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+#app-ob .ob-ov-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  border: 2px solid #4c2a85;
+  background: #241a3e;
+  color: #e9d5ff;
+  cursor: pointer;
+  min-width: 0;
+}
+#app-ob .ob-ov-card.ob-on {
+  border-color: #fbbf24;
+  background: #3b2a63;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+}
+#app-ob .ob-ov-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #7c3aed;
+  background: #17102a;
+}
+#app-ob .ob-ov-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+#app-ob .ob-ov-type {
+  font-size: 11px;
+  color: #c4b5fd;
+  line-height: 1.1;
+  text-align: center;
+}
+#app-ob .ob-ov-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #d8b4fe;
+  text-align: center;
+  min-height: 15px;
+}
+#app-ob .ob-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#app-ob .ob-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid #4c2a85;
+  background: #241a3e;
+  color: #e9d5ff;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+#app-ob .ob-stage-row.ob-cleared { border-color: #22c55e; }
+#app-ob .ob-stage-row.ob-locked { opacity: 0.55; cursor: default; }
+#app-ob .ob-stage-num {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#app-ob .ob-stage-mid { flex: 1 1 auto; min-width: 0; }
+#app-ob .ob-stage-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+#app-ob .ob-stage-force {
+  font-size: 11px;
+  color: #c4b5fd;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app-ob .ob-stage-state {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+#app-ob .ob-story-prog {
+  font-size: 12px;
+  color: #a78bfa;
+  text-align: center;
+  min-height: 15px;
+}
+
 /* ---------- short screens ---------- */
 @media (max-height: 640px) {
   #app-ob .ob-menu-art { max-height: 120px; }
   #app-ob .ob-troop-img { width: 36px; height: 36px; }
   #app-ob .ob-field-wrap { min-height: 150px; }
   #app-ob .ob-bigbtn { min-height: 42px; }
+  #app-ob .ob-ov-img { width: 36px; height: 36px; }
 }
 @media (max-height: 600px) {
   #app-ob .ob-menu-art { max-height: 96px; }
@@ -37275,7 +37400,10 @@ var BZSettings = (function () {
       'Knights, Mages, Champions and Heroes, and destroy the Radiant ' +
       'Castle before your Dark Castle falls. Your Void Lightning strikes ' +
       'every 12 seconds and the Saint answers with a Holy Sunbeam. Three ' +
-      'difficulties — Easy, Normal, and Hard — change only the Saint.'));
+      'difficulties — Easy, Normal, and Hard — change only the Saint. ' +
+      'Story Mode lets you pick one of 10 Overlords, each with its own ' +
+      'monsters and strike, and conquer 10 named Saints one castle at a ' +
+      'time — each Saint commands a different army on a different battlefield.'));
     body.appendChild(_el('p', 'bz-about-text',
       '8 Ball Pool is real pool on a real table, built for touch. Break, ' +
       'take solids or stripes by the first ball you pocket, and clear ' +
@@ -186727,6 +186855,282 @@ var OverlordData = (function () {
     return 'portrait-' + pairId;
   }
 
+  // --- Story Mode (Dec 5, 2026) -----------------------------------------
+  // Roles: the 4 pair ids double as role keys (beast = fast melee,
+  // gorgon = ranged, demon = heavy, devil = long-range glass cannon).
+  // Every roster — Overlord or Saint — fills the same 4 roles, so the
+  // engine counter map and AI keep working. Player troops always use
+  // the base pair stats (fairness). Saint troops use base stats x
+  // stage scale x their Saint's role tweak.
+  var ROLES = ['beast', 'gorgon', 'demon', 'devil'];
+
+  // The 10 Overlords (player). Jesse named the first 4 types; the
+  // other 6 are the coordinator's picks — Jesse may rename/veto any.
+  // Strike DPS is balanced around the v1 80 dmg / 12s (6.67/s);
+  // tempo differs. Spirits trade a little DPS for +25 mana per strike.
+  var OVERLORDS = [
+    { id: 'beasts', name: 'Ghorak', title: 'the Beastlord', type: 'Beasts',
+      desc: 'Commands wild beasts. Strikes often, lighter blows.',
+      strike: { name: 'Savage Stampede', damage: 60, interval: 9, manaGain: 0 },
+      troops: {
+        beast: { name: 'Dire Wolf', art: 'ov-beasts-a' },
+        gorgon: { name: 'Venomspitter Serpent', art: 'ov-beasts-b' },
+        demon: { name: 'Ironhide Bear', art: 'ov-beasts-c' },
+        devil: { name: 'Thunder Roc', art: 'ov-beasts-d' } } },
+    { id: 'mythical', name: 'Sylvaris', title: 'the Mythkeeper', type: 'Mythical creatures',
+      desc: 'Commands legendary creatures. The balanced overlord.',
+      strike: { name: 'Starfall', damage: 80, interval: 12, manaGain: 0 },
+      troops: {
+        beast: { name: 'Hippogriff', art: 'ov-mythical-a' },
+        gorgon: { name: 'Phoenix', art: 'ov-mythical-b' },
+        demon: { name: 'Minotaur', art: 'ov-mythical-c' },
+        devil: { name: 'Storm Dragon', art: 'ov-mythical-d' } } },
+    { id: 'demons', name: 'Malachar', title: 'the Hellking', type: 'Demons & devils',
+      desc: 'Commands hellfire. Rare, devastating strikes.',
+      strike: { name: 'Hellfire Rain', damage: 110, interval: 16, manaGain: 0 },
+      troops: {
+        beast: { name: 'Hellhound', art: 'ov-demons-a' },
+        gorgon: { name: 'Cackling Imp', art: 'ov-demons-b' },
+        demon: { name: 'Pit Fiend', art: 'ov-demons-c' },
+        devil: { name: 'Doombringer', art: 'ov-demons-d' } } },
+    { id: 'spirits', name: 'Morwen', title: 'the Pale Queen', type: 'Spirits & ghosts',
+      desc: 'Commands the dead. Every strike feeds her mana.',
+      strike: { name: 'Soul Drain', damage: 70, interval: 12, manaGain: 25 },
+      troops: {
+        beast: { name: 'Spectral Wolf', art: 'ov-spirits-a' },
+        gorgon: { name: 'Banshee', art: 'ov-spirits-b' },
+        demon: { name: 'Grave Guardian', art: 'ov-spirits-c' },
+        devil: { name: 'Soul Reaper', art: 'ov-spirits-d' } } },
+    { id: 'undead', name: 'Vorgath', title: 'the Bone King', type: 'Undead',
+      desc: 'Commands the risen dead. Cold, relentless pressure.',
+      strike: { name: 'Grave Chill', damage: 70, interval: 10, manaGain: 0 },
+      troops: {
+        beast: { name: 'Ghoul', art: 'ov-undead-a' },
+        gorgon: { name: 'Skeleton Archer', art: 'ov-undead-b' },
+        demon: { name: 'Flesh Golem', art: 'ov-undead-c' },
+        devil: { name: 'Lich', art: 'ov-undead-d' } } },
+    { id: 'elementals', name: 'Pyra', title: 'the Stormforge', type: 'Elementals',
+      desc: 'Commands fire, storm and stone. Heavy strikes.',
+      strike: { name: 'Elemental Surge', damage: 90, interval: 13, manaGain: 0 },
+      troops: {
+        beast: { name: 'Ember Stalker', art: 'ov-elementals-a' },
+        gorgon: { name: 'Gale Elemental', art: 'ov-elementals-b' },
+        demon: { name: 'Magma Brute', art: 'ov-elementals-c' },
+        devil: { name: 'Stormcaller', art: 'ov-elementals-d' } } },
+    { id: 'swarm', name: 'Vex', title: 'the Hive Mother', type: 'Insect swarm',
+      desc: 'Commands the hive. Constant stinging strikes.',
+      strike: { name: 'Hive Storm', damage: 45, interval: 7, manaGain: 0 },
+      troops: {
+        beast: { name: 'Razor Ant', art: 'ov-swarm-a' },
+        gorgon: { name: 'Acid Spitter', art: 'ov-swarm-b' },
+        demon: { name: 'Titan Beetle', art: 'ov-swarm-c' },
+        devil: { name: 'Dread Moth', art: 'ov-swarm-d' } } },
+    { id: 'nature', name: 'Thornia', title: 'the Greenwarden', type: 'Plant & nature',
+      desc: 'Commands thorn and root. Steady, grinding strikes.',
+      strike: { name: 'Thorn Barrage', damage: 75, interval: 11, manaGain: 0 },
+      troops: {
+        beast: { name: 'Briar Wolf', art: 'ov-nature-a' },
+        gorgon: { name: 'Sporewitch', art: 'ov-nature-b' },
+        demon: { name: 'Oakheart Treant', art: 'ov-nature-c' },
+        devil: { name: 'Stormbloom', art: 'ov-nature-d' } } },
+    { id: 'deep', name: 'Nerissa', title: 'the Tide Queen', type: 'Sea & deep',
+      desc: 'Commands tide and abyss. Crushing strikes.',
+      strike: { name: 'Tidal Crush', damage: 100, interval: 15, manaGain: 0 },
+      troops: {
+        beast: { name: 'Reef Shark', art: 'ov-deep-a' },
+        gorgon: { name: 'Tide Siren', art: 'ov-deep-b' },
+        demon: { name: 'Leviathan Spawn', art: 'ov-deep-c' },
+        devil: { name: 'Abyssal Kraken', art: 'ov-deep-d' } } },
+    { id: 'constructs', name: 'Ferrum', title: 'the Ironfather', type: 'Constructs',
+      desc: 'Commands iron and siege. The slowest, heaviest strikes.',
+      strike: { name: 'Siege Salvo', damage: 120, interval: 18, manaGain: 0 },
+      troops: {
+        beast: { name: 'Clockwork Hound', art: 'ov-constructs-a' },
+        gorgon: { name: 'Bolt Sniper', art: 'ov-constructs-b' },
+        demon: { name: 'Siege Golem', art: 'ov-constructs-c' },
+        devil: { name: 'Arc Cannon', art: 'ov-constructs-d' } } }
+  ];
+
+  // The 10 Saints (one per stage, harder than the last). Each Saint
+  // commands a DIFFERENT enemy force type — different names, different
+  // portraits, and a per-Saint role tweak (hp/dmg/range/speed
+  // multipliers on that role, Saint side only) on top of the stage
+  // scale, so each Saint plays differently — not the same troops
+  // with bigger numbers. Battlefield: a genuinely different place
+  // per stage (terrain, castle design, ambience), never a palette swap.
+  var SAINTS = [
+    { stage: 1, id: 'aurelia', name: 'Aurelia', title: 'the Dawnkeeper',
+      force: 'Holy Knights & Paladins', strikeName: 'Dawn Ray',
+      desc: 'A gentle dawn — the easiest castle to take.',
+      battlefield: 'Golden cathedral steps at sunrise, dawn meadow',
+      troops: {
+        beast: { name: 'Squire', art: 'st-aurelia-a' },
+        gorgon: { name: 'Battle Cleric', art: 'st-aurelia-b' },
+        demon: { name: 'Paladin', art: 'st-aurelia-c', hp: 1.15 },
+        devil: { name: 'Grand Templar', art: 'st-aurelia-d' } } },
+    { stage: 2, id: 'balthazar', name: 'Balthazar', title: 'the Skywarden',
+      force: 'Angels', strikeName: "Heaven's Lance",
+      desc: 'The sky itself defends him.',
+      battlefield: 'Floating sky citadel among clouds',
+      troops: {
+        beast: { name: 'Cherub', art: 'st-balthazar-a' },
+        gorgon: { name: 'Angel Archer', art: 'st-balthazar-b' },
+        demon: { name: 'Seraphim Guardian', art: 'st-balthazar-c' },
+        devil: { name: 'Archangel', art: 'st-balthazar-d', range: 1.1 } } },
+    { stage: 3, id: 'caspian', name: 'Caspian', title: 'the Stonefather',
+      force: 'Golems & Constructs', strikeName: 'Avalanche Verdict',
+      desc: 'His walls are alive — and they hit back.',
+      battlefield: 'Mountain monastery, stone quarry cathedral',
+      troops: {
+        beast: { name: 'Gargoyle', art: 'st-caspian-a' },
+        gorgon: { name: 'Stone Slinger', art: 'st-caspian-b' },
+        demon: { name: 'Cathedral Golem', art: 'st-caspian-c', hp: 1.12, speed: 0.9 },
+        devil: { name: 'Colossus', art: 'st-caspian-d' } } },
+    { stage: 4, id: 'delphine', name: 'Delphine', title: 'the Wildmother',
+      force: 'Sacred Beasts', strikeName: "Grove's Judgment",
+      desc: 'The grove fights for her.',
+      battlefield: 'Enchanted forest glade, sacred grove',
+      troops: {
+        beast: { name: 'Sacred Hound', art: 'st-delphine-a' },
+        gorgon: { name: 'Unicorn', art: 'st-delphine-b', speed: 1.15 },
+        demon: { name: 'Griffin', art: 'st-delphine-c' },
+        devil: { name: 'Starlight Kirin', art: 'st-delphine-d' } } },
+    { stage: 5, id: 'emeric', name: 'Emeric', title: 'the Tidecaller',
+      force: 'Sea & Storm', strikeName: 'Storm Verdict',
+      desc: 'The tide answers his call.',
+      battlefield: 'Stormy coastline, cliffside shrine',
+      troops: {
+        beast: { name: 'Wave Runner', art: 'st-emeric-a' },
+        gorgon: { name: 'Storm Priest', art: 'st-emeric-b' },
+        demon: { name: 'Tide Leviathan', art: 'st-emeric-c', dmg: 1.1 },
+        devil: { name: 'Tempest Oracle', art: 'st-emeric-d' } } },
+    { stage: 6, id: 'fenella', name: 'Fenella', title: 'the Thornqueen',
+      force: 'Nature & Fae', strikeName: 'Thornlight',
+      desc: 'Twilight bends to her will.',
+      battlefield: 'Twilight faerie garden',
+      troops: {
+        beast: { name: 'Pixie Blade', art: 'st-fenella-a' },
+        gorgon: { name: 'Fae Archer', art: 'st-fenella-b' },
+        demon: { name: 'Thorn Treant', art: 'st-fenella-c' },
+        devil: { name: 'Moonmoth', art: 'st-fenella-d', range: 1.15 } } },
+    { stage: 7, id: 'gareth', name: 'Gareth', title: 'the Ironmarshal',
+      force: 'Warforged Legion', strikeName: 'Iron Judgment',
+      desc: 'An army that never tires.',
+      battlefield: 'Iron fortress foundry',
+      troops: {
+        beast: { name: 'Steel Mastiff', art: 'st-gareth-a' },
+        gorgon: { name: 'Crossbow Legionary', art: 'st-gareth-b' },
+        demon: { name: 'Siege Engine', art: 'st-gareth-c', hp: 1.1 },
+        devil: { name: 'Grand Ballista', art: 'st-gareth-d', dmg: 1.05 } } },
+    { stage: 8, id: 'helena', name: 'Helena', title: 'the Lightbringer',
+      force: 'Radiant Clergy', strikeName: 'Blinding Dawn',
+      desc: 'Her light burns the dark.',
+      battlefield: 'Radiant cathedral plaza, sunlit marble',
+      troops: {
+        beast: { name: 'Acolyte Blade', art: 'st-helena-a' },
+        gorgon: { name: 'Light Mage', art: 'st-helena-b', dmg: 1.1 },
+        demon: { name: 'Inquisitor', art: 'st-helena-c' },
+        devil: { name: 'High Exarch', art: 'st-helena-d' } } },
+    { stage: 9, id: 'ivo', name: 'Ivo', title: 'the Frostking',
+      force: 'Winter Court', strikeName: "Winter's Verdict",
+      desc: 'Winter itself is his army.',
+      battlefield: 'Frozen tundra, ice palace',
+      troops: {
+        beast: { name: 'Frost Wolf', art: 'st-ivo-a' },
+        gorgon: { name: 'Snow Witch', art: 'st-ivo-b' },
+        demon: { name: 'Ice Giant', art: 'st-ivo-c', hp: 1.1 },
+        devil: { name: 'Blizzard Herald', art: 'st-ivo-d' } } },
+    { stage: 10, id: 'morvain', name: 'Morvain', title: 'the Final Dawn',
+      force: 'Celestial Host', strikeName: 'Final Dawn',
+      desc: 'The last castle. The hardest Saint. Break him and the world is yours.',
+      battlefield: 'Celestial throne, dawn sky temple',
+      troops: {
+        beast: { name: 'Dawnblade', art: 'st-morvain-a' },
+        gorgon: { name: 'Star Priest', art: 'st-morvain-b' },
+        demon: { name: 'Solar Titan', art: 'st-morvain-c', hp: 1.1, dmg: 1.1 },
+        devil: { name: 'Celestial Dragon', art: 'st-morvain-d' } } }
+  ];
+
+  var OVERLORD_BY_ID = {};
+  OVERLORDS.forEach(function (o) { OVERLORD_BY_ID[o.id] = o; });
+  var SAINT_BY_STAGE = {};
+  SAINTS.forEach(function (s) { SAINT_BY_STAGE[s.stage] = s; });
+
+  function overlordById(id) { return OVERLORD_BY_ID[id] || OVERLORDS[0]; }
+  function saintByStage(n) { return SAINT_BY_STAGE[n] || null; }
+
+  // Stage difficulty profile — shaped like a DIFFICULTIES entry so
+  // the engine AI reads it unchanged. Stage 1 == Easy quick play.
+  // Scaling stays conservative (the v1 knife-edge: strike 80 is the
+  // tuned value, and the castle is 3000 for ~3-min sieges): the Saint
+  // out-scales the player gently, so later stages are hard fights,
+  // never 60-second routs.
+  function stageDifficulty(n) {
+    n = Math.max(1, Math.min(10, (n | 0) || 1));
+    return {
+      id: 'stage' + n, name: 'Stage ' + n,
+      saintMana: 6.0 + 0.3 * (n - 1),
+      tick: Math.max(0.25, 1.2 - 0.08 * (n - 1)),
+      summonDelay: Math.max(0.15, 1.0 - 0.07 * (n - 1)),
+      counterLanes: n <= 4 ? 1 : (n <= 7 ? 2 : 3),
+      optimalPick: 0.5 + 0.03 * (n - 1),
+      offenseMana: 140 - 3 * (n - 1),
+      anticipate: n >= 9,
+      saveForHero: n >= 4, saveHpPct: 0.6,
+      punishIdle: n >= 10, punishIdleAfter: 8,
+      desc: 'Stage ' + n + ' — ' + (SAINT_BY_STAGE[n] ? SAINT_BY_STAGE[n].name : '')
+    };
+  }
+
+  // Stage scaling for the Saint's side (troop stats + castle + strike).
+  function stageScale(n) {
+    n = Math.max(1, Math.min(10, (n | 0) || 1));
+    return {
+      hpMul: 1 + 0.02 * (n - 1),
+      dmgMul: 1 + 0.015 * (n - 1),
+      castleHp: 3000 + 80 * (n - 1),
+      strikeDamage: 80 + 1 * (n - 1)
+    };
+  }
+
+  // Roster rows for the troop bar: [{pair, name, art, cost, cooldown}].
+  function rosterForOverlord(id) {
+    var o = overlordById(id);
+    return PAIRS.map(function (p) {
+      var t = o.troops[p.id] || {};
+      return { pair: p.id, name: t.name || p.name, art: t.art || ('portrait-' + p.id),
+        cost: p.cost, cooldown: p.cooldown };
+    });
+  }
+  function rosterForSaint(stage) {
+    var s = saintByStage(stage);
+    if (!s) return null;
+    return PAIRS.map(function (p) {
+      var t = s.troops[p.id] || {};
+      return { pair: p.id, name: t.name || p.saintName, art: t.art || ('portrait-' + p.saintName.toLowerCase()),
+        cost: p.cost, cooldown: p.cooldown };
+    });
+  }
+
+  // Story art manifest entries (under assets/overlords-bastion/story/).
+  OVERLORDS.forEach(function (o) {
+    OB_ART['ov-' + o.id] = 'assets/overlords-bastion/story/ov-' + o.id + '.webp';
+    PAIRS.forEach(function (p) {
+      var t = o.troops[p.id];
+      if (t && t.art) OB_ART[t.art] = 'assets/overlords-bastion/story/' + t.art + '.webp';
+    });
+  });
+  SAINTS.forEach(function (s) {
+    OB_ART['st-' + s.id] = 'assets/overlords-bastion/story/st-' + s.id + '.webp';
+    PAIRS.forEach(function (p) {
+      var t = s.troops[p.id];
+      if (t && t.art) OB_ART[t.art] = 'assets/overlords-bastion/story/' + t.art + '.webp';
+    });
+  });
+  for (var _sn = 1; _sn <= 10; _sn++) {
+    OB_ART['bg-stage-' + _sn] = 'assets/overlords-bastion/story/bg-stage-' + _sn + '.webp';
+  }
+
   function _clone(o) {
     try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; }
   }
@@ -186743,6 +187147,15 @@ var OverlordData = (function () {
     DIFFICULTY_IDS: DIFFICULTY_IDS,
     OB_ART: OB_ART,
     portraitFor: portraitFor,
+    ROLES: ROLES,
+    OVERLORDS: OVERLORDS,
+    SAINTS: SAINTS,
+    overlordById: overlordById,
+    saintByStage: saintByStage,
+    stageDifficulty: stageDifficulty,
+    stageScale: stageScale,
+    rosterForOverlord: rosterForOverlord,
+    rosterForSaint: rosterForSaint,
     clone: _clone
   };
 
@@ -186799,13 +187212,36 @@ var OverlordEngine = (function () {
   function createGame(opts) {
     var D = _data();
     opts = opts || {};
+    // Story mode: opts.stage (1..10) derives the Saint difficulty
+    // profile + scaling from the stage; opts.overlord picks the player
+    // strike. Quick play (no stage) keeps the v1 behaviour exactly:
+    // opts.difficulty, the v1 STRIKE, castle 3000 both sides.
+    var stage = (typeof opts.stage === 'number' && opts.stage >= 1 && opts.stage <= 10)
+      ? (opts.stage | 0) : 0;
+    var overlordId = (typeof opts.overlord === 'string' && opts.overlord) ? opts.overlord : null;
+    var saint = stage ? D.saintByStage(stage) : null;
+    var overlord = overlordId ? D.overlordById(overlordId) : null;
     var diffId = (opts.difficulty && D.DIFFICULTIES[opts.difficulty])
       ? opts.difficulty : 'normal';
-    var diff = D.DIFFICULTIES[diffId];
+    var diff = stage ? D.stageDifficulty(stage) : D.DIFFICULTIES[diffId];
+    var scale = stage ? D.stageScale(stage) : null;
+    var strikeP = overlord
+      ? { name: overlord.strike.name, damage: overlord.strike.damage,
+          interval: overlord.strike.interval, manaGain: overlord.strike.manaGain || 0 }
+      : { name: 'Void Lightning', damage: D.STRIKE.damage, interval: D.STRIKE.interval, manaGain: 0 };
+    var strikeS = stage
+      ? { name: saint.strikeName, damage: scale.strikeDamage, interval: D.STRIKE.interval, manaGain: 0 }
+      : { name: 'Holy Sunbeam', damage: D.STRIKE.damage, interval: D.STRIKE.interval, manaGain: 0 };
     var rng = _mulberry32(typeof opts.seed === 'number' ? opts.seed : 12345);
     return {
-      difficulty: diffId,
+      mode: stage ? 'story' : 'quick',
+      difficulty: stage ? ('stage' + stage) : diffId,
       diff: diff,
+      overlord: overlord ? overlord.id : null,
+      stage: stage,
+      saint: saint ? saint.id : null,
+      strikeP: strikeP,
+      strikeS: strikeS,
       rng: rng,
       seed: (typeof opts.seed === 'number' ? opts.seed : 12345),
       time: 0,
@@ -186813,11 +187249,14 @@ var OverlordEngine = (function () {
       manaP: D.FIELD.manaStart,
       manaS: D.FIELD.manaStart,
       castleP: D.FIELD.castleHp,
-      castleS: D.FIELD.castleHp,
-      units: [],         // {uid, side, pair, lane, x, yOff, hp, maxHp, atkCd}
+      castleS: stage ? scale.castleHp : D.FIELD.castleHp,
+      castlePMax: D.FIELD.castleHp,
+      castleSMax: stage ? scale.castleHp : D.FIELD.castleHp,
+      units: [],         // {uid, side, pair, lane, x, yOff, hp, maxHp, atkCd,
+                         //  dmg, range, speed, atkInterval, artKey, name}
       nextUid: 1,
       cds: { P: {}, S: {} }, // pairId -> seconds remaining
-      nextStrikeP: D.STRIKE.interval,
+      nextStrikeP: strikeP.interval,
       nextStrikeS: D.STRIKE.saintOffset,
       aiTimer: diff.tick,
       aiPending: [],     // [{pair, lane, at}] delayed summons
@@ -186826,6 +187265,48 @@ var OverlordEngine = (function () {
       strikesP: 0, strikesS: 0,
       events: []
     };
+  }
+
+  // Resolve a unit's combat stats + art at summon time. Player troops
+  // always use the base pair stats (fairness). Saint troops in story
+  // mode use base stats x stage scale x their Saint's role tweak.
+  // Units carry the resolved values, so tick() never re-reads the
+  // pair table — a stage's troops fight with the stage's numbers.
+  function _resolveUnitStats(state, side, pairId) {
+    var D = _data();
+    var p = _pair(D, pairId);
+    if (!p) return null;
+    var out = {
+      hp: p.hp, dmg: p.dmg, range: p.range, speed: p.speed,
+      atkInterval: p.atkInterval, artKey: '', name: p.name
+    };
+    if (side === 'P') {
+      if (state.overlord) {
+        var o = D.overlordById(state.overlord);
+        var t = o.troops[pairId] || {};
+        out.artKey = t.art || ('portrait-' + pairId);
+        out.name = t.name || p.name;
+      } else {
+        out.artKey = 'portrait-' + pairId;
+      }
+      return out;
+    }
+    if (state.stage) {
+      var s = D.saintByStage(state.stage);
+      var st = s.troops[pairId] || {};
+      var sc = D.stageScale(state.stage);
+      out.hp = Math.round(p.hp * sc.hpMul * (st.hp || 1));
+      out.dmg = Math.round(p.dmg * sc.dmgMul * (st.dmg || 1) * 10) / 10;
+      out.range = Math.round(p.range * (st.range || 1));
+      out.speed = Math.round(p.speed * (st.speed || 1));
+      out.atkInterval = p.atkInterval;
+      out.artKey = st.art || ('portrait-' + p.saintName.toLowerCase());
+      out.name = st.name || p.saintName;
+      return out;
+    }
+    out.artKey = 'portrait-' + p.saintName.toLowerCase();
+    out.name = p.saintName;
+    return out;
   }
 
   function _pair(D, id) { return D.PAIR_BY_ID[id] || null; }
@@ -186855,26 +187336,32 @@ var OverlordEngine = (function () {
     var D = _data();
     var target = strikeTarget(state, side);
     var enemy = side === 'P' ? 'S' : 'P';
+    var prof = side === 'P' ? state.strikeP : state.strikeS;
+    var damage = (prof && prof.damage) || D.STRIKE.damage;
     var i, u, dead = [];
     if (target.kind === 'units') {
       for (i = state.units.length - 1; i >= 0; i--) {
         u = state.units[i];
         if (u.side === enemy && u.lane === target.lane && u.hp > 0) {
-          u.hp -= D.STRIKE.damage;
+          u.hp -= damage;
           if (u.hp <= 0) dead.push(u);
         }
       }
       for (i = 0; i < dead.length; i++) _killUnit(state, dead[i], side);
       state.events.push({ type: 'strike', side: side, lane: target.lane,
-        kind: 'units', kills: dead.length });
+        kind: 'units', kills: dead.length, damage: damage, name: prof ? prof.name : '' });
     } else {
-      if (enemy === 'S') state.castleS -= D.STRIKE.castleDamage;
-      else state.castleP -= D.STRIKE.castleDamage;
+      if (enemy === 'S') state.castleS -= damage;
+      else state.castleP -= damage;
       state.events.push({ type: 'strike', side: side, lane: target.lane,
-        kind: 'castle', damage: D.STRIKE.castleDamage });
+        kind: 'castle', damage: damage, name: prof ? prof.name : '' });
     }
-    if (side === 'P') { state.strikesP++; state.nextStrikeP += D.STRIKE.interval; }
-    else { state.strikesS++; state.nextStrikeS += D.STRIKE.interval; }
+    // Soul Drain (Spirits Overlord): the strike feeds the caster mana.
+    if (side === 'P' && prof && prof.manaGain) {
+      state.manaP = Math.min(D.FIELD.manaCap, state.manaP + prof.manaGain);
+    }
+    if (side === 'P') { state.strikesP++; state.nextStrikeP += prof.interval; }
+    else { state.strikesS++; state.nextStrikeS += prof.interval; }
     _checkEnd(state);
   }
 
@@ -186935,11 +187422,14 @@ var OverlordEngine = (function () {
     var p = _pair(D, pairId);
     var dir = side === 'P' ? 1 : -1;
     var x = side === 'P' ? D.FIELD.castleFace + 14 : D.FIELD.width - D.FIELD.castleFace - 14;
+    var rs = _resolveUnitStats(state, side, pairId);
     var unit = {
       uid: state.nextUid++,
       side: side, pair: pairId, lane: lane, x: x,
       yOff: (state.rng() * 28 - 14),
-      hp: p.hp, maxHp: p.hp, atkCd: 0, dir: dir
+      hp: rs.hp, maxHp: rs.hp, atkCd: 0, dir: dir,
+      dmg: rs.dmg, range: rs.range, speed: rs.speed,
+      atkInterval: rs.atkInterval, artKey: rs.artKey, name: rs.name
     };
     state.units.push(unit);
     if (side === 'P') { state.manaP -= p.cost; state.lastPlayerSummonAt = state.time; }
@@ -187150,16 +187640,22 @@ var OverlordEngine = (function () {
     for (i = 0; i < state.units.length; i++) {
       u = state.units[i];
       if (u.dead || u.hp <= 0) continue;
+      // Units carry resolved stats from summon time (stage scaling +
+      // Saint role tweaks included); fall back to the pair table for
+      // any unit that predates them (old snapshot without backfill).
       p = _pair(D, u.pair);
+      var spd = (typeof u.speed === 'number') ? u.speed : p.speed;
+      var atkInt = (typeof u.atkInterval === 'number') ? u.atkInterval : p.atkInterval;
+      var dmg = (typeof u.dmg === 'number') ? u.dmg : p.dmg;
       u.atkCd = Math.max(0, u.atkCd - dt);
       var target = _findTarget(state, u, p);
       if (target) {
         if (u.atkCd <= 0) {
-          u.atkCd = p.atkInterval;
-          pending.push({ attacker: u, target: target, dmg: p.dmg });
+          u.atkCd = atkInt;
+          pending.push({ attacker: u, target: target, dmg: dmg });
         }
       } else {
-        u.x += u.dir * p.speed * dt;
+        u.x += u.dir * spd * dt;
         // Clamp at the enemy castle face.
         if (u.side === 'P') u.x = Math.min(u.x, D.FIELD.width - D.FIELD.castleFace);
         else u.x = Math.max(u.x, D.FIELD.castleFace);
@@ -187190,18 +187686,19 @@ var OverlordEngine = (function () {
   function _findTarget(state, u, p) {
     var D = _data();
     var enemy = u.side === 'P' ? 'S' : 'P';
+    var range = (typeof u.range === 'number') ? u.range : p.range;
     var best = null, bestD = Infinity;
     for (var i = 0; i < state.units.length; i++) {
       var v = state.units[i];
       if (v.side !== enemy || v.lane !== u.lane || v.dead || v.hp <= 0) continue;
       var d = Math.abs(v.x - u.x);
-      if (d <= p.range && d < bestD) { bestD = d; best = v; }
+      if (d <= range && d < bestD) { bestD = d; best = v; }
     }
     if (best) return { kind: 'unit', unit: best };
     // Enemy castle in range?
     var face = _castleFaceX(enemy, D);
     var dc = u.side === 'P' ? (face - u.x) : (u.x - face);
-    if (dc <= p.range) return { kind: 'castle' };
+    if (dc <= range) return { kind: 'castle' };
     return null;
   }
 
@@ -187212,9 +187709,12 @@ var OverlordEngine = (function () {
 
   function serialize(state) {
     return {
-      v: 1, difficulty: state.difficulty, seed: state.seed, time: state.time,
+      v: 2, mode: state.mode || 'quick',
+      difficulty: state.difficulty, seed: state.seed, time: state.time,
+      overlord: state.overlord || null, stage: state.stage || 0,
       status: state.status, manaP: state.manaP, manaS: state.manaS,
       castleP: state.castleP, castleS: state.castleS,
+      castlePMax: state.castlePMax, castleSMax: state.castleSMax,
       units: JSON.parse(JSON.stringify(state.units)),
       nextUid: state.nextUid,
       cds: JSON.parse(JSON.stringify(state.cds)),
@@ -187228,14 +187728,24 @@ var OverlordEngine = (function () {
   function restore(data) {
     if (!data || typeof data !== 'object') return null;
     var D = _data();
-    if (!D || !D.DIFFICULTIES[data.difficulty]) return null;
+    // Story snapshots carry stage (difficulty 'stageN'); v1 snapshots
+    // carry only a DIFFICULTIES id and restore as quick play. A stage
+    // field that is present but out of range is corrupt: reject.
+    if (typeof data.stage === 'number' && data.stage !== 0 &&
+        (data.stage < 1 || data.stage > 10)) return null;
+    var isStory = typeof data.stage === 'number' && data.stage >= 1 && data.stage <= 10;
+    if (!isStory && !D.DIFFICULTIES[data.difficulty]) return null;
     if (typeof data.seed !== 'number' || !isFinite(data.seed)) return null;
     if (data.units && !Array.isArray(data.units)) return null;
-    var state = createGame({ difficulty: data.difficulty, seed: data.seed });
+    var state = isStory
+      ? createGame({ overlord: data.overlord || null, stage: data.stage, seed: data.seed })
+      : createGame({ difficulty: data.difficulty, seed: data.seed });
     state.time = data.time || 0;
     state.status = data.status || 'playing';
     state.manaP = data.manaP; state.manaS = data.manaS;
     state.castleP = data.castleP; state.castleS = data.castleS;
+    state.castlePMax = data.castlePMax || D.FIELD.castleHp;
+    state.castleSMax = data.castleSMax || D.FIELD.castleHp;
     state.units = data.units || [];
     state.nextUid = data.nextUid || 1;
     state.cds = data.cds || { P: {}, S: {} };
@@ -187244,6 +187754,18 @@ var OverlordEngine = (function () {
     state.killsP = data.killsP || 0; state.killsS = data.killsS || 0;
     state.strikesP = data.strikesP || 0; state.strikesS = data.strikesS || 0;
     state.events = [];
+    // Backfill per-unit resolved stats for units that predate them
+    // (v1 snapshots never stored dmg/range/speed/artKey).
+    for (var i = 0; i < state.units.length; i++) {
+      var u = state.units[i];
+      if (typeof u.dmg !== 'number') {
+        var rs = _resolveUnitStats(state, u.side, u.pair);
+        if (rs) {
+          u.dmg = rs.dmg; u.range = rs.range; u.speed = rs.speed;
+          u.atkInterval = rs.atkInterval; u.artKey = rs.artKey; u.name = rs.name;
+        }
+      }
+    }
     return state;
   }
 
@@ -187288,7 +187810,9 @@ var OverlordSave = (function () {
 
   var DEFAULT_PROFILE = {
     difficulty: 'normal',
-    snapshot: null   // serialized engine state, or null when not mid-battle
+    snapshot: null,   // serialized engine state, or null when not mid-battle
+    overlord: 'beasts', // chosen Overlord for story mode
+    story: { unlocked: 1, cleared: {}, bestSec: {} } // stage progress
   };
   var DEFAULT_STATS = {
     games: { easy: 0, normal: 0, hard: 0 },
@@ -187341,6 +187865,30 @@ var OverlordSave = (function () {
     return out;
   }
 
+  function _fixStory(s) {
+    var out = { unlocked: 1, cleared: {}, bestSec: {} };
+    if (!s || typeof s !== 'object') return out;
+    if (typeof s.unlocked === 'number' && s.unlocked >= 1 && s.unlocked <= 10) {
+      out.unlocked = s.unlocked | 0;
+    }
+    var i, k;
+    if (s.cleared && typeof s.cleared === 'object') {
+      for (k in s.cleared) {
+        i = parseInt(k, 10);
+        if (i >= 1 && i <= 10 && s.cleared[k]) out.cleared[i] = true;
+      }
+    }
+    if (s.bestSec && typeof s.bestSec === 'object') {
+      for (k in s.bestSec) {
+        i = parseInt(k, 10);
+        if (i >= 1 && i <= 10 && typeof s.bestSec[k] === 'number' && s.bestSec[k] > 0) {
+          out.bestSec[i] = Math.round(s.bestSec[k]);
+        }
+      }
+    }
+    return out;
+  }
+
   function _signal(reason) {
     try {
       var w = _win();
@@ -187356,10 +187904,13 @@ var OverlordSave = (function () {
     var p = _withDefaults(_get(SAVE_KEY), DEFAULT_PROFILE);
     if (!_diffOk(p.difficulty)) p.difficulty = 'normal';
     if (p.snapshot !== null && typeof p.snapshot !== 'object') p.snapshot = null;
+    if (typeof p.overlord !== 'string' || !p.overlord) p.overlord = 'beasts';
+    p.story = _fixStory(p.story);
     return p;
   }
   function saveProfile(profile) {
     if (!profile || typeof profile !== 'object') return false;
+    if (profile.story) profile.story = _fixStory(profile.story);
     return _set(SAVE_KEY, _withDefaults(profile, DEFAULT_PROFILE));
   }
   function setDifficulty(diff) {
@@ -187368,6 +187919,31 @@ var OverlordSave = (function () {
     p.difficulty = diff;
     saveProfile(p);
     return p;
+  }
+  function setOverlord(id) {
+    if (typeof id !== 'string' || !id) return null;
+    var p = loadProfile();
+    p.overlord = id;
+    saveProfile(p);
+    return p;
+  }
+  // --- story progress --------------------------------------------------------
+  function loadStory() { return loadProfile().story; }
+  function recordStoryResult(stage, won, seconds) {
+    stage = stage | 0;
+    if (stage < 1 || stage > 10) return null;
+    var p = loadProfile();
+    var st = p.story;
+    if (won) {
+      st.cleared[stage] = true;
+      if (stage < 10 && st.unlocked < stage + 1) st.unlocked = stage + 1;
+      if (typeof seconds === 'number' && seconds > 0 &&
+          (!st.bestSec[stage] || seconds < st.bestSec[stage])) {
+        st.bestSec[stage] = Math.round(seconds);
+      }
+    }
+    saveProfile(p);
+    return st;
   }
   function saveSnapshot(snapshot) {
     var p = loadProfile();
@@ -187453,6 +188029,9 @@ var OverlordSave = (function () {
     loadProfile: loadProfile,
     saveProfile: saveProfile,
     setDifficulty: setDifficulty,
+    setOverlord: setOverlord,
+    loadStory: loadStory,
+    recordStoryResult: recordStoryResult,
     saveSnapshot: saveSnapshot,
     clearSnapshot: clearSnapshot,
     loadStats: loadStats,
@@ -187683,6 +188262,11 @@ var OverlordGame = (function () {
     engine: null, running: false, paused: false,
     screen: 'menu', // 'menu' | 'battle' | 'over'
     difficulty: 'normal',
+    mode: 'quick', // 'quick' | 'story' — current/recent battle mode
+    overlord: 'beasts', // chosen Overlord for story mode
+    stage: 0, // story stage number (0 = not a story battle)
+    bgKey: 'bg-battlefield',
+    lastBattle: null, // {mode:'quick',difficulty} | {mode:'story',overlord,stage}
     armedPair: null, pendingLane: -1,
     raf: 0, lastTs: 0,
     effects: [], floaters: [],
@@ -187736,6 +188320,58 @@ var OverlordGame = (function () {
     var sub = _el('div', 'ob-menu-sub', 'The Overlord vs. the Grand Saint — a 3-lane siege. Hold the bastion. Break the Saint.');
     m.appendChild(sub);
 
+    // --- Story Mode: pick an Overlord, conquer the ten Saints ---
+    m.appendChild(_el('div', 'ob-sec-head', '⚔️ Story Mode — Conquer the World'));
+    m.appendChild(_el('div', 'ob-story-sub', 'Pick your Overlord, then take the Saints\u2019 castles one at a time. Each Saint commands a different army on a different battlefield.'));
+    m.appendChild(_el('div', 'ob-diff-label', 'Choose your Overlord'));
+    var ovGrid = _el('div', 'ob-ov-grid');
+    D.OVERLORDS.forEach(function (o) {
+      var card = _el('button', 'ob-ov-card');
+      card.type = 'button';
+      card.setAttribute('data-overlord', o.id);
+      var img = _el('img', 'ob-ov-img');
+      img.alt = o.name;
+      img.src = D.OB_ART['ov-' + o.id];
+      img.onerror = function () { try { img.style.display = 'none'; } catch (e) { /* best-effort */ } };
+      card.appendChild(img);
+      card.appendChild(_el('div', 'ob-ov-name', o.name));
+      card.appendChild(_el('div', 'ob-ov-type', o.type));
+      card.title = o.name + ', ' + o.title + ' — ' + o.desc + ' Strike: ' + o.strike.name + '.';
+      card.addEventListener('click', function () {
+        try { selectOverlord(o.id); } catch (e) { /* never throw */ }
+      });
+      ovGrid.appendChild(card);
+    });
+    m.appendChild(ovGrid);
+    var ovDesc = _el('div', 'ob-ov-desc', '');
+    m.appendChild(ovDesc);
+    m.appendChild(_el('div', 'ob-diff-label', 'The Ten Saints'));
+    var stageList = _el('div', 'ob-stage-list');
+    D.SAINTS.forEach(function (s) {
+      var row = _el('button', 'ob-stage-row');
+      row.type = 'button';
+      row.setAttribute('data-stage', s.stage);
+      row.appendChild(_el('div', 'ob-stage-num', '' + s.stage));
+      var mid = _el('div', 'ob-stage-mid');
+      mid.appendChild(_el('div', 'ob-stage-name', 'Saint ' + s.name));
+      mid.appendChild(_el('div', 'ob-stage-force', s.force + ' · ' + s.battlefield));
+      row.appendChild(mid);
+      row.appendChild(_el('div', 'ob-stage-state', ''));
+      row.addEventListener('click', function () {
+        try { playStage(s.stage); } catch (e) { /* never throw */ }
+      });
+      stageList.appendChild(row);
+    });
+    m.appendChild(stageList);
+    var storyProg = _el('div', 'ob-story-prog', '');
+    m.appendChild(storyProg);
+    var storyPlay = _el('button', 'ob-bigbtn ob-play', '⚔  Conquer the Next Castle');
+    storyPlay.type = 'button';
+    storyPlay.addEventListener('click', function () { try { playNextStage(); } catch (e) { /* never throw */ } });
+    m.appendChild(storyPlay);
+
+    // --- Quick Battle (v1) ---
+    m.appendChild(_el('div', 'ob-sec-head', 'Quick Battle'));
     var diffWrap = _el('div', 'ob-diff');
     diffWrap.appendChild(_el('div', 'ob-diff-label', 'Difficulty'));
     var diffRow = _el('div', 'ob-diff-row');
@@ -187757,7 +188393,7 @@ var OverlordGame = (function () {
 
     var play = _el('button', 'ob-bigbtn ob-play', '▶  Play');
     play.type = 'button';
-    play.addEventListener('click', function () { try { startBattle(false); } catch (e) { /* never throw */ } });
+    play.addEventListener('click', function () { try { startBattle(false, { mode: 'quick', difficulty: S.difficulty }); } catch (e) { /* never throw */ } });
     m.appendChild(play);
     var resume = _el('button', 'ob-bigbtn ob-resume', '↻  Resume Battle');
     resume.type = 'button';
@@ -187777,6 +188413,7 @@ var OverlordGame = (function () {
         var sv = _save();
         if (sv) sv.resetAll();
         S.difficulty = 'normal';
+        S.overlord = 'beasts';
         refreshMenu();
       } catch (e) { /* never throw */ }
     });
@@ -187788,18 +188425,24 @@ var OverlordGame = (function () {
       '<b>How to play</b><br>' +
       'Summon troops with mana, then tap a lane to send them in. ' +
       'Troops march on the Saint\'s castle and fight whatever blocks them.<br><br>' +
+      '<b>Story Mode</b> — pick one of the 10 Overlords (each commands ' +
+      'its own monsters and its own strike), then conquer the 10 Saints ' +
+      'one castle at a time. Each Saint commands a different army on a ' +
+      'different battlefield, and each is harder than the last. Clearing ' +
+      'a stage unlocks the next.<br><br>' +
       '<b>Matched pairs</b> — both sides field the same troops:<br>' +
       'Beast vs Knight · Gorgon vs Mage · Demon vs Champion · Devil vs Hero.<br><br>' +
-      'Your Overlord fires Void Lightning every 12 seconds; the Saint ' +
-      'answers with a Holy Sunbeam 6 seconds later. Destroy the Radiant ' +
-      'Castle to win — if your Dark Castle falls, you lose.<br><br>' +
-      '<b>Difficulty</b> changes only the Saint: its mana income, ' +
+      'Your Overlord fires its strike on its own timer; the Saint ' +
+      'answers with a Holy Sunbeam. Destroy the enemy Castle to win — if your Dark Castle falls, you lose.<br><br>' +
+      '<b>Difficulty</b> (Quick Battle) changes only the Saint: its mana income, ' +
       'reaction speed, counter-play and aggression. Your troops, mana ' +
       'and lightning never change.';
     m.appendChild(helpBox);
 
     S.menuEls = { root: m, art: art, play: play, resume: resume, stats: stats,
-      diffRow: diffRow, diffDesc: diffDesc, helpBox: helpBox };
+      diffRow: diffRow, diffDesc: diffDesc, helpBox: helpBox,
+      ovGrid: ovGrid, ovDesc: ovDesc, stageList: stageList,
+      storyProg: storyProg, storyPlay: storyPlay };
     return m;
   }
 
@@ -187839,27 +188482,9 @@ var OverlordGame = (function () {
     fieldWrap.appendChild(castleS);
     b.appendChild(fieldWrap);
 
+    // Troop buttons are rebuilt per battle by _rebuildTroops() from the
+    // current roster (Overlord troops in story mode, v1 pairs in quick).
     var troops = _el('div', 'ob-troops');
-    D.PAIRS.forEach(function (pair) {
-      var btn = _el('button', 'ob-troop');
-      btn.type = 'button';
-      btn.setAttribute('data-pair', pair.id);
-      var img = _el('img', 'ob-troop-img');
-      img.alt = pair.name;
-      img.src = D.OB_ART['portrait-' + pair.id];
-      img.onerror = function () { try { img.style.display = 'none'; } catch (e) { /* best-effort */ } };
-      var name = _el('div', 'ob-troop-name', pair.name);
-      var cost = _el('div', 'ob-troop-cost', '🔮 ' + pair.cost);
-      var cd = _el('div', 'ob-troop-cd');
-      btn.appendChild(img);
-      btn.appendChild(name);
-      btn.appendChild(cost);
-      btn.appendChild(cd);
-      btn.addEventListener('click', function () {
-        try { armPair(pair.id); } catch (e) { /* never throw */ }
-      });
-      troops.appendChild(btn);
-    });
     b.appendChild(troops);
 
     var hint = _el('div', 'ob-hint', 'Tap a troop, then tap a lane to summon.');
@@ -187897,16 +188522,111 @@ var OverlordGame = (function () {
     var again = _el('button', 'ob-bigbtn', 'Play Again');
     again.type = 'button';
     again.addEventListener('click', function () { try { startBattle(false); } catch (e) { /* never throw */ } });
+    var next = _el('button', 'ob-bigbtn', 'Next Castle ▶');
+    next.type = 'button';
+    next.style.display = 'none';
+    next.addEventListener('click', function () { try { startBattle(false, { mode: 'story', overlord: S.overlord, stage: S.stage + 1 }); } catch (e) { /* never throw */ } });
     var menuBtn = _el('button', 'ob-bigbtn', 'Menu');
     menuBtn.type = 'button';
     menuBtn.addEventListener('click', function () { try { quitToMenu(); } catch (e) { /* never throw */ } });
     over.appendChild(overTitle);
     over.appendChild(overText);
     over.appendChild(again);
+    over.appendChild(next);
     over.appendChild(menuBtn);
 
-    S.overEls = { pause: pause, over: over, overTitle: overTitle, overText: overText };
+    S.overEls = { pause: pause, over: over, overTitle: overTitle, overText: overText, next: next };
     return [pause, over];
+  }
+
+  /* ---------------- story mode: rosters, stage picks, battle context --- */
+  function _rebuildTroops(roster) {
+    try {
+      var D = _data();
+      var troops = S.battleEls.troops;
+      if (!troops) return;
+      while (troops.firstChild) troops.removeChild(troops.firstChild);
+      roster.forEach(function (row) {
+        var btn = _el('button', 'ob-troop');
+        btn.type = 'button';
+        btn.setAttribute('data-pair', row.pair);
+        var img = _el('img', 'ob-troop-img');
+        img.alt = row.name;
+        img.src = D.OB_ART[row.art] || '';
+        img.onerror = function () { try { img.style.display = 'none'; } catch (e) { /* best-effort */ } };
+        btn.appendChild(img);
+        btn.appendChild(_el('div', 'ob-troop-name', row.name));
+        btn.appendChild(_el('div', 'ob-troop-cost', '🔮 ' + row.cost));
+        btn.appendChild(_el('div', 'ob-troop-cd'));
+        btn.addEventListener('click', function () {
+          try { armPair(row.pair); } catch (e) { /* never throw */ }
+        });
+        troops.appendChild(btn);
+      });
+    } catch (e) { /* troop bar is best-effort */ }
+  }
+
+  // Apply an engine state's battle context to the game layer: mode,
+  // overlord, stage, battlefield art, troop bar, hint. Called for
+  // fresh battles and resumed snapshots alike.
+  function _applyBattleContext(engine) {
+    var D = _data();
+    S.mode = engine.mode || 'quick';
+    S.overlord = engine.overlord || S.overlord || 'beasts';
+    S.stage = engine.stage || 0;
+    S.bgKey = S.mode === 'story' ? ('bg-stage-' + S.stage) : 'bg-battlefield';
+    var roster = S.mode === 'story'
+      ? D.rosterForOverlord(S.overlord)
+      : D.PAIRS.map(function (p) {
+          return { pair: p.id, name: p.name, art: 'portrait-' + p.id,
+            cost: p.cost, cooldown: p.cooldown };
+        });
+    _rebuildTroops(roster);
+    try {
+      if (S.mode === 'story') {
+        var s = D.saintByStage(S.stage);
+        S.battleEls.hint.textContent = s
+          ? ('Stage ' + S.stage + ' — Saint ' + s.name + ', ' + s.title + ' (' + s.force + ')')
+          : '';
+      } else {
+        S.battleEls.hint.textContent = 'Tap a troop, then tap a lane to summon.';
+      }
+    } catch (e) { /* hint is best-effort */ }
+    S.lastBattle = S.mode === 'story'
+      ? { mode: 'story', overlord: S.overlord, stage: S.stage }
+      : { mode: 'quick', difficulty: S.difficulty };
+  }
+
+  function selectOverlord(id) {
+    var D = _data(), sv = _save();
+    if (!D || !D.overlordById(id)) return;
+    var o = D.overlordById(id);
+    S.overlord = o.id;
+    if (sv && sv.setOverlord) sv.setOverlord(o.id);
+    var au = _audio();
+    if (au) au.play('click');
+    refreshMenu();
+  }
+
+  function nextStoryStage() {
+    var sv = _save();
+    var story = sv ? sv.loadStory() : { unlocked: 1, cleared: {} };
+    for (var n = 1; n <= story.unlocked; n++) {
+      if (!story.cleared[n]) return n;
+    }
+    return Math.min(story.unlocked, 10);
+  }
+
+  function playStage(n) {
+    var sv = _save();
+    var story = sv ? sv.loadStory() : { unlocked: 1, cleared: {} };
+    n = Math.max(1, Math.min(10, n | 0));
+    if (n > story.unlocked) return; // locked — the row shows 🔒
+    startBattle(false, { mode: 'story', overlord: S.overlord, stage: n });
+  }
+
+  function playNextStage() {
+    startBattle(false, { mode: 'story', overlord: S.overlord, stage: nextStoryStage() });
   }
 
   function init(mount) {
@@ -187916,7 +188636,11 @@ var OverlordGame = (function () {
       if (!D || !E) return false;
       S.mount = mount;
       var sv = _save();
-      if (sv) S.difficulty = sv.loadProfile().difficulty || 'normal';
+      if (sv) {
+        var prof = sv.loadProfile();
+        S.difficulty = prof.difficulty || 'normal';
+        S.overlord = prof.overlord || 'beasts';
+      }
       _loadArt();
       var root = _el('div', 'ob-root');
       root.appendChild(_buildTopbar());
@@ -187965,6 +188689,49 @@ var OverlordGame = (function () {
       var prof = sv ? sv.loadProfile() : null;
       var hasSnap = !!(prof && prof.snapshot && prof.snapshot.status === 'playing');
       S.menuEls.resume.style.display = hasSnap ? '' : 'none';
+      // Story UI: selected Overlord, stage list states, progress.
+      try {
+        var story = prof ? prof.story : { unlocked: 1, cleared: {}, bestSec: {} };
+        var ov = D.overlordById(S.overlord);
+        if (S.menuEls.ovGrid) {
+          var cards = S.menuEls.ovGrid.querySelectorAll('.ob-ov-card');
+          for (var ci = 0; ci < cards.length; ci++) {
+            var oid = cards[ci].getAttribute('data-overlord');
+            if (cards[ci].classList) cards[ci].classList.toggle('ob-on', oid === ov.id);
+          }
+        }
+        if (S.menuEls.ovDesc) {
+          S.menuEls.ovDesc.textContent = ov.name + ', ' + ov.title + ' — ' + ov.type + '. ' +
+            ov.desc + ' Strike: ' + ov.strike.name + ' (' + ov.strike.damage + ' dmg / ' +
+            ov.strike.interval + 's' + (ov.strike.manaGain ? ', +' + ov.strike.manaGain + ' mana' : '') + ').';
+        }
+        if (S.menuEls.stageList) {
+          var rows = S.menuEls.stageList.querySelectorAll('.ob-stage-row');
+          for (var ri = 0; ri < rows.length; ri++) {
+            var sn = parseInt(rows[ri].getAttribute('data-stage'), 10);
+            var stateEl = rows[ri].querySelector('.ob-stage-state');
+            var cleared = !!story.cleared[sn];
+            var locked = sn > story.unlocked;
+            if (rows[ri].classList) {
+              rows[ri].classList.toggle('ob-locked', locked);
+              rows[ri].classList.toggle('ob-cleared', cleared);
+            }
+            if (stateEl) {
+              stateEl.textContent = locked ? '🔒'
+                : (cleared ? ('✓' + (story.bestSec[sn] ? ' ' + _fmtTime(story.bestSec[sn]) : '')) : '▶');
+            }
+          }
+        }
+        if (S.menuEls.storyProg) {
+          var clearedCount = 0;
+          for (var k in story.cleared) if (story.cleared[k]) clearedCount++;
+          S.menuEls.storyProg.textContent = 'Castles taken: ' + clearedCount + ' / 10' +
+            (clearedCount >= 10 ? ' — the world is yours!' : '');
+        }
+        if (S.menuEls.storyPlay) {
+          S.menuEls.storyPlay.textContent = '⚔  Conquer Stage ' + nextStoryStage();
+        }
+      } catch (e) { /* story menu refresh is best-effort */ }
       var st = sv ? sv.loadStats() : null;
       var txt = '';
       if (st) {
@@ -188009,11 +188776,15 @@ var OverlordGame = (function () {
     startBattle: startBattle,
     quitToMenu: quitToMenu,
     setDifficulty: setDifficulty,
+    selectOverlord: selectOverlord,
+    playStage: playStage,
+    playNextStage: playNextStage,
+    nextStoryStage: nextStoryStage,
     _state: function () { return S; }
   };
 
   /* ---------------- battle flow (function declarations hoisted) ---------------- */
-  function startBattle(resume) {
+  function startBattle(resume, ctx) {
     var D = _data(), E = _engine(), sv = _save();
     if (!D || !E) return;
     var au = _audio();
@@ -188024,12 +188795,14 @@ var OverlordGame = (function () {
     S.paused = false;
     try { S.overEls.pause.style.display = 'none'; } catch (e) { /* best-effort */ }
     try { S.overEls.over.style.display = 'none'; } catch (e) { /* best-effort */ }
+    try { if (S.overEls.next) S.overEls.next.style.display = 'none'; } catch (e) { /* best-effort */ }
     if (resume && sv) {
       var prof = sv.loadProfile();
       if (prof.snapshot && prof.snapshot.status === 'playing') {
         try {
           S.engine = E.restore(prof.snapshot);
-          S.difficulty = S.engine.difficulty;
+          if (S.engine.mode === 'quick') S.difficulty = S.engine.difficulty;
+          _applyBattleContext(S.engine);
           showScreen('battle');
           _startLoop();
           return;
@@ -188037,7 +188810,17 @@ var OverlordGame = (function () {
       }
     }
     var seed = (Date.now() % 2147483647) || 1;
-    S.engine = E.createGame({ difficulty: S.difficulty, seed: seed });
+    var battle = ctx || S.lastBattle || { mode: 'quick', difficulty: S.difficulty };
+    if (battle.mode === 'story') {
+      var ov = D.overlordById(battle.overlord || S.overlord);
+      var stg = Math.max(1, Math.min(10, battle.stage || 1));
+      S.engine = E.createGame({ overlord: ov.id, stage: stg, seed: seed });
+    } else {
+      var diff = battle.difficulty || S.difficulty;
+      S.difficulty = diff;
+      S.engine = E.createGame({ difficulty: diff, seed: seed });
+    }
+    _applyBattleContext(S.engine);
     if (sv) sv.clearSnapshot();
     showScreen('battle');
     _startLoop();
@@ -188087,20 +188870,47 @@ var OverlordGame = (function () {
     S.overKind = kind;
     S.resultRecorded = true;
     _stopLoop();
-    if (sv) {
-      sv.recordResult(S.difficulty, kind === 'won', S.engine ? S.engine.time : 0);
-      sv.clearSnapshot();
+    var D = _data();
+    var isStory = S.mode === 'story' && S.stage > 0;
+    var t = S.engine ? _fmtTime(S.engine.time) : '00:00';
+    var title, text;
+    if (isStory) {
+      var s = D.saintByStage(S.stage);
+      var sName = s ? ('Saint ' + s.name) : ('Stage ' + S.stage);
+      if (sv) {
+        if (sv.recordStoryResult) sv.recordStoryResult(S.stage, kind === 'won', S.engine ? S.engine.time : 0);
+        sv.clearSnapshot();
+      }
+      if (kind === 'won') {
+        title = '🏰 ' + sName + '\u2019s Castle Has Fallen!';
+        text = 'Stage ' + S.stage + ' cleared in ' + t + '. ' +
+          (S.stage < 10
+            ? ('Stage ' + (S.stage + 1) + ' is now open — the next Saint awaits.')
+            : 'The world is yours, Overlord. All ten Saints have fallen.');
+      } else {
+        title = '💀 The Dark Castle Has Fallen!';
+        text = sName + ' endures after ' + t + '. Raise your army and try again.';
+      }
+    } else {
+      if (sv) {
+        sv.recordResult(S.difficulty, kind === 'won', S.engine ? S.engine.time : 0);
+        sv.clearSnapshot();
+      }
+      title = kind === 'won'
+        ? '🏰 The Saint\'s Castle Has Fallen!'
+        : '💀 The Dark Castle Has Fallen!';
+      text = kind === 'won'
+        ? ('Victory on ' + S.difficulty + ' in ' + t + '. The Radiant Citadel burns, Overlord.')
+        : ('Defeat on ' + S.difficulty + ' after ' + t + '. The Saint endures — rise again.');
     }
     if (au) au.play(kind === 'won' ? 'win' : 'lose');
     try {
-      S.overEls.overTitle.textContent = kind === 'won'
-        ? '🏰 The Saint\'s Castle Has Fallen!'
-        : '💀 The Dark Castle Has Fallen!';
-      var t = S.engine ? _fmtTime(S.engine.time) : '00:00';
-      S.overEls.overText.textContent = kind === 'won'
-        ? ('Victory on ' + S.difficulty + ' in ' + t + '. The Radiant Citadel burns, Overlord.')
-        : ('Defeat on ' + S.difficulty + ' after ' + t + '. The Saint endures — rise again.');
+      S.overEls.overTitle.textContent = title;
+      S.overEls.overText.textContent = text;
       S.overEls.over.style.display = '';
+      if (S.overEls.next) {
+        S.overEls.next.style.display = (isStory && kind === 'won' && S.stage < 10) ? '' : 'none';
+      }
     } catch (e) { /* overlay is best-effort */ }
   }
 
@@ -188135,7 +188945,11 @@ var OverlordGame = (function () {
   function reloadSave() {
     try {
       var sv = _save();
-      if (sv) S.difficulty = sv.loadProfile().difficulty || S.difficulty;
+      if (sv) {
+        var prof = sv.loadProfile();
+        S.difficulty = prof.difficulty || S.difficulty;
+        S.overlord = prof.overlord || S.overlord;
+      }
       if (S.screen === 'menu') refreshMenu();
     } catch (e) { /* best-effort */ }
   }
@@ -188368,8 +189182,9 @@ var OverlordGame = (function () {
       }
       if (shake) ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
 
-      // Background.
-      var bg = _img('bg-battlefield');
+      // Background: the stage's own battlefield in story mode,
+      // the v1 battlefield in quick play.
+      var bg = _img(S.bgKey || 'bg-battlefield');
       if (bg) {
         try { ctx.drawImage(bg, 0, 0, g.w, g.h); } catch (e) { _drawBgFallback(ctx, g); }
       } else _drawBgFallback(ctx, g);
@@ -188482,8 +189297,12 @@ var OverlordGame = (function () {
     ctx.strokeRect(x0 + 4, y0 - 10, w / 3 - 8, 10);
     ctx.strokeRect(x0 + 4 + (w / 3), y0 - 10, w / 3 - 8, 10);
     ctx.strokeRect(x0 + 4 + (2 * w / 3), y0 - 10, w / 3 - 8, 10);
-    // Commander portrait medallion above the castle.
-    var key = isP ? 'portrait-overlord' : 'portrait-saint';
+    // Commander portrait medallion above the castle: the chosen
+    // Overlord / the stage's Saint in story mode, v1 portraits in
+    // quick play.
+    var key;
+    if (isP) key = (S.mode === 'story' && S.overlord) ? ('ov-' + S.overlord) : 'portrait-overlord';
+    else key = (S.mode === 'story' && S.engine && S.engine.saint) ? ('st-' + S.engine.saint) : 'portrait-saint';
     var img = _img(key);
     var mx = x0 + w / 2, my = y0 - 26, mr = 20;
     ctx.beginPath();
@@ -188504,9 +189323,10 @@ var OverlordGame = (function () {
       ctx.textBaseline = 'middle';
       ctx.fillText(isP ? 'O' : 'S', mx, my);
     }
-    // HP bar.
+    // HP bar (max is the stage castle HP for the Saint in story mode).
     var hp = isP ? S.engine.castleP : S.engine.castleS;
-    var max = D.FIELD.castleHp;
+    var max = isP ? (S.engine.castlePMax || D.FIELD.castleHp)
+      : (S.engine.castleSMax || D.FIELD.castleHp);
     var pct = Math.max(0, hp / max);
     var bw = w + 8, bx = x0 - 4, by = y0 - 52;
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -188525,7 +189345,9 @@ var OverlordGame = (function () {
     var x = (u.x / FIELD_W) * g.w;
     var y = g.laneY(u.lane) + (u.yOff / 28) * (g.laneH * 0.22);
     var pair = D.PAIR_BY_ID[u.pair];
-    var key = D.portraitFor(u.side, u.pair);
+    // Units carry their resolved art key from summon time (the
+    // Overlord's / Saint's own portrait); fall back to the v1 mirror.
+    var key = u.artKey || D.portraitFor(u.side, u.pair);
     var img = key ? _img(key) : null;
     ctx.save();
     // Hit flash ring if recently hit.
@@ -188552,7 +189374,7 @@ var OverlordGame = (function () {
       ctx.font = 'bold ' + Math.round(r) + 'px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(pair.name.charAt(0), x, y + 1);
+      ctx.fillText((u.name || pair.name).charAt(0), x, y + 1);
     }
     if (flashing) {
       ctx.beginPath();
