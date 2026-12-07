@@ -13517,7 +13517,7 @@ button.mr-setup-preview:focus-visible {
 .cl-card.small.back::after { width: 11px; height: 11px; margin: -5px 0 0 -5px; }
 .cl-card.sel { transform: translateY(-8px); border-color: var(--cl-gold); box-shadow: 0 0 0 2px var(--cl-gold), 0 8px 16px rgba(0, 0, 0, .5), var(--cl-glow-gold); }
 .cl-card.playable { cursor: pointer; }
-/* The Tiến Lên hand renders cards as <button>s: the generic
+/* Hand cards render as <button>s: the generic
    .cl-root button rule (dark panel background, light text) outranks
    .cl-card, which is how the old dark tiles happened. Button cards
    must look exactly like span cards. */
@@ -13547,7 +13547,7 @@ button.mr-setup-preview:focus-visible {
 
 /* ------------------------------------------------- casino table scene
    Green felt, warm overhead light, gold rim — the table card games
-   (blackjack, hold'em, baccarat, tien len) are staged as people
+   (blackjack, hold'em, baccarat) are staged as people
    seated around it. Controls stay below the table, unchanged. */
 .cl-table {
   position: relative;
@@ -13640,14 +13640,14 @@ button.mr-setup-preview:focus-visible {
 .cl-chipstack i.c-green { background: radial-gradient(circle at 35% 30%, #2ecc71, #1e7a3c 60%, #145c2c); }
 .cl-table-pot { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; color: var(--cl-gold-soft); font-variant-numeric: tabular-nums; }
 /* Recessed felt well: the community / led-cards area reads as a marked
-   area on the table (hold'em §3, tienlen §7). */
+   area on the table (hold'em §3). */
 .cl-table-mid .cl-cards { background: rgba(0, 0, 0, .18); border-radius: 10px; box-shadow: var(--cl-well); padding: 4px 6px; }
 
 /* Hold'em compact table (M15/M16, Nov 30 2026): one row of 5 rivals
    instead of 3+2 flanks, so the hole cards + action buttons fit in one
    viewport with the board. Rival cards are already .small backs, so the
    seat card area shrinks to their height. Scoped to .cl-game-holdem —
-   Blackjack / Tien Len seats are untouched. */
+   Blackjack seats are untouched. */
 .cl-game-holdem .cl-table { padding: 8px; gap: 6px; }
 .cl-game-holdem .cl-table-row.rivals { justify-content: space-between; }
 .cl-game-holdem .cl-table-row.rivals .cl-seat { width: 19%; }
@@ -26503,7 +26503,7 @@ if (typeof window !== 'undefined') {
        splash faded — one splash now, not two. */
     , casino: {
       cls: 'ph-splash--casino',
-      tag: 'Fifteen tables. One champion.',
+      tag: 'Thirteen tables. One champion.',
       motif: 'felt',
       pieces: [
         { rank: 'A', suit: '♠', x: 18, y: 56, rot: -18, d: 0.05 },
@@ -40460,10 +40460,10 @@ var BZSettings = (function () {
       'quit a race any time from the pause menu.'));
     body.appendChild(_el('p', 'bz-about-text',
       'Casino Life is a casino built for touch. Start with $1,000 in ' +
-      'play chips and work your way to $10,000 across fifteen games — ' +
+      'play chips and work your way to $10,000 across thirteen games — ' +
       'slots (ten machines), blackjack, Texas Hold\u2019em, rocket, real ' +
       'European roulette with a proper wheel and layout, baccarat, ' +
-      'Ti\u1ebfn L\u00ean North and South, replayable scratch-offs, craps, ' +
+      'replayable scratch-offs, craps, ' +
       'video poker, keno, Three Card Poker, Sic Bo, and the Big Six ' +
       'wheel — against 99 AI rivals, with a coach for every game and ' +
       'Hold\u2019em tournaments to win.')); 
@@ -132719,7 +132719,7 @@ if (typeof window !== 'undefined' && window) {
 //
 // Conventions (contract CL-CONTRACT.md §2):
 // - Card: {r: 2..14, s: 'S'|'C'|'D'|'H'} (11 J, 12 Q, 13 K, 14 A).
-// - Suit order (Tien Len tie-breaks): S < C < D < H. Red = H/D, black = S/C.
+// - Suit order (tie-breaks): S < C < D < H. Red = H/D, black = S/C.
 // - Roulette payouts are TOTAL-RETURN multipliers (stake included):
 //   straight 36 (35:1 profit), even-money 2 (1:1), dozen/column 3 (2:1).
 // - Slots amounts are in units of TOTAL bet = 1 (20 lines x 0.05 per line),
@@ -132729,10 +132729,6 @@ if (typeof window !== 'undefined' && window) {
 //   floored to cents, clamped to [1.00, 100].
 // - Scratch prizes are drawn BEFORE the reveal; cells are then built to
 //   be consistent with the drawn prize (3 matching cells iff prize > 0).
-// - Tien Len chop bonuses (house scoring, published here): quad chops a
-//   single 2 = 2 pts; 3-pair sequence chops a single 2 = 3 pts; 4-pair
-//   sequence chops a single 2 = 4 pts; 4-pair sequence chops a pair of
-//   2s = 6 pts. Anything else = 0.
 
 var CLEngine = (function () {
   'use strict';
@@ -133520,255 +133516,6 @@ var CLEngine = (function () {
     return { tier: tier, prize: prize, cells: cells, winSymbol: winSymbol };
   }
 
-  // -------------------------------------------------------------- Tien Len
-  // Rank order 3 (low) -> 2 (high). Strength: 3..14 as numbered, 2 = 15.
-  // Suit order S<C<D<H for tie-breaks.
-  function tlStrength(r) {
-    return r === 2 ? 15 : r;
-  }
-
-  function tlTop(cards) {
-    var topRank = -1;
-    var topSuit = 0;
-    for (var i = 0; i < cards.length; i++) {
-      var st = tlStrength(cards[i].r);
-      if (st > topRank) { topRank = st; topSuit = suitValue(cards[i]); }
-      else if (st === topRank && suitValue(cards[i]) > topSuit) {
-        topSuit = suitValue(cards[i]);
-      }
-    }
-    return { topRank: topRank, topSuit: topSuit };
-  }
-
-  function tlMakePlay(type, cards) {
-    var sorted = cards.slice().sort(function (a, b) {
-      return (tlStrength(a.r) - tlStrength(b.r)) || (suitValue(a) - suitValue(b));
-    });
-    var top = tlTop(sorted);
-    return { type: type, cards: sorted, topRank: top.topRank, topSuit: top.topSuit };
-  }
-
-  function combinations(arr, k) {
-    var out = [];
-    var cur = [];
-    function walk(start) {
-      if (cur.length === k) { out.push(cur.slice()); return; }
-      for (var i = start; i < arr.length; i++) {
-        cur.push(arr[i]);
-        walk(i + 1);
-        cur.pop();
-      }
-    }
-    walk(0);
-    return out;
-  }
-
-  function cartesian(lists) {
-    var out = [[]];
-    for (var i = 0; i < lists.length; i++) {
-      var next = [];
-      for (var j = 0; j < out.length; j++) {
-        for (var k = 0; k < lists[i].length; k++) next.push(out[j].concat([lists[i][k]]));
-      }
-      out = next;
-    }
-    return out;
-  }
-
-  // Maximal runs of consecutive integers in a sorted rank list.
-  function tlRuns(sortedRanks) {
-    var runs = [];
-    var start = 0;
-    for (var i = 1; i <= sortedRanks.length; i++) {
-      if (i === sortedRanks.length || sortedRanks[i] !== sortedRanks[i - 1] + 1) {
-        runs.push(sortedRanks.slice(start, i));
-        start = i;
-      }
-    }
-    return runs;
-  }
-
-  // Legal combos in a hand. variant: 'north' | 'south' (default 'south').
-  // North: sequences same suit; pairs same color. South: sequences any
-  // suit (no 2s); pair sequences 3+ (south only).
-  function tlCombos(hand, variant) {
-    var v = variant || 'south';
-    var plays = [];
-    var byRank = {};
-    for (var i = 0; i < hand.length; i++) {
-      var r = hand[i].r;
-      (byRank[r] = byRank[r] || []).push(hand[i]);
-    }
-    var ranks = Object.keys(byRank).map(Number).sort(function (a, b) { return a - b; });
-    // Singles.
-    for (var s = 0; s < hand.length; s++) plays.push(tlMakePlay('single', [hand[s]]));
-    // Pairs / triples / quads.
-    for (var ri = 0; ri < ranks.length; ri++) {
-      var group = byRank[ranks[ri]];
-      var pairs = combinations(group, 2);
-      for (var pi = 0; pi < pairs.length; pi++) {
-        if (v === 'north') {
-          if (isRed(pairs[pi][0]) !== isRed(pairs[pi][1])) continue;
-        }
-        plays.push(tlMakePlay('pair', pairs[pi]));
-      }
-      var triples = combinations(group, 3);
-      for (var ti = 0; ti < triples.length; ti++) plays.push(tlMakePlay('triple', triples[ti]));
-      var quads = combinations(group, 4);
-      for (var qi = 0; qi < quads.length; qi++) plays.push(tlMakePlay('quad', quads[qi]));
-    }
-    // Sequences (no 2s, length 3+).
-    var seqRanks = ranks.filter(function (r) { return r !== 2; });
-    if (v === 'north') {
-      for (var si2 = 0; si2 < SUITS.length; si2++) {
-        var suit = SUITS[si2];
-        var suited = seqRanks.filter(function (r) {
-          return byRank[r].some(function (c) { return c.s === suit; });
-        }).sort(function (a, b) { return a - b; });
-        var runs = tlRuns(suited);
-        for (var ru = 0; ru < runs.length; ru++) {
-          var run = runs[ru];
-          for (var a = 0; a < run.length; a++) {
-            for (var b = a + 3; b <= run.length; b++) {
-              var cards = [];
-              for (var k = a; k < b; k++) {
-                for (var m = 0; m < byRank[run[k]].length; m++) {
-                  if (byRank[run[k]][m].s === suit) { cards.push(byRank[run[k]][m]); break; }
-                }
-              }
-              plays.push(tlMakePlay('seq', cards));
-            }
-          }
-        }
-      }
-    } else {
-      var runsS = tlRuns(seqRanks);
-      for (var ru2 = 0; ru2 < runsS.length; ru2++) {
-        var runS = runsS[ru2];
-        for (var a2 = 0; a2 < runS.length; a2++) {
-          for (var b2 = a2 + 3; b2 <= runS.length; b2++) {
-            var lists = [];
-            for (var k2 = a2; k2 < b2; k2++) lists.push(byRank[runS[k2]]);
-            var combos = cartesian(lists);
-            for (var c2 = 0; c2 < combos.length; c2++) plays.push(tlMakePlay('seq', combos[c2]));
-          }
-        }
-      }
-      // Pair sequences (south only): 3+ consecutive pairs, no 2s.
-      var pairRanks = seqRanks.filter(function (r) { return byRank[r].length >= 2; });
-      var runsP = tlRuns(pairRanks);
-      for (var ru3 = 0; ru3 < runsP.length; ru3++) {
-        var runP = runsP[ru3];
-        for (var a3 = 0; a3 < runP.length; a3++) {
-          for (var b3 = a3 + 3; b3 <= runP.length; b3++) {
-            var plists = [];
-            for (var k3 = a3; k3 < b3; k3++) plists.push(combinations(byRank[runP[k3]], 2));
-            var pcombos = cartesian(plists);
-            for (var c3 = 0; c3 < pcombos.length; c3++) {
-              var flat = [];
-              for (var f = 0; f < pcombos[c3].length; f++) flat = flat.concat(pcombos[c3][f]);
-              plays.push(tlMakePlay('seqpair', flat));
-            }
-          }
-        }
-      }
-    }
-    return plays;
-  }
-
-  function tlIsBomb(play, variant) {
-    if (!play) return false;
-    if (play.type === 'quad') return true;
-    if (play.type === 'seqpair' && (variant || 'south') === 'south') return true;
-    return false;
-  }
-
-  function tlIsSingleTwo(play) {
-    return !!play && play.type === 'single' && play.topRank === 15;
-  }
-
-  function tlIsPairTwos(play) {
-    return !!play && play.type === 'pair' && play.topRank === 15;
-  }
-
-  // Same type, higher top (rank, then suit); bombs per contract §0.1:
-  // quad beats a single 2 (both variants); 3+-pair sequence beats a
-  // single 2 (south); 4+-pair sequence beats a pair of 2s (south).
-  // A bigger bomb of the same type beats a smaller bomb.
-  function tlBeats(play, led, variant) {
-    var v = variant || 'south';
-    if (!led) return true;
-    if (!play) return false;
-    if (tlIsBomb(play, v)) {
-      if (tlIsSingleTwo(led)) return true;
-      if (tlIsPairTwos(led)) return play.type === 'seqpair' && play.cards.length >= 8;
-      if (tlIsBomb(led, v)) {
-        if (play.type !== led.type) return false;
-        if (play.type === 'seqpair' && play.cards.length !== led.cards.length) return false;
-        if (play.topRank !== led.topRank) return play.topRank > led.topRank;
-        return play.topSuit > led.topSuit;
-      }
-      return false;
-    }
-    if (tlIsBomb(led, v)) return false;
-    if (play.type !== led.type) return false;
-    if ((play.type === 'seq' || play.type === 'seqpair') &&
-        play.cards.length !== led.cards.length) return false;
-    if (play.topRank !== led.topRank) return play.topRank > led.topRank;
-    return play.topSuit > led.topSuit;
-  }
-
-  function tlLegal(hand, led, variant) {
-    var v = variant || 'south';
-    var all = tlCombos(hand, v);
-    if (!led) return all;
-    return all.filter(function (p) { return tlBeats(p, led, v); });
-  }
-
-  function tlChopBonus(play, target, variant) {
-    var v = variant || 'south';
-    if (!play || !target || !tlIsBomb(play, v)) return 0;
-    if (tlIsSingleTwo(target)) {
-      if (play.type === 'quad') return 2;
-      if (play.type === 'seqpair' && play.cards.length === 6) return 3;
-      if (play.type === 'seqpair' && play.cards.length >= 8) return 4;
-      return 0;
-    }
-    if (tlIsPairTwos(target)) {
-      if (play.type === 'seqpair' && play.cards.length >= 8) return 6;
-      return 0;
-    }
-    return 0;
-  }
-
-  // Instant win ("toi trang"): four 2s, dragon (one of each rank 3..A),
-  // six-pair sequence (south only: 6 pairs + 1 single in 13 cards).
-  function tlInstantWin(hand, variant) {
-    var v = variant || 'south';
-    if (!hand || hand.length !== 13) return null;
-    var counts = {};
-    for (var i = 0; i < hand.length; i++) counts[hand[i].r] = (counts[hand[i].r] || 0) + 1;
-    if (counts[2] === 4) return 'four-twos';
-    var dragon = counts[2] === 1;
-    for (var r = 3; r <= 14; r++) {
-      if (counts[r] !== 1) { dragon = false; break; }
-    }
-    if (dragon) return 'dragon';
-    if (v === 'south') {
-      var pairs = 0;
-      var singles = 0;
-      var other = false;
-      var keys = Object.keys(counts);
-      for (var k = 0; k < keys.length; k++) {
-        if (counts[keys[k]] === 2) pairs++;
-        else if (counts[keys[k]] === 1) singles++;
-        else other = true;
-      }
-      if (!other && pairs === 6 && singles === 1) return 'six-pairs';
-    }
-    return null;
-  }
-
   return {
     createRng: createRng,
     hashSeed: hashSeed,
@@ -133808,12 +133555,6 @@ var CLEngine = (function () {
       }
       return out;
     })(),
-    tlCombos: tlCombos,
-    tlBeats: tlBeats,
-    tlLegal: tlLegal,
-    tlIsBomb: tlIsBomb,
-    tlInstantWin: tlInstantWin,
-    tlChopBonus: tlChopBonus
   };
 })();
 
@@ -133881,7 +133622,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     rocket: { min: 1, max: 500 },
     roulette: { min: 1, max: 500 },
     baccarat: { min: 5, max: 500 },
-    tienlen: { ante: 10 },
     scratch: [1, 5, 10, 25, 50],
     craps: { min: 5, max: 500 },
     videopoker: { min: 1, max: 25 },
@@ -133892,7 +133632,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
   };
 
   var GAMES = ['slots', 'blackjack', 'holdem', 'rocket', 'roulette',
-    'baccarat', 'tienlen-north', 'tienlen-south', 'scratch',
+    'baccarat', 'scratch',
     'craps', 'videopoker', 'keno', 'threecard', 'sicbo', 'bigsix'];
 
   /* ---------- archetypes (CL-ROSTER.md base table) ---------- */
@@ -133933,7 +133673,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['r15', 'Cedric Fontaine', 'M', 'Quiet Calculator', 'baccarat', 'neat side part, pinstripe suit'],
     ['r16', 'Chance Ryder', 'M', 'Lucky Charmer', 'rocket', 'sandy hair, lucky cap'],
     ['r17', 'Chase Donovan', 'M', 'Aggressive Bluffer', 'blackjack', 'dark spiky hair, gold chain'],
-    ['r18', 'Cormac Byrne', 'M', 'Old-Timer', 'tienlen-south', 'red hair, beard, flat cap'],
+    ['r18', 'Cormac Byrne', 'M', 'Old-Timer', 'blackjack', 'red hair, beard, flat cap'],
     ['r19', 'Cruz Herrera', 'M', 'Comeback Kid', 'holdem', 'black curls, open collar shirt'],
     ['r20', 'Dario Fontaine', 'M', 'High-Roller', 'baccarat', 'slicked dark hair, cream suit'],
     ['r21', 'Dashiell Grey', 'M', 'Quiet Calculator', 'holdem', 'gray eyes, black suit, pocket square'],
@@ -133950,7 +133690,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['r32', 'Frankie Doyle', 'M', 'Lucky Charmer', 'slots', 'dark curls, Hawaiian shirt'],
     ['r33', 'Gabriel Ortiz', 'M', 'Social Butterfly', 'holdem', 'black hair, warm smile, blazer'],
     ['r34', 'Garrett Sloan', 'M', 'Cautious Grinder', 'blackjack', 'brown buzz cut, polo shirt'],
-    ['r35', 'Gideon Park', 'M', 'Quiet Calculator', 'tienlen-north', 'black straight hair, glasses, dark jacket'],
+    ['r35', 'Gideon Park', 'M', 'Quiet Calculator', 'videopoker', 'black straight hair, glasses, dark jacket'],
     ['r36', 'Giovanni Rossi', 'M', 'High-Roller', 'roulette', 'gray temples, silk shirt'],
     ['r37', 'Grayson Pike', 'M', 'Wild Card', 'rocket', 'ash-blond spikes, denim vest'],
     ['r38', 'Hank Mercer', 'M', 'Old-Timer', 'blackjack', 'gray beard, cowboy hat'],
@@ -133959,7 +133699,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['r41', 'Heath Lawson', 'M', 'Comeback Kid', 'rocket', 'brown side sweep, track jacket'],
     ['r42', 'Holden Pierce', 'M', 'Stone-Cold Pro', 'baccarat', 'steel-gray hair, three-piece suit'],
     ['r43', 'Hunter Nash', 'M', 'Aggressive Bluffer', 'holdem', 'dark stubble, camo jacket'],
-    ['r44', 'Ian McAllister', 'M', 'Cautious Grinder', 'tienlen-south', 'red-brown hair, knit sweater'],
+    ['r44', 'Ian McAllister', 'M', 'Cautious Grinder', 'baccarat', 'red-brown hair, knit sweater'],
     ['r45', 'Isaac Feldman', 'M', 'Math Whiz', 'blackjack', 'curly black hair, bow tie'],
     ['r46', 'Jack Sullivan', 'M', 'Social Butterfly', 'roulette', 'blond side part, striped shirt'],
     ['r47', 'Jasper Kane', 'M', 'Lucky Charmer', 'slots', 'black emo fringe, choker'],
@@ -133990,7 +133730,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['r72', 'Brooke Ellis', 'F', 'Social Butterfly', 'slots', 'blond ponytail, denim jacket'],
     ['r73', 'Camila Torres', 'F', 'High-Roller', 'roulette', 'dark long hair, red dress'],
     ['r74', 'Carmen Delgado', 'F', 'Cautious Grinder', 'baccarat', 'black bun, gold glasses'],
-    ['r75', 'Carolina Mendes', 'F', 'Social Butterfly', 'tienlen-south', 'brown curls, floral top'],
+    ['r75', 'Carolina Mendes', 'F', 'Social Butterfly', 'roulette', 'brown curls, floral top'],
     ['r76', 'Cassandra Webb', 'F', 'Quiet Calculator', 'holdem', 'dark straight hair, suit'],
     ['r77', 'Catherine Ashford', 'F', 'Patient Sniper', 'baccarat', 'chestnut chignon, pearls'],
     ['r78', 'Celeste Dubois', 'F', 'High-Roller', 'roulette', 'silver waves, blue gown'],
@@ -134007,7 +133747,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['r89', 'Elisa Ferraro', 'F', 'High-Roller', 'baccarat', 'dark bun, diamond earrings'],
     ['r90', 'Ella Grant', 'F', 'Comeback Kid', 'slots', 'light brown ponytail, orange top'],
     ['r91', 'Elle Sinclair', 'F', 'Social Butterfly', 'roulette', 'red waves, polka-dot dress'],
-    ['r92', 'Eloise Marchand', 'F', 'Quiet Calculator', 'tienlen-north', 'dark braided bun, embroidered top'],
+    ['r92', 'Eloise Marchand', 'F', 'Quiet Calculator', 'blackjack', 'dark braided bun, embroidered top'],
     ['r93', 'Emilia Conti', 'F', 'Lucky Charmer', 'slots', 'brown waves, yellow sundress'],
     ['r94', 'Emma Larsen', 'F', 'Cautious Grinder', 'blackjack', 'blond braid, sweater vest'],
     ['r95', 'Erica Hale', 'F', 'Aggressive Bluffer', 'rocket', 'dark red hair, moto jacket'],
@@ -134060,8 +133800,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     ['rocket', 'rocket-jax', 'Jax Ferreira', 'M', 'spiky dark hair, flight jacket', 'Pick your cash-out before you launch — then keep your word.'],
     ['roulette', 'roulette-odette', 'Odette Aubert', 'F', 'silver bob, violet dress', 'The wheel has no memory. Bet the layout, not the last spin.'],
     ['baccarat', 'baccarat-henri', 'Henri Rousseau', 'M', 'neat mustache, tuxedo', 'Banker is the best bet on the table. The tie is a trap.'],
-    ['tienlen-north', 'tln-linh', 'Linh Tran', 'F', 'long black hair, teal ao dai', 'In the North, suits and colors are law. Shed low, keep your bombs.'],
-    ['tienlen-south', 'tls-minh', 'Minh Nguyen', 'M', 'short black hair, linen shirt', 'In the South, sequences run free — but never waste a bomb on a small pot.'],
     ['scratch', 'scratch-penny', 'Penny Kowalski', 'F', 'blond curls, polka-dot blouse', 'A ticket is a lottery with better lighting. Never chase a loser.'],
     ['craps', 'craps-rocco', 'Rocco Marchetti', 'M', 'Sharp-suited stickman with a pencil moustache and a Brooklyn drawl.', 'The dice don\'t owe you anything — but the pass line owes you the least.'],
     ['videopoker', 'vp-vera', 'Vera Kowalski', 'F', 'Sharp-eyed card sharp in a green visor, gold earrings, calm smile', 'Five cards, one right hold. I will show you which.'],
@@ -134246,20 +133984,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
       { title: 'Banker is the best bet', text: 'Banker wins slightly more often, so Banker wins pay a 5% commission. Player pays even money. Tie pays 8 to 1 — but the house edge on Tie is over 14%, so treat it as a lottery ticket, not a strategy.', demo: { kind: 'odds', note: 'Banker edge ~1.06%, Player ~1.24%, Tie ~14.4%.' } },
       { title: 'Drawing rules are fixed', text: 'A third card is drawn by a strict table both hands must follow — nobody chooses. That is why baccarat is a pure bankroll game: pick your side, size your bet, accept the result.', demo: { kind: 'rules', note: 'Third-card rules are automatic (punto banco).' } }
     ],
-    'tienlen-north': [
-      { title: 'Rank order: 3 is low, 2 is high', text: 'Cards rank 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 2 — the 2 is the highest card. Suit order is spades, clubs, diamonds, hearts, weakest to strongest.', demo: { kind: 'ranks', order: ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'] } },
-      { title: 'Northern combos are strict', text: 'Sequences must be all the same suit. Pairs must be the same color — both red (hearts, diamonds) or both black (spades, clubs). Triples are three of a kind. A play must match the led combination and its suit or color rule to beat it.', demo: { kind: 'combos', variant: 'north', note: 'Sequence: same suit. Pair: same color.' } },
-      { title: 'Bombs beat the mighty 2', text: 'Four of a kind beats a single 2, and a higher 2 beats a lower 2. Bombs are precious — save them for a 2, not for a small single.', demo: { kind: 'bomb', play: 'four of a kind', beats: 'a single 2' } },
-      { title: 'Shed everything, first', text: 'First to play all 13 cards wins the hand. Everyone else ranks by cards left. A 2 stuck in your hand at the end costs $5 per 2, paid to the winner.', demo: { kind: 'scoring', ante: 10, penalty: 5, note: '$10 ante each, $40 pot. Instant win takes the pot.' } },
-      { title: 'Instant wins', text: 'Four 2s, or a dragon straight (3 through ace plus a 2 — all 13 ranks) wins the hand instantly and takes the pot. If you are dealt one, do not overthink it.', demo: { kind: 'instant', hands: ['four 2s', 'dragon straight'] } }
-    ],
-    'tienlen-south': [
-      { title: 'Rank order: 3 is low, 2 is high', text: 'Cards rank 3 up to 2, the highest card. Suit order is spades, clubs, diamonds, hearts — suits only break ties here, they do not restrict your plays.', demo: { kind: 'ranks', order: ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'] } },
-      { title: 'Southern combos run free', text: 'Sequences of 3 or more can mix suits (but never include a 2). Pairs, triples, and four of a kind are three or four of the same rank. Pair sequences — 3 or more consecutive pairs — are a Southern special.', demo: { kind: 'combos', variant: 'south', note: 'Sequences: any suits, no 2s. Pair sequences: 3+ pairs.' } },
-      { title: 'Bombs chop the 2s', text: 'Four of a kind beats a single 2. A 3-pair sequence beats a single 2. A 4-pair sequence beats a pair of 2s. Chopping a 2 earns bonus points — but a wasted bomb is gone forever.', demo: { kind: 'bomb', play: 'four of a kind / pair sequences', beats: 'single 2 / pair of 2s' } },
-      { title: 'Three of spades leads', text: 'The player holding the 3 of spades leads the first hand. After that, the previous hand winner leads. Lead low and shed — every card you keep is a card that can beat you later.', demo: { kind: 'lead', card: { r: 3, s: 'S' } } },
-      { title: 'Instant wins and penalties', text: 'Four 2s, a dragon straight, or a 6-pair sequence wins instantly and takes the pot. A 2 left in your hand at the end costs $5 each, paid to the winner.', demo: { kind: 'instant', hands: ['four 2s', 'dragon straight', '6-pair sequence'] } }
-    ],
     scratch: [
       { title: 'Pick a ticket', text: 'Five tickets: $1, $5, $10, $25, and $50, each with its own theme and published prize table. Bigger tickets mean bigger top prizes — and the same honest odds, printed on the ticket.', demo: { kind: 'tickets', tiers: [1, 5, 10, 25, 50] } },
       { title: 'Scratch to reveal', text: 'Rub the panels to reveal your symbols — twenty of them, four rows of five. The prize was already decided when the ticket was printed — scratching only reveals it, it never changes it. The ticket settles the moment three match, or the moment no win is possible.', demo: { kind: 'ticket', note: 'Prize pre-generated before the reveal.' } },
@@ -134334,18 +134058,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
       minBet: 5, maxBet: 500,
       oddsText: 'Banker edge ~1.06% (5% commission, rounded to the nearest dollar: a $5 Banker win pays $5 profit, a $25 win pays $24), Player ~1.24%, Tie ~14.4% (pays 8:1). No side bets.',
       rulesText: 'Bet Player, Banker, or Tie. Hands are dealt by fixed punto-banco drawing rules; closest to 9 wins. Tens and face cards count 0; only the last digit of the total counts. Banker wins pay a 5% commission rounded to the nearest dollar. Bets $5–$500.'
-    },
-    'tienlen-north': {
-      name: 'Tien Len — North', tagline: 'Strict suits, strict colors, sharp play.',
-      minBet: 10, maxBet: 10,
-      oddsText: 'Skill game vs 3 AI rivals. $10 ante per player, $40 pot. Instant win takes the pot. 2s left in hand cost $5 each.',
-      rulesText: 'Northern rules: sequences must be one suit; pairs must be one color (red hearts/diamonds or black spades/clubs); triples are three of a kind. Four of a kind beats a single 2; higher 2 beats lower 2. First to shed all 13 cards wins. Instant win: four 2s or dragon straight, takes the pot.'
-    },
-    'tienlen-south': {
-      name: 'Tien Len — South', tagline: 'Free sequences, deadly bombs.',
-      minBet: 10, maxBet: 10,
-      oddsText: 'Skill game vs 3 AI rivals. $10 ante per player, $40 pot. Instant win takes the pot. 2s left in hand cost $5 each.',
-      rulesText: 'Southern rules: sequences of 3+ any suits (no 2s); pair sequences of 3+ consecutive pairs. Bombs: four of a kind beats a single 2, 3-pair sequence beats a single 2, 4-pair sequence beats a pair of 2s. 3 of spades leads the first hand; previous winner leads after. First to shed all 13 cards wins. Instant win: four 2s, dragon straight, or 6-pair sequence, takes the pot.'
     },
     scratch: {
       name: 'Scratch-Offs', tagline: 'Three tickets, one lucky rub.',
@@ -134428,8 +134140,8 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
  * scope: the functions below take no deck, no crash point, no prize.
  *
  * Self-contained: the engine (CLEngine) is not built yet, so this file
- * carries its own small evaluator / Tien Len legality helpers, exposed
- * under CLModes._internals for tests. When CLEngine lands, the UI should
+ * carries its own small evaluator helpers, exposed under
+ * CLModes._internals for tests. When CLEngine lands, the UI should
  * use it for real games; these helpers exist only so the AI and the
  * tournament sim can run standalone and deterministically.
  */
@@ -134787,247 +134499,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     return 'hit';
   }
 
-  /* ================= Tien Len =================
-   * Rank order 3..A,2 (2 highest). tlRank: 2 -> 15, else face value.
-   * Suit order S<C<D<H. North: sequences same suit; pairs same color
-   * (H/D red, S/C black). South: sequences any suit, no 2s; pair
-   * sequences 3+. Bombs: quad beats a single 2; (south) 3-pair seq
-   * beats a single 2; 4-pair seq beats a pair of 2s.
-   * Inputs (ONLY these are read): rival params, hand (own cards),
-   * led (the play to beat, or null), variant, playedCards (PUBLIC
-   * cards already played — what a human could track), rng. */
-  function tlRank(c) { return c.r === 2 ? 15 : c.r; }
-  function tlColor(s) { return (s === 'H' || s === 'D') ? 'R' : 'B'; }
-  function tlCombos(hand, variant) {
-    var plays = [], i, j;
-    var byRank = {};
-    (hand || []).forEach(function (c) {
-      (byRank[c.r] = byRank[c.r] || []).push(c);
-    });
-    function topSuit(cs) {
-      var m = 0;
-      cs.forEach(function (c) { m = Math.max(m, suitVal(c.s)); });
-      return m;
-    }
-    // Singles.
-    (hand || []).forEach(function (c) {
-      plays.push({ type: 'single', cards: [c], topRank: tlRank(c), topSuit: suitVal(c.s) });
-    });
-    // Pairs / triples / quads.
-    Object.keys(byRank).forEach(function (rk) {
-      var g = byRank[rk], r = +rk;
-      if (g.length >= 2) {
-        for (i = 0; i < g.length; i++) {
-          for (j = i + 1; j < g.length; j++) {
-            if (variant === 'north' && tlColor(g[i].s) !== tlColor(g[j].s)) { continue; }
-            plays.push({
-              type: 'pair', cards: [g[i], g[j]], topRank: tlRank(g[i]),
-              topSuit: Math.max(suitVal(g[i].s), suitVal(g[j].s)),
-              color: tlColor(g[i].s)
-            });
-          }
-        }
-      }
-      if (g.length >= 3) {
-        plays.push({ type: 'triple', cards: g.slice(0, 3), topRank: tlRank(g[0]), topSuit: topSuit(g.slice(0, 3)) });
-      }
-      if (g.length >= 4) {
-        plays.push({ type: 'quad', cards: g.slice(0, 4), topRank: tlRank(g[0]), topSuit: 3 });
-      }
-    });
-    // Sequences (no 2s): north per-suit runs; south any-suit runs with
-    // the lowest-suit representative per rank.
-    function addSeqRuns(runs, suitOf) {
-      runs.forEach(function (run) {
-        if (run.length < 3) { return; }
-        function seqFor(lo, hi) {
-          var cs = [];
-          for (var k = lo; k <= hi; k++) { cs.push(suitOf(run[k])); }
-          return {
-            type: 'seq', cards: cs,
-            topRank: tlRank(cs[cs.length - 1]),
-            topSuit: suitVal(cs[cs.length - 1].s),
-            suit: suitVal(cs[0].s)
-          };
-        }
-        plays.push(seqFor(0, run.length - 1));
-        for (var w = 0; w + 3 <= run.length; w++) {
-          if (run.length > 3) { plays.push(seqFor(w, w + 2)); }
-        }
-      });
-    }
-    if (variant === 'north') {
-      ['S', 'C', 'D', 'H'].forEach(function (suit) {
-        var rs = (hand || []).filter(function (c) { return c.s === suit && c.r !== 2; })
-          .map(function (c) { return c.r; }).sort(function (a, b) { return a - b; });
-        var runs = [], cur = [];
-        rs.forEach(function (r) {
-          if (cur.length && r !== cur[cur.length - 1] + 1) { runs.push(cur); cur = []; }
-          if (cur.indexOf(r) < 0) { cur.push(r); }
-        });
-        if (cur.length) { runs.push(cur); }
-        addSeqRuns(runs, function (r) {
-          return (hand || []).filter(function (c) { return c.s === suit && c.r === r; })[0];
-        });
-      });
-    } else {
-      var present = {};
-      (hand || []).forEach(function (c) { if (c.r !== 2) { present[c.r] = present[c.r] || c; } });
-      var allRanks = Object.keys(present).map(Number).sort(function (a, b) { return a - b; });
-      var runs2 = [], cur2 = [];
-      allRanks.forEach(function (r) {
-        if (cur2.length && r !== cur2[cur2.length - 1] + 1) { runs2.push(cur2); cur2 = []; }
-        cur2.push(r);
-      });
-      if (cur2.length) { runs2.push(cur2); }
-      // Lowest-suit representative per rank.
-      var rep = {};
-      (hand || []).forEach(function (c) {
-        if (c.r === 2) { return; }
-        if (!rep[c.r] || suitVal(c.s) < suitVal(rep[c.r].s)) { rep[c.r] = c; }
-      });
-      addSeqRuns(runs2, function (r) { return rep[r]; });
-      // Pair sequences (south only): runs of ranks holding a pair.
-      var pairRanks = Object.keys(byRank).filter(function (rk) {
-        return byRank[rk].length >= 2 && +rk !== 2;
-      }).map(Number).sort(function (a, b) { return a - b; });
-      var pruns = [], cur3 = [];
-      pairRanks.forEach(function (r) {
-        if (cur3.length && r !== cur3[cur3.length - 1] + 1) { pruns.push(cur3); cur3 = []; }
-        cur3.push(r);
-      });
-      if (cur3.length) { pruns.push(cur3); }
-      pruns.forEach(function (run) {
-        if (run.length < 3) { return; }
-        function seqPairFor(lo, hi) {
-          var cs = [];
-          for (var k = lo; k <= hi; k++) {
-            var g = byRank[run[k]].slice().sort(function (a, b) { return suitVal(a.s) - suitVal(b.s); });
-            cs.push(g[0], g[1]);
-          }
-          return {
-            type: 'seqpair', cards: cs,
-            topRank: tlRank(cs[cs.length - 1]),
-            topSuit: suitVal(cs[cs.length - 1].s)
-          };
-        }
-        plays.push(seqPairFor(0, run.length - 1));
-        for (var w = 0; w + 3 <= run.length; w++) {
-          if (run.length > 3) { plays.push(seqPairFor(w, w + 2)); }
-        }
-      });
-    }
-    return plays;
-  }
-  function tlIsBomb(play, variant) {
-    if (!play) { return false; }
-    if (play.type === 'quad') { return true; }
-    if (variant === 'south' && play.type === 'seqpair' && play.cards.length >= 6) { return true; }
-    return false;
-  }
-  function tlBeats(play, led, variant) {
-    if (!led) { return true; }
-    if (tlIsBomb(play, variant)) {
-      if (led.type === 'single' && led.topRank === 15) {
-        if (play.type === 'quad') { return true; }
-        if (play.type === 'seqpair' && play.cards.length >= 6) { return true; }
-      }
-      if (variant === 'south' && led.type === 'pair' && led.topRank === 15 &&
-        play.type === 'seqpair' && play.cards.length >= 8) { return true; }
-      if (tlIsBomb(led, variant)) {
-        if (play.type === 'quad' && led.type === 'quad') { return play.topRank > led.topRank; }
-        if (play.type === 'seqpair' && led.type === 'seqpair') {
-          if (play.cards.length !== led.cards.length) { return play.cards.length > led.cards.length; }
-          return play.topRank > led.topRank;
-        }
-        if (play.type === 'seqpair' && led.type === 'quad') { return play.cards.length >= 8; }
-        if (play.type === 'quad' && led.type === 'seqpair') { return led.cards.length < 8; }
-      }
-      return false;
-    }
-    if (tlIsBomb(led, variant)) { return false; }
-    if (play.type !== led.type) { return false; }
-    if (play.cards.length !== led.cards.length) { return false; }
-    if (variant === 'north') {
-      if (play.type === 'seq' && play.suit !== led.suit) { return false; }
-      if (play.type === 'pair' && play.color !== led.color) { return false; }
-    }
-    if (play.topRank !== led.topRank) { return play.topRank > led.topRank; }
-    return play.topSuit > led.topSuit;
-  }
-  function tlLegal(hand, led, variant) {
-    var combos = tlCombos(hand, variant);
-    if (!led) { return combos; }
-    return combos.filter(function (p) { return tlBeats(p, led, variant); });
-  }
-  function tlInstantWin(hand, variant) {
-    var twos = (hand || []).filter(function (c) { return c.r === 2; }).length;
-    if (twos === 4) { return 'four-twos'; }
-    var ranks = {};
-    (hand || []).forEach(function (c) { ranks[c.r] = 1; });
-    var dragon = true;
-    for (var r = 3; r <= 14; r++) { if (!ranks[r]) { dragon = false; } }
-    if (dragon && twos >= 1 && (hand || []).length === 13) { return 'dragon'; }
-    if (variant === 'south') {
-      var pairs = 0;
-      Object.keys(ranks).forEach(function () { });
-      var byRank = {};
-      (hand || []).forEach(function (c) { byRank[c.r] = (byRank[c.r] || 0) + 1; });
-      var pairRanks = Object.keys(byRank).filter(function (k) { return byRank[k] >= 2; })
-        .map(Number).sort(function (a, b) { return a - b; });
-      var run = 1, best = 1;
-      for (var i = 1; i < pairRanks.length; i++) {
-        run = pairRanks[i] === pairRanks[i - 1] + 1 ? run + 1 : 1;
-        best = Math.max(best, run);
-      }
-      if (best >= 6) { return 'six-pairs'; }
-    }
-    return null;
-  }
-  // Returns a play {type, cards, ...} or null (pass). Strategy: lead
-  // low, shed cheaply, conserve bombs unless chopping a 2, in the
-  // endgame, or no 2s remain unplayed (public tracking).
-  function decideTienLen(rival, hand, led, variant, playedCards, rng) {
-    var P = rivalParams(rival);
-    rng = rngFor(rng, 'tienlen');
-    variant = variant === 'south' ? 'south' : 'north';
-    hand = (hand || []).slice();
-    if (!hand.length) { return null; }
-    var legal = tlLegal(hand, led, variant);
-    if (!legal.length) { return null; }
-    function cost(p) { return p.topRank * 10 + p.cards.length; }
-    function cheapest(pool) {
-      return pool.slice().sort(function (a, b) {
-        return (cost(a) - cost(b)) || (a.cards.length - b.cards.length);
-      })[0];
-    }
-    if (!led) {
-      var nonBomb = legal.filter(function (p) { return !tlIsBomb(p, variant); });
-      var pool = nonBomb.length ? nonBomb : legal;
-      var seqs = pool.filter(function (p) { return p.type === 'seq' && p.cards.length >= 4; })
-        .sort(function (a, b) { return a.topRank - b.topRank; });
-      if (seqs.length && hand.length >= 8 && seqs[0].topRank <= 10) { return seqs[0]; }
-      return cheapest(pool);
-    }
-    var beating = legal.slice().sort(function (a, b) { return cost(a) - cost(b); });
-    var best = beating[0];
-    if (!tlIsBomb(best, variant)) {
-      // Occasionally pass a high single to keep a strong hand together.
-      if (best.topRank >= 13 && hand.length > 8 && rng() < P.tightness * 0.2) { return null; }
-      return best;
-    }
-    var choppingTwo = (led.type === 'single' && led.topRank === 15) ||
-      (led.type === 'pair' && led.topRank === 15);
-    var played = playedCards || [];
-    var twosSeen = played.filter(function (c) { return c.r === 2; }).length +
-      hand.filter(function (c) { return c.r === 2; }).length;
-    var twosLeft = 4 - twosSeen; // 2s held by others, from public info
-    var endgame = hand.length <= 6;
-    if (choppingTwo || endgame || twosLeft <= 0) { return best; }
-    if (rng() < P.risk * 0.25) { return best; }
-    return null;
-  }
-
   /* ================= pure-chance bet sizing =================
    * No skill edge exists in slots/roulette/baccarat/rocket/scratch,
    * so smart play is bankroll management: a fraction of the bankroll
@@ -135040,8 +134511,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     rocket: { min: 1, max: 500 },
     roulette: { min: 1, max: 500 },
     baccarat: { min: 5, max: 500 },
-    'tienlen-north': { min: 10, max: 10 },
-    'tienlen-south': { min: 10, max: 10 },
     scratch: { min: 1, max: 25 },
     craps: { min: 5, max: 500 },
     videopoker: { min: 1, max: 25 },
@@ -135105,14 +134574,14 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
   var GAME_EV = {
     slots: 0.96, blackjack: 0.995, holdem: 1.0, rocket: 0.99,
     roulette: 0.973, baccarat: 0.986,
-    'tienlen-north': 1.0, 'tienlen-south': 1.0, scratch: 0.65,
+    scratch: 0.65,
     craps: 0.992, videopoker: 0.9954, keno: 0.75,
     threecard: 0.95, sicbo: 0.90, bigsix: 0.90
   };
   function gameEdge(rival, game) {
     var P = rivalParams(rival);
     var e = GAME_EV[game] != null ? GAME_EV[game] : 0.97;
-    if (game === 'holdem' || game === 'tienlen-north' || game === 'tienlen-south') {
+    if (game === 'holdem') {
       e = clamp(e + (0.5 - P.tightness) * 0.04 + (P.aggression - 0.5) * 0.02, 0.94, 1.06);
     } else if (game === 'blackjack') {
       e = clamp(e - (P.risk - 0.5) * 0.01, 0.97, 1.0);
@@ -135385,9 +134854,9 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
    * Simulated players with basic strategy, starting at $1,000 and
    * aiming at $10,000. Model, stated plainly so it can be argued with:
    * - One round is one bet; an hour of play is 60 rounds.
-   * - Game mix: holdem 40% (skilled edge +4% vs the weak field),
-   *   Tien Len 25% (+3%), blackjack 20% (basic strategy, -0.5%),
-   *   slots 6% (-4%), roulette 5% (-2.7%), rocket 4% (-1%).
+   * - Game mix: holdem 65% (skilled edge +4% vs the weak field),
+   *   blackjack 20% (basic strategy, -0.5%), slots 6% (-4%),
+   *   roulette 5% (-2.7%), rocket 4% (-1%).
    *   The blend is a small positive edge: a skilled player who mostly
    *   plays skill games CAN climb; a slots-only player cannot.
    * - Even-money outcome model per round: win +bet with probability
@@ -135397,8 +134866,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
    *   and is back to playable — that is the no-soft-lock proof.
    * Returns {medianHoursToGoal, brokeRate, maxHours, noSoftLock, ...}. */
   var ECON_MIX = [
-    { game: 'holdem', w: 0.40, edge: 0.04 },
-    { game: 'tienlen', w: 0.25, edge: 0.03 },
+    { game: 'holdem', w: 0.65, edge: 0.04 },
     { game: 'blackjack', w: 0.20, edge: -0.005 },
     { game: 'slots', w: 0.06, edge: -0.04 },
     { game: 'roulette', w: 0.05, edge: -0.027 },
@@ -135476,7 +134944,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
     createRng: createRng,
     decidePoker: decidePoker,
     decideBlackjack: decideBlackjack,
-    decideTienLen: decideTienLen,
     decideBet: decideBet,
     decideRocket: decideRocket,
     simulateRivalDay: simulateRivalDay,
@@ -135487,11 +134954,6 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
       evaluateHoldem: evaluateHoldem,
       compareHoldem: compareEval,
       blackjackValue: blackjackValue,
-      tlCombos: tlCombos,
-      tlBeats: tlBeats,
-      tlLegal: tlLegal,
-      tlIsBomb: tlIsBomb,
-      tlInstantWin: tlInstantWin,
       preflopScore: preflopScore,
       postflopScore: postflopScore,
       gameEdge: gameEdge,
@@ -139990,7 +139452,7 @@ var CLGame = (function () {
   var SPLASH_MS = 3000;
 
   var GAME_IDS = ['slots', 'blackjack', 'holdem', 'rocket', 'roulette',
-    'baccarat', 'tienlen-north', 'tienlen-south', 'scratch',
+    'baccarat', 'scratch',
     'craps', 'videopoker', 'keno', 'threecard', 'sicbo', 'bigsix'];
 
   var GAME_META = {
@@ -140000,8 +139462,6 @@ var CLGame = (function () {
     rocket: { name: 'Rocket', icon: '\uD83D\uDE80', tag: 'Crash game' },
     roulette: { name: 'Roulette', icon: '\uD83C\uDFB2', tag: 'European' },
     baccarat: { name: 'Baccarat', icon: '\uD83C\uDFB4', tag: 'Punto banco' },
-    'tienlen-north': { name: 'Tien Len North', icon: '\uD83C\uDCCF', tag: 'Mien Bac' },
-    'tienlen-south': { name: 'Tien Len South', icon: '\uD83C\uDCCF', tag: 'Mien Nam' },
     scratch: { name: 'Scratch-Off', icon: '\uD83C\uDFAB', tag: '$1–$50' },
     craps: { name: 'Craps', icon: '\uD83C\uDFB2', tag: 'Pass line, field & place bets' },
     videopoker: { name: 'Video Poker', icon: '\uD83C\uDCCF', tag: 'Jacks or Better' },
@@ -140179,7 +139639,6 @@ var CLGame = (function () {
   var _slotsCountTimer = 0; /* win-amount count-up interval at slots settle */
   var _bjStageTimer = 0; /* blackjack dealer-draw staging ticks (350ms) */
   var _bacTimer = 0; /* baccarat third-card reveal beat (400ms) */
-  var _tlTimer = 0; /* tien len rival-turn pacing ticks (450ms) */
   var _rocketIgniteTimer = 0; /* rocket launch flame (600ms) */
   var _bankrollHold = null; /* displayed bankroll while a result is held (roulette spin); null = show _profile.bankroll */
   var _scratchPending = {};
@@ -140208,7 +139667,6 @@ var CLGame = (function () {
     rocket: { min: 1, max: 500 },
     roulette: { min: 1, max: 500 },
     baccarat: { min: 5, max: 500 },
-    tienlen: { ante: 10 },
     scratch: [1, 5, 10, 25, 50],
     craps: { min: 5, max: 500 },
     videopoker: { min: 1, max: 25 },
@@ -140249,12 +139707,6 @@ var CLGame = (function () {
     baccarat: { name: 'Baccarat', minBet: 5, maxBet: 500,
       oddsText: 'Banker wins pay 5% commission, rounded to the nearest dollar ($5 Banker win pays $5 profit, $25 pays $24). Tie pays 8:1. Punto banco drawing rules.',
       rulesText: 'Bet Player, Banker, or Tie, then the cards play themselves under punto banco rules. Closest to 9 wins. Banker wins pay a 5% commission rounded to the nearest dollar. Tie pays 8:1. No side bets.' },
-    'tienlen-north': { name: 'Tien Len North', minBet: 10, maxBet: 10,
-      oddsText: '$10 ante per player per hand. Winner takes the $40 pot plus $5 per 2 left in a rival hand.',
-      rulesText: 'Northern rules: sequences must be all the same suit; pairs must be the same color (red hearts/diamonds, black spades/clubs); triples are three of a kind. Four of a kind beats a single 2; a higher 2 beats a lower 2. First to shed all cards wins. Four 2s or a dragon straight (3 to Ace plus a 2) wins instantly and takes the pot. Each 2 left in hand costs $5.' },
-    'tienlen-south': { name: 'Tien Len South', minBet: 10, maxBet: 10,
-      oddsText: '$10 ante per player per hand. Winner takes the $40 pot plus $5 per 2 left in a rival hand.',
-      rulesText: 'Southern rules: sequences of 3+ in any suits (no 2s), sequences of 3+ pairs, singles, pairs, triples, four of a kind. Bombs: four of a kind beats a single 2, a 3-pair sequence beats a single 2, a 4-pair sequence beats a pair of 2s. 3 of spades leads the first hand; the previous winner leads after that. Instant wins: four 2s, dragon straight, 6-pair sequence — all take the pot. Each 2 left in hand costs $5.' },
     scratch: { name: 'Scratch-Off', minBet: 1, maxBet: 50,
       oddsText: 'RTP about 65.75% on every tier. Prizes are fixed before you scratch — scratching never changes the outcome.',
       rulesText: 'Buy a ticket ($1, $5, $10, $25, or $50) and tap the twenty panels to reveal them. Match three of a kind to win that prize. The ticket settles as soon as three match or no win is possible. The prize is decided when the ticket is printed, before you scratch anything.' },
@@ -140285,8 +139737,6 @@ var CLGame = (function () {
     rocket: { id: 'rocket-jax', name: 'Jax Ferreira', gender: 'M', tagline: 'Greed crashes rockets. Discipline flies them.' },
     roulette: { id: 'roulette-odette', name: 'Odette Aubert', gender: 'F', tagline: 'The wheel owes nobody anything. Bet like you know it.' },
     baccarat: { id: 'baccarat-henri', name: 'Henri Rousseau', gender: 'M', tagline: 'Baccarat is a coin flip in a tuxedo. Bet Banker, mostly.' },
-    'tienlen-north': { id: 'tln-linh', name: 'Linh Tran', gender: 'F', tagline: 'Same suit, same color — the North plays strict. I will keep you honest.' },
-    'tienlen-south': { id: 'tls-minh', name: 'Minh Nguyen', gender: 'M', tagline: 'Bombs win hands. Patience wins games.' },
     scratch: { id: 'scratch-penny', name: 'Penny Kowalski', gender: 'F', tagline: 'Cheap fun, honest odds. Scratch and smile either way.' },
     craps: { id: 'craps-rocco', name: 'Rocco Marchetti', gender: 'M', tagline: 'The dice don\'t owe you anything — but the pass line owes you the least.' },
     videopoker: { id: 'vp-vera', name: 'Vera Kowalski', gender: 'F', tagline: 'Five cards, one right hold. I will show you which.' },
@@ -140332,18 +139782,6 @@ var CLGame = (function () {
       { title: 'The draw', text: 'Two cards each, closest to 9 wins. Tens and face cards count zero. A third card is drawn by fixed rules — no choices, no bluffing.' },
       { title: 'The odds', text: 'Banker wins slightly more often, so Banker wins pay a 5% commission. Tie pays 8 to 1 but hits rarely. Smart money mostly bets Banker.' },
       { title: 'Practice round', text: 'Play a practice hand with practice chips. Watch the third-card rules work and see why Banker is the steady bet.' }
-    ],
-    'tienlen-north': [
-      { title: 'The cards', text: 'Four players, 13 cards each. Rank order runs 3 up to 2 — the 2 is the highest card. Suit order: spades, clubs, diamonds, hearts.' },
-      { title: 'Northern rules', text: 'Sequences must be all the same suit. Pairs must be the same color — both red or both black. Triples are three of a kind. A play must match the led combination to beat it.' },
-      { title: 'Bombs and 2s', text: 'Four of a kind beats a single 2. A higher 2 beats a lower 2. Shed your low cards early and guard your bombs for the 2s.' },
-      { title: 'Practice round', text: 'Play a practice hand with practice chips. The hint suggests a play — follow it, or tap any legal combination to lead or beat the table.' }
-    ],
-    'tienlen-south': [
-      { title: 'The cards', text: 'Four players, 13 cards each. Rank order runs 3 up to 2 — the 2 is highest. Suits only break ties.' },
-      { title: 'Southern rules', text: 'Sequences of 3 or more in any suits (no 2s), sequences of 3 or more pairs, plus singles, pairs, triples, and four of a kind. The 3 of spades leads the first hand.' },
-      { title: 'Bombs', text: 'Four of a kind beats a single 2. A 3-pair sequence beats a single 2. A 4-pair sequence beats a pair of 2s. Chopping a 2 earns bonus points.' },
-      { title: 'Practice round', text: 'Play a practice hand with practice chips. Watch for bombs in your hand and save them — a rival will play a 2 sooner or later.' }
     ],
     scratch: [
       { title: 'The ticket', text: 'Three ticket prices: $1, $5, $25. Each has its own prize table, published on the ticket. Bigger tickets, bigger prizes.' },
@@ -140474,7 +139912,7 @@ var CLGame = (function () {
     ['Cedric Fontaine', 'M', 'Quiet Calculator', 'baccarat'],
     ['Chance Ryder', 'M', 'Lucky Charmer', 'rocket'],
     ['Chase Donovan', 'M', 'Aggressive Bluffer', 'blackjack'],
-    ['Cormac Byrne', 'M', 'Old-Timer', 'tienlen-south'],
+    ['Cormac Byrne', 'M', 'Old-Timer', 'blackjack'],
     ['Cruz Herrera', 'M', 'Comeback Kid', 'holdem'],
     ['Dario Fontaine', 'M', 'High-Roller', 'baccarat'],
     ['Dashiell Grey', 'M', 'Quiet Calculator', 'holdem'],
@@ -140491,7 +139929,7 @@ var CLGame = (function () {
     ['Frankie Doyle', 'M', 'Lucky Charmer', 'slots'],
     ['Gabriel Ortiz', 'M', 'Social Butterfly', 'holdem'],
     ['Garrett Sloan', 'M', 'Cautious Grinder', 'blackjack'],
-    ['Gideon Park', 'M', 'Quiet Calculator', 'tienlen-north'],
+    ['Gideon Park', 'M', 'Quiet Calculator', 'videopoker'],
     ['Giovanni Rossi', 'M', 'High-Roller', 'roulette'],
     ['Grayson Pike', 'M', 'Wild Card', 'rocket'],
     ['Hank Mercer', 'M', 'Old-Timer', 'blackjack'],
@@ -140500,7 +139938,7 @@ var CLGame = (function () {
     ['Heath Lawson', 'M', 'Comeback Kid', 'rocket'],
     ['Holden Pierce', 'M', 'Stone-Cold Pro', 'baccarat'],
     ['Hunter Nash', 'M', 'Aggressive Bluffer', 'holdem'],
-    ['Ian McAllister', 'M', 'Cautious Grinder', 'tienlen-south'],
+    ['Ian McAllister', 'M', 'Cautious Grinder', 'baccarat'],
     ['Isaac Feldman', 'M', 'Math Whiz', 'blackjack'],
     ['Jack Sullivan', 'M', 'Social Butterfly', 'roulette'],
     ['Jasper Kane', 'M', 'Lucky Charmer', 'slots'],
@@ -140531,7 +139969,7 @@ var CLGame = (function () {
     ['Brooke Ellis', 'F', 'Social Butterfly', 'slots'],
     ['Camila Torres', 'F', 'High-Roller', 'roulette'],
     ['Carmen Delgado', 'F', 'Cautious Grinder', 'baccarat'],
-    ['Carolina Mendes', 'F', 'Social Butterfly', 'tienlen-south'],
+    ['Carolina Mendes', 'F', 'Social Butterfly', 'roulette'],
     ['Cassandra Webb', 'F', 'Quiet Calculator', 'holdem'],
     ['Catherine Ashford', 'F', 'Patient Sniper', 'baccarat'],
     ['Celeste Dubois', 'F', 'High-Roller', 'roulette'],
@@ -140548,7 +139986,7 @@ var CLGame = (function () {
     ['Elisa Ferraro', 'F', 'High-Roller', 'baccarat'],
     ['Ella Grant', 'F', 'Comeback Kid', 'slots'],
     ['Elle Sinclair', 'F', 'Social Butterfly', 'roulette'],
-    ['Eloise Marchand', 'F', 'Quiet Calculator', 'tienlen-north'],
+    ['Eloise Marchand', 'F', 'Quiet Calculator', 'blackjack'],
     ['Emilia Conti', 'F', 'Lucky Charmer', 'slots'],
     ['Emma Larsen', 'F', 'Cautious Grinder', 'blackjack'],
     ['Erica Hale', 'F', 'Aggressive Bluffer', 'rocket'],
@@ -140956,7 +140394,6 @@ var CLGame = (function () {
     _slotsCountTimer = _clearTimer(_slotsCountTimer);
     _bjStageTimer = _clearTimer(_bjStageTimer);
     _bacTimer = _clearTimer(_bacTimer);
-    _tlTimer = _clearTimer(_tlTimer);
     _rocketIgniteTimer = _clearTimer(_rocketIgniteTimer);
     /* Staged reveals finalize their STATE here (no render, no sound —
        the screen is changing anyway). Money already settled in the
@@ -140967,7 +140404,6 @@ var CLGame = (function () {
       _game._bjNewCard = null;
     }
     if (_game && _game._bacStage) _bacFinalizeStage(false);
-    if (_game && _game._tlStaging) _tlFinishChainSync(false);
     if (_rouletteTimer) {
       _rouletteTimer = _clearTimer(_rouletteTimer);
       _rouletteResolvePending(); /* mid-spin exit (back/coach/pause): settle instantly, Rocket precedent */
@@ -141974,8 +141410,8 @@ var CLGame = (function () {
   };
 
   /* Shared face interior: corner indices (TL + rotated BR) + centre
-     (pip layout / big ace pip / court panel). Used by _cardHTML and by
-     the Tiến Lên hand buttons, so every card face matches. */
+     (pip layout / big ace pip / court panel). Used by _cardHTML, so
+     every card face matches. */
   function _cardFaceInner(card) {
     var rl = RANK_LABEL[card.r] || String(card.r);
     var sym = SUIT_SYMBOL[card.s] || '';
@@ -142017,9 +141453,8 @@ var CLGame = (function () {
   }
 
   /* ------------------------------------------------- card peek (tap to
-     enlarge). Any face-up table card (never a back, never a Tiến Lên
-     hand button — tap selects there) opens a large overlay of that
-     card; tap anywhere to close. */
+     enlarge). Any face-up table card (never a back) opens a large
+     overlay of that card; tap anywhere to close. */
   var _SUIT_NAMES = { S: 'Spades', C: 'Clubs', D: 'Diamonds', H: 'Hearts' };
   var _SUIT_LETTER = { '♠': 'S', '♣': 'C', '♦': 'D', '♥': 'H' };
   function _peekCardFor(target) {
@@ -142310,8 +141745,6 @@ var CLGame = (function () {
     if (id === 'holdem') {
       _game.tier = 0;
       _game.bet = lim.holdem[0].bb;
-    } else if (id === 'tienlen-north' || id === 'tienlen-south') {
-      _game.bet = lim.tienlen.ante;
     } else if (id === 'scratch') {
       _game.bet = 5;
     } else {
@@ -142332,7 +141765,6 @@ var CLGame = (function () {
     else if (id === 'rocket') _renderRocket();
     else if (id === 'roulette') _renderRoulette();
     else if (id === 'baccarat') _renderBaccarat();
-    else if (id === 'tienlen-north' || id === 'tienlen-south') _renderTienLen();
     else if (id === 'scratch') _renderScratch();
     else if (id === 'craps' && typeof window !== 'undefined' && window.CLNew && window.CLNew.renderCraps) _renderExternal('craps');
     else if (id === 'videopoker' && typeof window !== 'undefined' && window.CLNew && window.CLNew.renderVideoPoker) _renderExternal('videopoker');
@@ -144706,630 +144138,6 @@ var CLGame = (function () {
     } catch (e) { /* best-effort presentation only */ }
   }
 
-  /* ------------------------------------------------------------ tien len */
-
-  function _tlCombos(hand, variant) {
-    if (_engine && typeof _engine.tlCombos === 'function') {
-      try { return _engine.tlCombos(hand, variant); } catch (e) { /* fall through */ }
-    }
-    // Local fallback. Combo: {type, cards, topRank, topSuit}.
-    var byRank = {};
-    for (var i = 0; i < hand.length; i++) {
-      var c = hand[i];
-      if (!byRank[c.r]) byRank[c.r] = [];
-      byRank[c.r].push(c);
-    }
-    var combos = [];
-    var suitOrder = { S: 0, C: 1, D: 2, H: 3 };
-    function topOf(cards) {
-      var best = cards[0];
-      for (var k = 1; k < cards.length; k++) {
-        if (cards[k].r > best.r || (cards[k].r === best.r && suitOrder[cards[k].s] > suitOrder[best.s])) best = cards[k];
-      }
-      return best;
-    }
-    // Singles.
-    for (var s = 0; s < hand.length; s++) {
-      combos.push({ type: 'single', cards: [hand[s]], topRank: hand[s].r, topSuit: suitOrder[hand[s].s] });
-    }
-    // Pairs / triples / quads.
-    for (var r = 3; r <= 14; r++) {
-      var grp = byRank[r] || [];
-      if (grp.length >= 2) {
-        if (variant === 'north') {
-          // Pairs must be same color: red H/D or black S/C.
-          var red = grp.filter(function (c) { return c.s === 'H' || c.s === 'D'; });
-          var black = grp.filter(function (c) { return c.s === 'S' || c.s === 'C'; });
-          if (red.length >= 2) combos.push({ type: 'pair', cards: red.slice(0, 2), topRank: r, topSuit: Math.max(suitOrder[red[0].s], suitOrder[red[1].s]) });
-          if (black.length >= 2) combos.push({ type: 'pair', cards: black.slice(0, 2), topRank: r, topSuit: Math.max(suitOrder[black[0].s], suitOrder[black[1].s]) });
-        } else {
-          combos.push({ type: 'pair', cards: grp.slice(0, 2), topRank: r, topSuit: Math.max(suitOrder[grp[0].s], suitOrder[grp[1].s]) });
-        }
-      }
-      if (grp.length >= 3) {
-        combos.push({ type: 'triple', cards: grp.slice(0, 3), topRank: r, topSuit: topOf(grp.slice(0, 3)).s ? suitOrder[topOf(grp.slice(0, 3)).s] : 0 });
-      }
-      if (grp.length >= 4) {
-        combos.push({ type: 'quad', cards: grp.slice(0, 4), topRank: r, topSuit: 3 });
-      }
-    }
-    // Sequences of 3+ (no 2s). North: same suit. South: any suits.
-    for (var len = 3; len <= 12; len++) {
-      for (var lo = 3; lo + len - 1 <= 13; lo++) {
-        if (variant === 'north') {
-          var suits = ['S', 'C', 'D', 'H'];
-          for (var si = 0; si < 4; si++) {
-            var seq = [];
-            var ok = true;
-            for (var q = 0; q < len; q++) {
-              var g2 = (byRank[lo + q] || []).filter(function (c) { return c.s === suits[si]; });
-              if (!g2.length) { ok = false; break; }
-              seq.push(g2[0]);
-            }
-            if (ok) combos.push({ type: 'seq', cards: seq, topRank: lo + len - 1, topSuit: suitOrder[suits[si]] });
-          }
-        } else {
-          var seq2 = [];
-          var ok2 = true;
-          for (var q2 = 0; q2 < len; q2++) {
-            if (!(byRank[lo + q2] && byRank[lo + q2].length)) { ok2 = false; break; }
-            seq2.push(byRank[lo + q2][0]);
-          }
-          if (ok2) combos.push({ type: 'seq', cards: seq2, topRank: lo + len - 1, topSuit: suitOrder[topOf(seq2).s] });
-        }
-      }
-    }
-    // South pair sequences: 3+ consecutive pairs.
-    if (variant === 'south') {
-      for (var plen = 3; plen <= 6; plen++) {
-        for (var plo = 3; plo + plen - 1 <= 13; plo++) {
-          var pseq = [];
-          var pok = true;
-          for (var pq = 0; pq < plen; pq++) {
-            var pg = byRank[plo + pq] || [];
-            if (pg.length < 2) { pok = false; break; }
-            pseq.push(pg[0], pg[1]);
-          }
-          if (pok) combos.push({ type: 'seqpair', cards: pseq, topRank: plo + plen - 1, topSuit: 3 });
-        }
-      }
-    }
-    return combos;
-  }
-
-  function _tlIsBomb(play, variant) {
-    if (_engine && typeof _engine.tlIsBomb === 'function') {
-      try { return _engine.tlIsBomb(play, variant); } catch (e) { /* fall through */ }
-    }
-    if (play.type === 'quad') return true;
-    if (variant === 'south' && play.type === 'seqpair' && play.cards.length >= 6) return true;
-    return false;
-  }
-
-  function _tlBeats(play, led, variant) {
-    if (_engine && typeof _engine.tlBeats === 'function') {
-      try { return _engine.tlBeats(play, led, variant); } catch (e) { /* fall through */ }
-    }
-    if (!led) return true;
-    // Bombs beat a single 2 (and a 4-pair sequence beats a pair of 2s, south).
-    if (_tlIsBomb(play, variant)) {
-      if (led.type === 'single' && led.topRank === 14) return true;
-      if (variant === 'south' && led.type === 'pair' && led.topRank === 14 && play.type === 'seqpair' && play.cards.length >= 8) return true;
-      if (variant === 'south' && led.type === 'single' && led.topRank === 14 && play.type === 'seqpair') return true;
-    }
-    if (play.type !== led.type) return false;
-    if (play.type === 'seq' || play.type === 'seqpair') {
-      if (play.cards.length !== led.cards.length) return false;
-    }
-    if (play.topRank !== led.topRank) return play.topRank > led.topRank;
-    return play.topSuit > led.topSuit;
-  }
-
-  function _tlInstantWin(hand, variant) {
-    if (_engine && typeof _engine.tlInstantWin === 'function') {
-      try { return _engine.tlInstantWin(hand, variant); } catch (e) { /* fall through */ }
-    }
-    var counts = {};
-    for (var i = 0; i < hand.length; i++) counts[hand[i].r] = (counts[hand[i].r] || 0) + 1;
-    if (counts[14] === 4) return 'four-twos';
-    var dragon = true;
-    for (var r = 3; r <= 14; r++) { if (counts[r] !== 1) { dragon = false; break; } }
-    if (dragon && hand.length === 13) return 'dragon';
-    if (variant === 'south') {
-      var pairs = 0;
-      for (var k in counts) { if (counts[k] === 2) pairs++; }
-      if (pairs === 6) return 'six-pairs';
-    }
-    return null;
-  }
-
-  function _tlSortHand(hand) {
-    return hand.slice().sort(function (a, b) {
-      if (a.r !== b.r) return a.r - b.r;
-      var o = { S: 0, C: 1, D: 2, H: 3 };
-      return o[a.s] - o[b.s];
-    });
-  }
-
-  function _renderTienLen() {
-    if (!_screenEl) return;
-    var g = _game;
-    var variant = g.id === 'tienlen-north' ? 'north' : 'south';
-    var h = g.tl;
-    var html = '<div class="cl-game">' + _gameHeadHTML(g.id, _practiceBanner());
-    if (!h) {
-      html += '<p class="cl-muted">Four players, 13 cards each. $10 ante per player — pot $40. First to shed all cards wins the pot, plus $5 per 2 left in a rival hand.</p>' +
-        '<button type="button" class="cl-btn gold big" data-cl-action="tl-deal">Deal a hand — ante ' + _fmt(10) + '</button>';
-    } else {
-      var tlDeal = _takeAnim(g, '_tlDealt');
-      var tlPlayed = _takeAnim(g, '_tlPlayed');
-      var tlPassed = _takeAnim(g, '_tlPassed');
-      var tlDone = g.phase === 'done';
-      /* Winner derived from state: whoever shed all their cards. */
-      var winnerWho = -1;
-      if (tlDone) {
-        if (h.myHand.length === 0) winnerWho = 0;
-        else for (var tw = 0; tw < h.opponents.length; tw++) if (h.opponents[tw].hand.length === 0) { winnerWho = tw + 1; break; }
-      }
-      var talkIdx = -1;
-      if (winnerWho > 0) talkIdx = winnerWho - 1;
-      else if (h.leader > 0) talkIdx = h.leader - 1;
-      var thinkIdx = -1;
-      if ((tlPlayed || tlPassed) && !_reducedMotion()) {
-        for (var tt = 0; tt < h.opponents.length; tt++) {
-          if (!h.opponents[tt].out && h.opponents[tt].hand.length > 0) { thinkIdx = tt; break; }
-        }
-      }
-      var oppSeats = '';
-      for (var i = 0; i < h.opponents.length; i++) {
-        var o = h.opponents[i];
-        var isWinner = winnerWho === i + 1;
-        var isLeader = h.leader === i + 1;
-        var oCls = '';
-        if (isWinner) oCls = 'cl-seat-win' + (!_reducedMotion() ? ' cl-anim cl-anim-win' : '');
-        else if (tlDone) oCls = 'cl-seat-lose';
-        else if (o.out) oCls = 'cl-seat-out';
-        if (tlPlayed && isLeader && !_reducedMotion()) oCls += ' cl-anim cl-anim-nod';
-        oppSeats += _seatHTML({
-          portrait: _rivalPortraitFile(o.rival), name: o.rival.name,
-          sub: _fmt(_rivalBankroll(o.rival)) + ' \u2022 ' + o.hand.length + ' cards',
-          tag: o.out ? 'out' : isWinner ? 'wins' : isLeader ? 'leading' : null,
-          tagFill: isWinner, tagMuted: o.out,
-          cards: o.hand.length > 0 ? '<span class="cl-fan">' + _cardBackHTML(true) + _cardBackHTML(true) + '</span>' : null,
-          cls: oCls,
-          talk: i === talkIdx ? _tableTalkFor(o.rival, _rivalNum(o.rival) + h.myHand.length + h.passes + h.pot) : null,
-          think: i === thinkIdx
-        });
-      }
-      var ledCards = '';
-      if (h.led) {
-        for (var lc = 0; lc < h.led.cards.length; lc++) {
-          var lch = _cardHTML(h.led.cards[lc]);
-          if (tlPlayed && !_reducedMotion()) {
-            lch = lch.replace('class="cl-card', 'class="cl-card cl-anim cl-anim-play').replace('<span', '<span style="animation-delay:' + Math.min(lc * 60, 540) + 'ms"');
-          }
-          ledCards += lch;
-        }
-      }
-      var midHtml = '<div class="cl-table-mid">' +
-        '<span class="cl-table-pot">' + _chipStackHTML() + ' Pot ' + _fmt(h.pot) + '</span>' +
-        '<div class="cl-cards' + (h.led && h.led.cards.length >= 5 ? ' cl-fan' : '') + '">' + (h.led ? ledCards : '<span class="cl-muted">Waiting for a lead.</span>') + '</div>' +
-        '<div class="cl-hand-label">' + (h.led ? _esc(h.ledBy || 'lead') + ' played ' + _esc(_tlComboLabel(h.led)) : 'no play yet — you lead with any combination') + '</div></div>';
-      var myCards = '';
-      var sorted = _tlSortHand(h.myHand);
-      for (var c = 0; c < sorted.length; c++) {
-        var card = sorted[c];
-        var sel = g.selected && g.selected.indexOf(card) >= 0;
-        myCards += '<button type="button" class="cl-card small' + ((card.s === 'H' || card.s === 'D') ? ' red' : '') + (sel ? ' sel' : '') + ' playable' + ((tlDeal && !_reducedMotion()) ? ' cl-anim cl-anim-deal' : '') + '"' + (tlDeal ? ' style="animation-delay:' + (c * 35) + 'ms"' : '') + ' data-cl-action="tl-toggle-card" data-r="' + card.r + '" data-s="' + card.s + '">' +
-          _cardFaceInner(card) + '</button>';
-      }
-      var hintHtml = '';
-      if (_profile && _profile.settings.hints) {
-        var sug = _tlSuggest(h, variant);
-        if (sug) hintHtml = '<div class="cl-hint' + (_hintExpanded ? ' expanded' : '') + '" data-cl-action="toggle-hint-expand" role="button" tabindex="0"><b>Coach hint:</b> ' + _esc(sug) + '</div>';
-      }
-      var actions = '';
-      if (g.phase === 'play') {
-        actions = '<div class="cl-row">' +
-          '<button type="button" class="cl-btn primary" data-cl-action="tl-play">Play selected</button>' +
-          (h.led ? '<button type="button" class="cl-btn" data-cl-action="tl-pass">Pass</button>' : '') +
-          '</div>';
-      } else if (g.phase === 'done') {
-        actions = '<button type="button" class="cl-btn gold big" data-cl-action="tl-deal">Deal another hand</button>';
-      }
-      var youCls = winnerWho === 0 ? 'cl-seat-win' + (!_reducedMotion() ? ' cl-anim cl-anim-win' : '') : tlDone ? 'cl-seat-lose' : '';
-      /* Actions sit INSIDE the table, right under the led cards and
-         above your hand, so Play/Pass are on screen without scrolling
-         at short heights. */
-      var fanCls = sorted.length > 6 ? ' cl-fan' : '';
-      html += '<div class="cl-table"' + (g._tlStaging ? ' data-cl-action="tl-skip"' : '') + '>' +
-        '<div class="cl-table-row">' + oppSeats + '</div>' +
-        midHtml + actions +
-        '<div class="cl-table-you">' + _playerSeatHTML(g.phase === 'play' ? 'Your turn' : null, true, h.myHand.length + ' cards', youCls) + '<div class="cl-cards' + fanCls + '">' + myCards + '</div></div></div>' +
-        (tlPassed ? '<div class="cl-note cl-anim cl-anim-fade">You passed — rivals play on.</div>' : '') +
-        hintHtml;
-    }
-    html += _resultElHTML(g.resultText) + '</div>';
-    _screenEl.innerHTML = html;
-    if (g.resultText) {
-      var el = _doc() ? _doc().getElementById('cl-result') : null;
-      _setResult(el, g.resultKind || '', g.resultText);
-    }
-  }
-
-  function _tlComboLabel(combo) {
-    var names = { single: 'single', pair: 'pair', triple: 'triple', quad: 'four of a kind', seq: 'sequence', seqpair: 'pair sequence' };
-    return (names[combo.type] || combo.type) + ' (' + combo.cards.map(_cardLabel).join(' ') + ')';
-  }
-
-  function _tlSuggest(h, variant) {
-    var combos = _tlCombos(h.myHand, variant);
-    var legal = combos.filter(function (c) { return _tlBeats(c, h.led, variant); });
-    if (!legal.length) return h.led ? 'No legal play beats the table — pass and wait for a new lead.' : 'Lead with your lowest single to start shedding.';
-    legal.sort(function (a, b) {
-      if (a.topRank !== b.topRank) return a.topRank - b.topRank;
-      return a.cards.length - b.cards.length;
-    });
-    var best = legal[0];
-    return h.led
-      ? 'Suggested: beat it with ' + _tlComboLabel(best) + '.'
-      : 'Suggested lead: ' + _tlComboLabel(best) + '.';
-  }
-
-  /* Pure Tien Len settlement — zero-sum by construction.
-   * hands: [playerHand, rival0Hand, rival1Hand, rival2Hand]; a card's rank
-   *   is .r on the standard deck, where the 2 is r === 2. (The old finish
-   *   code counted r === 14 — Aces — as stuck 2s. That was wrong: the
-   *   penalty is for 2s left in hand, and 2s are the highest cards, so
-   *   they are the ones that get stuck. This helper counts real 2s.)
-   * winnerWho: 0 = player, 1..3 = rival index + 1.
-   * pot: the antes actually collected (normally $40 = 4 x $10).
-   * bankrolls: [player, rival0, rival1, rival2] at finish time.
-   * Returns { penalties, debits, collected, winnerCredit }: penalties[i]
-   * is $5 per 2 stuck in loser i's hand; debits[i] is what loser i
-   * actually pays, floored at what they hold (a loser never pays more
-   * than their bankroll); collected is the sum of debits; winnerCredit is
-   * exactly pot + collected. The winner never pays, no debit exceeds its
-   * bankroll, and pot + collected == winnerCredit — no money appears
-   * from or vanishes to nowhere. */
-  function _tlSettle(hands, winnerWho, pot, bankrolls) {
-    var penalties = [0, 0, 0, 0];
-    var debits = [0, 0, 0, 0];
-    var collected = 0;
-    for (var i = 0; i < 4; i++) {
-      if (i === winnerWho) continue;
-      var twos = 0;
-      for (var j = 0; j < hands[i].length; j++) {
-        if (hands[i][j] && hands[i][j].r === 2) twos++;
-      }
-      penalties[i] = twos * 5;
-      var held = bankrolls && typeof bankrolls[i] === 'number' ? bankrolls[i] : 0;
-      debits[i] = Math.min(penalties[i], Math.max(0, held));
-      collected += debits[i];
-    }
-    return { penalties: penalties, debits: debits, collected: collected, winnerCredit: pot + collected };
-  }
-
-  function _tlDeal() {
-    var g = _game;
-    if (!g || (g.id !== 'tienlen-north' && g.id !== 'tienlen-south')) return;
-    if (!_placeBet(10)) {
-      _showToast('You need $10 for the ante.');
-      return;
-    }
-    var variant = g.id === 'tienlen-north' ? 'north' : 'south';
-    var rng = _nextRng('tl-deal');
-    var deck = _shuffle(_newDeck(), rng);
-    var rivals = _rivals();
-    // Full settlement: every seat pays the $10 ante. A rival whose
-    // bankroll is below the ante cannot sit at this hand — pick from
-    // rivals who can pay. If fewer than three can (essentially
-    // impossible with 99 rivals, whose bankrolls start at $500+ and
-    // never drift below $50), fill the remaining seats from the
-    // richest rivals and take whatever they hold.
-    var eligible = [];
-    var short = [];
-    for (var i = 0; i < rivals.length; i++) {
-      if (_rivalBankroll(rivals[i]) >= 10) eligible.push(rivals[i]);
-      else short.push(rivals[i]);
-    }
-    var pool = _shuffle(eligible, rng);
-    if (pool.length < 3) {
-      short.sort(function (a, b) { return _rivalBankroll(b) - _rivalBankroll(a); });
-      pool = pool.concat(short);
-    }
-    var opponents = [];
-    var pot = 10; // the player's ante, already paid above
-    for (var j = 0; j < 3; j++) {
-      var rival = pool[j];
-      var ante = 10;
-      if (_game.practice) {
-        // Practice chips: no bankroll moves, so the pot stays nominal.
-      } else {
-        ante = Math.min(10, Math.max(0, _rivalBankroll(rival)));
-        _setRivalBankroll(rival, _rivalBankroll(rival) - ante);
-      }
-      pot += ante;
-      opponents.push({ rival: rival, hand: [], out: false });
-    }
-    var myHand = [];
-    var hands = [[], [], [], []];
-    for (var k = 0; k < 13; k++) {
-      myHand.push(deck.pop());
-      for (var o = 0; o < 3; o++) opponents[o].hand.push(deck.pop());
-    }
-    for (var o2 = 0; o2 < 3; o2++) opponents[o2].hand = _tlSortHand(opponents[o2].hand);
-    myHand = _tlSortHand(myHand);
-    // Instant wins take the pot — the pot is exactly the four antes, so
-    // there is no "double pot" anymore: the old $80 was $40 of created
-    // money. The winner takes what was actually collected.
-    var myInstant = _tlInstantWin(myHand, variant);
-    if (myInstant) {
-      _pay(pot);
-      if (_profile) _profile.stats.hands++;
-      g.resultText = 'Instant win — ' + (myInstant === 'four-twos' ? 'four 2s' : myInstant === 'dragon' ? 'dragon straight' : 'six-pair sequence') + '! Takes the pot: +' + _fmt(pot) + '.';
-      g.resultKind = 'win';
-      _playWin();
-      saveNow();
-      g.tl = null;
-      g.phase = 'done';
-      _renderTienLen();
-      return;
-    }
-    for (var o3 = 0; o3 < 3; o3++) {
-      var oi = _tlInstantWin(opponents[o3].hand, variant);
-      if (oi) {
-        if (_profile) _profile.stats.hands++;
-        if (!_game.practice) _setRivalBankroll(opponents[o3].rival, _rivalBankroll(opponents[o3].rival) + pot);
-        g.resultText = opponents[o3].rival.name + ' holds an instant win (' + oi + ') — takes the ' + _fmt(pot) + ' pot. You lose the ' + _fmt(10) + ' ante.';
-        g.resultKind = 'lose';
-        saveNow();
-        g.tl = null;
-        g.phase = 'done';
-        _renderTienLen();
-        return;
-      }
-    }
-    g.tl = {
-      variant: variant, myHand: myHand, opponents: opponents,
-      led: null, ledBy: null, leader: 0, pot: pot, passes: 0, turn: 0
-    };
-    g._tlDealt = true;
-    // 3 of spades leads the first hand (south); north: lowest hand leads.
-    g.selected = [];
-    g.phase = 'play';
-    g.resultText = '';
-    g.resultKind = '';
-    _renderTienLen();
-  }
-
-  function _tlFindCombo(selected, variant) {
-    var combos = _tlCombos(selected, variant);
-    // The selected cards must form exactly one legal combo.
-    for (var i = 0; i < combos.length; i++) {
-      if (combos[i].cards.length === selected.length) return combos[i];
-    }
-    return null;
-  }
-
-  function _tlPlaySelected() {
-    var g = _game;
-    var h = g.tl;
-    if (!g || !h || g.phase !== 'play' || g._tlStaging) return;
-    var selected = g.selected || [];
-    if (!selected.length) {
-      _showToast('Tap cards to select a combination, then Play.');
-      return;
-    }
-    var combo = _tlFindCombo(selected, h.variant);
-    if (!combo) {
-      _showToast('That is not a legal combination in this variant.');
-      return;
-    }
-    if (!_tlBeats(combo, h.led, h.variant)) {
-      _showToast('That does not beat the table play.');
-      return;
-    }
-    _tlApplyPlay(0, combo);
-    if (g.phase !== 'play') return;
-    /* Show the player's own play at once (led cards + think beat on
-       the next rival), then pace the rivals ~450ms apart. */
-    g._tlPlayed = true;
-    _renderTienLen();
-    _tlRivalsTurn();
-  }
-
-  function _tlApplyPlay(who, combo) {
-    var g = _game;
-    var h = g.tl;
-    var name = who === 0 ? 'You' : h.opponents[who - 1].rival.name;
-    if (who === 0) {
-      for (var i = 0; i < combo.cards.length; i++) {
-        var idx = -1;
-        for (var j = 0; j < h.myHand.length; j++) {
-          if (h.myHand[j].r === combo.cards[i].r && h.myHand[j].s === combo.cards[i].s) { idx = j; break; }
-        }
-        if (idx >= 0) h.myHand.splice(idx, 1);
-      }
-    } else {
-      var opp = h.opponents[who - 1];
-      for (var k = 0; k < combo.cards.length; k++) {
-        var idx2 = -1;
-        for (var m = 0; m < opp.hand.length; m++) {
-          if (opp.hand[m].r === combo.cards[k].r && opp.hand[m].s === combo.cards[k].s) { idx2 = m; break; }
-        }
-        if (idx2 >= 0) opp.hand.splice(idx2, 1);
-      }
-    }
-    h.led = combo;
-    h.ledBy = name;
-    h.leader = who;
-    h.passes = 0;
-    g.selected = [];
-    if (who === 0 && h.myHand.length === 0) {
-      _tlFinishHand(0);
-      return;
-    }
-    if (who > 0 && h.opponents[who - 1].hand.length === 0) {
-      _tlFinishHand(who);
-      return;
-    }
-  }
-
-  /* Rival turns, paced ~450ms apart so each rival's play is visible
-     (played cards slide from their seat to the center pile, the next
-     rival shows the think beat). The chain is skippable: a tap on the
-     table runs the remaining steps synchronously (same moves, same
-     RNG order — only the wait is removed). State lives in g as plain
-     data so _stopRoundTimers can finish the chain synchronously. */
-  function _tlRivalsTurn() {
-    var g = _game;
-    var h = g.tl;
-    if (!g || !h || g.phase !== 'play') return;
-    g._tlStaging = true;
-    g._tlStepWho = 1;
-    _tlRivalStep();
-  }
-  function _tlRivalStep() {
-    _tlTimer = _clearTimer(_tlTimer);
-    var g = _game;
-    var h = g ? g.tl : null;
-    if (!g || !h || g.phase !== 'play' || !g._tlStaging) return;
-    /* Advance past rivals who cannot act (out or empty hand). */
-    while (g._tlStepWho <= 3) {
-      var skipOpp = h.opponents[g._tlStepWho - 1];
-      if (!skipOpp.out && skipOpp.hand.length > 0) break;
-      g._tlStepWho++;
-    }
-    if (g._tlStepWho > 3) {
-      /* Chain done: if everyone passed after the leader, the leader
-         leads anew. */
-      if (h.passes >= 3) {
-        h.led = null;
-        h.ledBy = null;
-        h.passes = 0;
-      }
-      g._tlStaging = false;
-      g._tlPlayed = true;
-      if (!g._tlQuiet && _screen === 'game') _renderTienLen();
-      return;
-    }
-    var who = g._tlStepWho;
-    var opp = h.opponents[who - 1];
-    var rng = _nextRng('tl-rivals');
-    var combos = _tlCombos(opp.hand, h.variant);
-    var legal = combos.filter(function (c) { return _tlBeats(c, h.led, h.variant); });
-    if (legal.length) {
-      legal.sort(function (a, b) {
-        if (a.topRank !== b.topRank) return a.topRank - b.topRank;
-        return a.cards.length - b.cards.length;
-      });
-      var pick = legal[0];
-      // Occasionally hold a bomb for a later 2.
-      if (_tlIsBomb(pick, h.variant) && rng() < 0.4 && legal.length > 1) pick = legal[1];
-      _tlApplyPlay(who, pick);
-      if (g.phase !== 'play') { g._tlStaging = false; return; } /* hand finished */
-    } else {
-      h.passes++;
-    }
-    g._tlPlayed = true;
-    if (!g._tlQuiet && _screen === 'game') _renderTienLen();
-    g._tlStepWho++;
-    if (_reducedMotion() || g._tlSkipSync) { _tlRivalStep(); return; }
-    var win = _win();
-    try { _tlTimer = win ? win.setTimeout(_tlRivalStep, 450) : 0; } catch (e) { _tlTimer = 0; }
-    if (!_tlTimer) _tlRivalStep();
-  }
-  /* Tap-to-skip: run the remaining rival steps synchronously. */
-  function _tlSkipRivals() {
-    var g = _game;
-    if (!g || !g._tlStaging) return;
-    _tlTimer = _clearTimer(_tlTimer);
-    g._tlSkipSync = true;
-    _tlRivalStep();
-    g._tlSkipSync = false;
-  }
-  /* _stopRoundTimers finalizer: finish the chain synchronously with
-     no render and no sound — the screen is changing anyway. */
-  function _tlFinishChainSync(render) {
-    var g = _game;
-    if (!g || !g._tlStaging) return;
-    _tlTimer = _clearTimer(_tlTimer);
-    g._tlQuiet = true;
-    g._tlSkipSync = true;
-    _tlRivalStep();
-    g._tlSkipSync = false;
-    g._tlQuiet = false;
-    if (render && _screen === 'game' && (g.id === 'tienlen-north' || g.id === 'tienlen-south')) _renderTienLen();
-  }
-
-  function _tlPass() {
-    var g = _game;
-    var h = g.tl;
-    if (!g || !h || g.phase !== 'play' || !h.led || g._tlStaging) return;
-    h.passes++;
-    g.selected = [];
-    g._tlPassed = true;
-    _renderTienLen();
-    _tlRivalsTurn();
-  }
-
-  function _tlFinishHand(winnerWho) {
-    var g = _game;
-    var h = g.tl;
-    var pot = h.pot;
-    var hands = [h.myHand].concat(h.opponents.map(function (o) { return o.hand; }));
-    var bankrolls = [_profile ? _profile.bankroll : 0];
-    for (var q = 0; q < h.opponents.length; q++) bankrolls.push(_rivalBankroll(h.opponents[q].rival));
-    var settle = _tlSettle(hands, winnerWho, pot, bankrolls);
-    var won = winnerWho === 0;
-    if (!_game.practice) {
-      // Losers pay their stuck-2 penalties and the winner takes the pot
-      // plus everything collected. Practice rounds move no money at all:
-      // the old code deducted the player's stuck-2 penalty even in
-      // practice, against the "no bankroll at stake" banner.
-      for (var d = 0; d < 4; d++) {
-        if (d === winnerWho || settle.debits[d] <= 0) continue;
-        if (d === 0) _addBankroll(-settle.debits[0]);
-        else _setRivalBankroll(h.opponents[d - 1].rival, _rivalBankroll(h.opponents[d - 1].rival) - settle.debits[d]);
-      }
-      if (won) _pay(settle.winnerCredit);
-      else _setRivalBankroll(h.opponents[winnerWho - 1].rival, _rivalBankroll(h.opponents[winnerWho - 1].rival) + settle.winnerCredit);
-    }
-    if (won) {
-      g.resultText = 'You shed all your cards first! Pot ' + _fmt(pot) + ' plus ' + _fmt(settle.collected) + ' in 2 penalties — +' + _fmt(settle.winnerCredit) + '.';
-      g.resultKind = 'win';
-      if (!g._tlQuiet) _playWin();
-    } else {
-      var name = h.opponents[winnerWho - 1].rival.name;
-      var myTwos = settle.penalties[0] / 5;
-      g.resultText = name + ' shed first and takes the pot plus ' + _fmt(settle.collected) + ' in 2 penalties. You pay ' + _fmt(settle.debits[0]) + ' for ' + myTwos + ' stuck 2' + (myTwos === 1 ? '' : 's') + '.';
-      g.resultKind = 'lose';
-      _recordRivalry(h.opponents[winnerWho - 1].rival.id, false);
-    }
-    if (won) {
-      for (var o = 0; o < h.opponents.length; o++) _recordRivalry(h.opponents[o].rival.id, true);
-    }
-    if (_profile) _profile.stats.hands++;
-    g.phase = 'done';
-    saveNow();
-    if (!g._tlQuiet) {
-      _renderTienLen();
-      /* Chip slide: the pot chip slides to the winner's seat. */
-      if (won) _chipFly('.cl-table-pot', '.cl-table-you .cl-seat');
-      else {
-        var potEl = null, seatEl = null;
-        try {
-          potEl = _root ? _root.querySelector('.cl-table-pot') : null;
-          var allSeats = _root ? _root.querySelectorAll('.cl-table-row .cl-seat') : null;
-          if (allSeats && allSeats[winnerWho - 1]) seatEl = allSeats[winnerWho - 1];
-        } catch (e) { /* best-effort presentation only */ }
-        _chipFlyEl(potEl, seatEl);
-      }
-    }
-    if (_game.practice && (_coachGame === 'tienlen-north' || _coachGame === 'tienlen-south')) _coachStep = Math.min(_coachStep + 1, 3);
-  }
-
   /* ------------------------------------------------------------ scratch */
 
   var SCRATCH_THEMES = { 1: 'Lucky Sevens', 5: 'Gold Rush', 10: 'Emerald', 25: 'Diamond Deluxe', 50: 'Sapphire' };
@@ -145905,30 +144713,6 @@ var CLGame = (function () {
         case 'bac-bet': if (_game) { _game.bacBet = el.getAttribute('data-side'); _renderBaccarat(); } break;
         case 'bac-deal': _bacDeal(); break;
         case 'bac-skip': _bacRevealThird(); break;
-        case 'tl-deal': _tlDeal(); break;
-        case 'tl-toggle-card': {
-          if (_game && _game.tl) {
-            var r = parseInt(el.getAttribute('data-r'), 10);
-            var s = el.getAttribute('data-s');
-            var sel = _game.selected || [];
-            var found = -1;
-            for (var i = 0; i < sel.length; i++) {
-              if (sel[i].r === r && sel[i].s === s) { found = i; break; }
-            }
-            if (found >= 0) sel.splice(found, 1);
-            else {
-              for (var j = 0; j < _game.tl.myHand.length; j++) {
-                if (_game.tl.myHand[j].r === r && _game.tl.myHand[j].s === s) { sel.push(_game.tl.myHand[j]); break; }
-              }
-            }
-            _game.selected = sel;
-            _renderTienLen();
-          }
-          break;
-        }
-        case 'tl-play': _tlPlaySelected(); break;
-        case 'tl-pass': _tlPass(); break;
-        case 'tl-skip': _tlSkipRivals(); break;
         case 'scratch-tier':
           if (_game) {
             /* Tier chips select the tier for the NEXT ticket only —
@@ -146333,13 +145117,11 @@ var CLGame = (function () {
     setSound: setSound,
     _portraitError: _portraitError,
     GAME_IDS: GAME_IDS.slice(),
-    // Test seam: the pure Tien Len settlement (zero-sum math only — no
-    // DOM, no profile). The node settlement test drives this directly.
     // Roulette landing angles (same pattern): the node landing test
     // drives these directly — no DOM, no timers, no settlement. The
     // wheel HTML generator is exposed too, so the test parses the
     // --wheel-end / --ball-end values the real render emits.
-    _internals: { _tlSettle: _tlSettle, _rouletteSpinAngles: _rouletteSpinAngles, _rouletteRestAngles: _rouletteRestAngles, _roulettePocketAtAngle: _roulettePocketAtAngle, _rouletteOrder: _rouletteOrder, _rouletteWheelHTML: _rouletteWheelHTML }
+    _internals: { _rouletteSpinAngles: _rouletteSpinAngles, _rouletteRestAngles: _rouletteRestAngles, _roulettePocketAtAngle: _roulettePocketAtAngle, _rouletteOrder: _rouletteOrder, _rouletteWheelHTML: _rouletteWheelHTML }
   };
 
   try {
