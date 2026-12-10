@@ -2066,14 +2066,14 @@ body {
      Nov 14: top clearance for the header buttons. Home/Restart sat 11.6px
      below the status bar, where stray taps land; the offset below pushes
      the whole content block down on tall screens. Height-aware: the
-     content below this padding is 566px tall and the home-indicator pill
-     sits 24.5px above the viewport bottom, so padding-top <= vh - 596px
-     keeps the tray clear of the pill with margin to spare. The 48px floor
+     content below this padding is 698px tall and the home-indicator pill
+     sits 24.5px above the viewport bottom, so padding-top <= vh - 728px
+     keeps the controls clear of the pill with margin to spare. The 48px floor
      preserves the old layout exactly on short screens (never zero gap,
      never clip); the 66px cap gives ~29.6px of button clearance on tall
      screens. dvh tracks mobile toolbar show/hide; vh is the fallback. */
-  padding-top: clamp(48px, calc(100vh - 596px), 66px);
-  padding-top: clamp(48px, calc(100dvh - 596px), 66px);
+  padding-top: clamp(48px, calc(100vh - 728px), 66px);
+  padding-top: clamp(48px, calc(100dvh - 728px), 66px);
   background: var(--bz-bg);
   /* HOME-BUTTON VISIBILITY (Dec 5, 2026 — Jesse: gameplay must not
      cover the top: the shell clock + home/music/sound buttons). The
@@ -2112,7 +2112,8 @@ body {
 .bz-header,
 #bz-canvas,
 .bz-modebar,
-#bz-tray {
+#bz-tray,
+.bz-controls {
   position: relative;
   z-index: 1;
 }
@@ -2309,6 +2310,7 @@ body {
 }
 
 .bz-tray-slot {
+  position: relative;
   flex: 1 1 0;
   height: 118px;
   display: flex;
@@ -2344,6 +2346,131 @@ body {
 
 .bz-tray-slot.bz-dragging {
   opacity: 0.35;
+}
+
+/* Rotate chip on the selected tray slot (Dec 9, 2026): tap-to-rotate
+   would break tap-to-deselect, so the chip is the touch affordance.
+   Visible only while its slot is selected (which implies a piece). */
+.bz-rotate-chip {
+  display: none;
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--bz-accent);
+  background: var(--bz-accent);
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  z-index: 2;
+}
+
+.bz-rotate-chip:active {
+  transform: scale(0.92);
+}
+
+.bz-tray-slot.bz-selected .bz-rotate-chip {
+  display: flex;
+}
+
+/* ------------------------------------------------------- D-pad controls */
+/* (Dec 9, 2026 — Jesse: precise placement without touch dragging.) */
+.bz-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 12px 12px;
+  box-sizing: border-box;
+}
+
+.bz-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 4px;
+}
+
+.bz-dpad-blank {
+  width: 36px;
+  height: 36px;
+}
+
+.bz-dpad-btn {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--bz-panel-edge);
+  background: var(--bz-btn-bg);
+  color: var(--bz-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bz-dpad-btn:active {
+  background: var(--bz-btn-bg-active);
+  transform: scale(0.94);
+}
+
+.bz-ab {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.bz-ab-btn {
+  appearance: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid var(--bz-panel-edge);
+  background: var(--bz-btn-bg);
+  color: var(--bz-text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.bz-ab-btn:active {
+  background: var(--bz-btn-bg-active);
+  transform: scale(0.94);
+}
+
+.bz-ab-btn.bz-a {
+  background: var(--bz-accent);
+  border-color: var(--bz-accent);
+  color: #1a1a1a;
+}
+
+.bz-ab-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* -------------------------------------------------- game-over overlay */
@@ -28836,7 +28963,21 @@ var BZEngine = (function () {
     { id: 'z-v', cells: [[0, 1], [1, 0], [1, 1], [2, 0]] },
     // Extra 5-cell variants: plus (cross) and U.
     { id: 'plus', cells: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1]] },
-    { id: 'u-shape', cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] }
+    { id: 'u-shape', cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] },
+    // Rotation closure (Dec 9, 2026): rotating the catalog shapes 90 deg
+    // CW must land back in the catalog, or a rotated piece has no id and
+    // cannot survive a save (tray state stores shapeId only). Verified by
+    // program: these 7 are exactly the missing rotations.
+    // l-small-270x completes the l-small-0 cycle (its 270 deg rotation).
+    { id: 'l-small-270x', cells: [[0, 2], [1, 0], [1, 1], [1, 2]] },
+    // J-chirality small-L cycle (the catalog's l-small-270 is its 4th).
+    { id: 'l-small-j0', cells: [[0, 0], [1, 0], [1, 1], [2, 0]] },
+    { id: 'l-small-j90', cells: [[0, 0], [0, 1], [0, 2], [1, 1]] },
+    { id: 'l-small-j180', cells: [[0, 1], [1, 0], [1, 1], [2, 1]] },
+    // U cycle (u-shape is the 0 deg orientation).
+    { id: 'u-shape-90', cells: [[0, 0], [0, 1], [1, 0], [2, 0], [2, 1]] },
+    { id: 'u-shape-180', cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 2]] },
+    { id: 'u-shape-270', cells: [[0, 0], [0, 1], [1, 1], [2, 0], [2, 1]] }
   ];
 
   // Palette keys 0..6; the theme layer maps each key to actual colors.
@@ -28951,6 +29092,106 @@ var BZEngine = (function () {
     return false;
   }
 
+  // ---------------------------------------------------------- rotation
+  // Rotate a shape 90 degrees clockwise and return the catalog entry
+  // with the resulting cells (the catalog is rotation-closed, so one
+  // always exists). Rotation is by cell set: symmetric shapes (single,
+  // square2/3, plus) return themselves. Pure: never mutates the input.
+  function _cellsKey(cells) {
+    var sorted = cells.slice().sort(function (a, b) {
+      return (a[0] - b[0]) || (a[1] - b[1]);
+    });
+    return JSON.stringify(sorted);
+  }
+
+  function _shapeByCells(cells) {
+    var key = _cellsKey(cells);
+    for (var i = 0; i < SHAPES.length; i++) {
+      if (_cellsKey(SHAPES[i].cells) === key) return SHAPES[i];
+    }
+    return null;
+  }
+
+  function rotateShape(shape) {
+    if (!shape || !shape.cells) return null;
+    var rows = shapeBounds(shape).rows;
+    var rotated = [];
+    for (var i = 0; i < shape.cells.length; i++) {
+      var r = shape.cells[i][0];
+      var c = shape.cells[i][1];
+      rotated.push([c, rows - 1 - r]);
+    }
+    // Normalize min row/col to 0 (rotateShape must be idempotent-safe:
+    // the catalog entries are all normalized).
+    var minR = Infinity;
+    var minC = Infinity;
+    for (var j = 0; j < rotated.length; j++) {
+      if (rotated[j][0] < minR) minR = rotated[j][0];
+      if (rotated[j][1] < minC) minC = rotated[j][1];
+    }
+    for (var k = 0; k < rotated.length; k++) {
+      rotated[k] = [rotated[k][0] - minR, rotated[k][1] - minC];
+    }
+    return _shapeByCells(rotated);
+  }
+
+  // True if the shape fits anywhere on the board in ANY of its 4
+  // orientations. Rotation is free, so game over must consult this,
+  // not anyPlacement (which checks one orientation only).
+  function anyPlacementRotated(board, shape) {
+    if (!shape) return false;
+    var seen = {};
+    var cur = shape;
+    for (var i = 0; i < 4; i++) {
+      var key = _cellsKey(cur.cells);
+      if (!seen[key]) {
+        seen[key] = 1;
+        if (anyPlacement(board, cur)) return true;
+      }
+      cur = rotateShape(cur);
+      if (!cur) return false;
+    }
+    return false;
+  }
+
+  // -------------------------------------------------------------- dealing
+  // Weighted deals (Dec 9, 2026 — "make it easier so players can play
+  // for a long time"): the old uniform deal gave 1-2 cell pieces only
+  // 9.1% of the time and 4+ cell pieces 72.7%. Weights are per SIZE
+  // CLASS (cells per piece), uniform within the class, so adding new
+  // shapes of a class never changes the class mix.
+  var DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
+
+  function _shapesBySize() {
+    var bySize = {};
+    for (var i = 0; i < SHAPES.length; i++) {
+      var n = SHAPES[i].cells.length;
+      if (!bySize[n]) bySize[n] = [];
+      bySize[n].push(SHAPES[i]);
+    }
+    return bySize;
+  }
+
+  function dealTray(rng) {
+    var bySize = _shapesBySize();
+    var sizes = Object.keys(DEAL_WEIGHTS).map(Number).sort(function (a, b) { return a - b; });
+    var tray = [];
+    for (var i = 0; i < 3; i++) {
+      var roll = rng();
+      var acc = 0;
+      var pickedSize = sizes[sizes.length - 1];
+      for (var s = 0; s < sizes.length; s++) {
+        acc += DEAL_WEIGHTS[sizes[s]];
+        if (roll < acc) { pickedSize = sizes[s]; break; }
+      }
+      var pool = bySize[pickedSize] || SHAPES;
+      var shape = pool[Math.floor(rng() * pool.length)];
+      var color = COLORS[Math.floor(rng() * COLORS.length)];
+      tray.push({ shape: shape, color: color });
+    }
+    return tray;
+  }
+
   // mulberry32: small, fast, deterministic PRNG. Same seed => same sequence.
   function createRng(seed) {
     var a = seed >>> 0;
@@ -28961,18 +29202,6 @@ var BZEngine = (function () {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-  }
-
-  function dealTray(rng) {
-    // Fair uniform deals: shape uniform over SHAPES, color uniform over
-    // COLORS. No weighting, no mercy logic.
-    var tray = [];
-    for (var i = 0; i < 3; i++) {
-      var shape = SHAPES[Math.floor(rng() * SHAPES.length)];
-      var color = COLORS[Math.floor(rng() * COLORS.length)];
-      tray.push({ shape: shape, color: color });
-    }
-    return tray;
   }
 
   // ------------------------------------------------------------ scoring
@@ -29014,6 +29243,9 @@ var BZEngine = (function () {
   return {
     SHAPES: SHAPES,
     COLORS: COLORS,
+    DEAL_WEIGHTS: DEAL_WEIGHTS,
+    rotateShape: rotateShape,
+    anyPlacementRotated: anyPlacementRotated,
     newBoard: newBoard,
     cellIndex: cellIndex,
     shapeBounds: shapeBounds,
@@ -29203,6 +29435,7 @@ var BZGame = (function () {
   var _canvas = null;
   var _ctx = null;
   var _trayEl = null;
+  var _controlsEl = null;    // D-pad + A/B row (Dec 9, 2026)
   var _scoreEl = null;
   var _bestEl = null;
   var _overlay = null;
@@ -29231,6 +29464,7 @@ var BZGame = (function () {
   var _selected = -1;          // tray slot index selected by tap, or -1
   var _drag = null;            // active drag, or null
   var _hover = null;           // ghost preview anchor, or null
+  var _dpad = null;            // D-pad ghost anchor {slot, row, col}, or null
   var _lastLegalHover = null;  // last legal ghost anchor this drag:
   // {row, col, cx, cy} with cx/cy the pointer's canvas coords when it was
   // recorded. The drop fallback in _onDragEnd snaps to it (Nov 23, 2026).
@@ -29413,16 +29647,102 @@ var BZGame = (function () {
     };
   }
 
+  // Weighted deals (Dec 9, 2026 — easier game): mirrors the engine's
+  // DEAL_WEIGHTS exactly (same per-size-class weights, uniform within
+  // the class). Runs ONLY when the engine dealTray is missing/throws.
+  var _FB_DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
+
   function _fbDealTray(rng) {
     var shapes = _getShapes();
+    var weights = _FB_DEAL_WEIGHTS;
+    var e = _getEngine();
+    if (e && e.DEAL_WEIGHTS) weights = e.DEAL_WEIGHTS;
+    var bySize = {};
+    for (var i = 0; i < shapes.length; i++) {
+      var n = shapes[i].cells.length;
+      if (!bySize[n]) bySize[n] = [];
+      bySize[n].push(shapes[i]);
+    }
+    var sizes = Object.keys(weights).map(Number).sort(function (a, b) { return a - b; });
     var tray = [];
-    for (var i = 0; i < 3; i++) {
+    for (var t = 0; t < 3; t++) {
+      var roll = rng();
+      var acc = 0;
+      var pickedSize = sizes[sizes.length - 1];
+      for (var s = 0; s < sizes.length; s++) {
+        acc += weights[sizes[s]];
+        if (roll < acc) { pickedSize = sizes[s]; break; }
+      }
+      var pool = bySize[pickedSize] || shapes;
       tray.push({
-        shape: shapes[Math.floor(rng() * shapes.length)],
+        shape: pool[Math.floor(rng() * pool.length)],
         color: Math.floor(rng() * 7)
       });
     }
     return tray;
+  }
+
+  // ---------------------------------------------------------- rotation
+  // Rotate a shape 90 deg clockwise. Prefers the engine's rotateShape
+  // (catalog lookup); the local fallback rotates the cells and looks the
+  // result up in the live shape table, so it stays correct when the
+  // engine is absent. Returns null when no catalog entry matches.
+  function _fbRotateShape(shape) {
+    if (!shape || !shape.cells) return null;
+    var b = _fbShapeBounds(shape);
+    var rotated = [];
+    for (var i = 0; i < shape.cells.length; i++) {
+      rotated.push([shape.cells[i][1], b.rows - 1 - shape.cells[i][0]]);
+    }
+    var minR = Infinity;
+    var minC = Infinity;
+    for (var j = 0; j < rotated.length; j++) {
+      if (rotated[j][0] < minR) minR = rotated[j][0];
+      if (rotated[j][1] < minC) minC = rotated[j][1];
+    }
+    for (var k = 0; k < rotated.length; k++) {
+      rotated[k] = [rotated[k][0] - minR, rotated[k][1] - minC];
+    }
+    var key = JSON.stringify(rotated.slice().sort());
+    var shapes = _getShapes();
+    for (var s = 0; s < shapes.length; s++) {
+      if (JSON.stringify(shapes[s].cells.slice().sort()) === key) return shapes[s];
+    }
+    return null;
+  }
+
+  function _rotateShape(shape) {
+    var f = _eng('rotateShape');
+    if (f) {
+      try {
+        var out = f(shape);
+        if (out) return out;
+      } catch (err) { /* fall through to the local rotation */ }
+    }
+    return _fbRotateShape(shape);
+  }
+
+  // Rotation-aware placement: true when the shape fits anywhere in ANY
+  // of its 4 orientations. Rotation is free, so the game-over check
+  // must use this — a piece that only fits rotated still saves the run.
+  function _anyPlacementRotated(board, shape) {
+    var f = _eng('anyPlacementRotated');
+    if (f) {
+      try { return !!f(board, shape); } catch (err) { /* fall through */ }
+    }
+    if (!shape) return false;
+    var seen = {};
+    var cur = shape;
+    for (var i = 0; i < 4; i++) {
+      var key = JSON.stringify(cur.cells.slice().sort());
+      if (!seen[key]) {
+        seen[key] = 1;
+        if (_anyPlacement(board, cur)) return true;
+      }
+      cur = _rotateShape(cur);
+      if (!cur) return false;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------- engine access
@@ -29690,6 +30010,21 @@ var BZGame = (function () {
         cv.className = 'bz-tray-canvas';
         cv.setAttribute('data-slot', String(slot));
         slotEl.appendChild(cv);
+        // Rotate chip (Dec 9, 2026): tapping an already-selected tray
+        // piece DESELECTS it today, so tap-to-rotate would break
+        // select/deselect. The chip is the touch rotate affordance
+        // instead: it shows only on the selected slot (CSS), and its
+        // pointerdown never reaches the slot (no drag starts).
+        var chip = _el('button', 'bz-rotate-chip', '↻');
+        chip.type = 'button';
+        chip.setAttribute('aria-label', 'Rotate piece');
+        chip.setAttribute('data-slot', String(slot));
+        chip.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        chip.addEventListener('click', function (e) {
+          e.stopPropagation();
+          _rotateSelected();
+        });
+        slotEl.appendChild(chip);
         slotEl.addEventListener('pointerdown', function (e) { _onSlotPointerDown(e, slot); });
         slotEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         _slotEls.push(slotEl);
@@ -29699,6 +30034,55 @@ var BZGame = (function () {
     }
     _trayEl.addEventListener('pointerup', _onTrayPointerUp);
     _root.appendChild(_trayEl);
+
+    // D-pad + A/B controls (Dec 9, 2026 — Jesse: precise placement
+    // without touch dragging). D-pad moves the selected piece's ghost
+    // one cell per press; A places at the ghost; B rotates 90 deg CW.
+    // Buttons are real <button>s (44px-ish targets, labeled on screen)
+    // so they work with tap, mouse, and keyboard alike.
+    var controls = _el('div', 'bz-controls');
+    controls.id = 'bz-controls';
+    var dpad = _el('div', 'bz-dpad');
+    dpad.setAttribute('role', 'group');
+    dpad.setAttribute('aria-label', 'Move piece');
+    var dpadBtns = [
+      ['', '', ''], ['up', '▲', 'Move up'], ['', '', ''],
+      ['left', '◀', 'Move left'], ['', '', ''], ['right', '▶', 'Move right'],
+      ['', '', ''], ['down', '▼', 'Move down'], ['', '', '']
+    ];
+    for (var di = 0; di < dpadBtns.length; di++) {
+      (function (spec) {
+        if (!spec[0]) {
+          dpad.appendChild(_el('span', 'bz-dpad-blank'));
+          return;
+        }
+        var b = _el('button', 'bz-dpad-btn', spec[1]);
+        b.type = 'button';
+        b.setAttribute('data-bz-dir', spec[0]);
+        b.setAttribute('aria-label', spec[2]);
+        b.addEventListener('click', function () { _dpadMove(spec[0]); });
+        dpad.appendChild(b);
+      })(dpadBtns[di]);
+    }
+    controls.appendChild(dpad);
+    var ab = _el('div', 'bz-ab');
+    var btnB = _el('button', 'bz-ab-btn bz-b', 'B');
+    btnB.type = 'button';
+    btnB.id = 'bz-btn-b';
+    btnB.setAttribute('aria-label', 'Rotate piece');
+    btnB.appendChild(_el('span', 'bz-ab-label', 'Rotate'));
+    btnB.addEventListener('click', function () { _rotateSelected(); });
+    ab.appendChild(btnB);
+    var btnA = _el('button', 'bz-ab-btn bz-a', 'A');
+    btnA.type = 'button';
+    btnA.id = 'bz-btn-a';
+    btnA.setAttribute('aria-label', 'Place piece');
+    btnA.appendChild(_el('span', 'bz-ab-label', 'Place'));
+    btnA.addEventListener('click', function () { _dpadPlace(); });
+    ab.appendChild(btnA);
+    controls.appendChild(ab);
+    _controlsEl = controls;
+    _root.appendChild(controls);
 
     // Game-over overlay. Hidden by default; the flow layer may replace its
     // innerHTML — this file only guarantees the element exists with this id,
@@ -29836,6 +30220,10 @@ var BZGame = (function () {
     // bottom stays inside the section at every height.
     var modeBar = _modeBarEl || (_root ? _root.querySelector('.bz-modebar') : null);
     if (modeBar) availH -= modeBar.offsetHeight;
+    // D-pad + A/B row is chrome too (Dec 9, 2026): subtract it so the
+    // controls bottom stays inside the section at every height.
+    var controls = _controlsEl || (_root ? _root.querySelector('.bz-controls') : null);
+    if (controls) availH -= controls.offsetHeight;
     var rootW = _root.clientWidth;
     if (!(availH > 100) || !(rootW > 0)) return;
     var fitW = Math.floor(availH * SCREEN_W / BOARD_H);
@@ -30068,8 +30456,8 @@ var BZGame = (function () {
       _drawBlock(ctx, pos.x, pos.y, CELL, v - 1, 1, scale);
     }
 
-    // Ghost preview while dragging.
-    if (_hover && _drag && _drag.moved) {
+    // Ghost preview while dragging, or at the D-pad anchor.
+    if (_hover && ((_drag && _drag.moved) || _dpad)) {
       if (_hover.legal) {
         for (var gi = 0; gi < _hover.cells.length; gi++) {
           idx = _hover.cells[gi];
@@ -30078,7 +30466,7 @@ var BZGame = (function () {
           pos = _cellXY(r, c);
           ctx.save();
           ctx.globalAlpha = 0.45;
-          ctx.fillStyle = _blockColor(_drag.color);
+          ctx.fillStyle = _blockColor(typeof _hover.color === 'number' ? _hover.color : 0);
           _rr(ctx, pos.x + 1, pos.y + 1, CELL - 2, CELL - 2, 8);
           ctx.fill();
           ctx.restore();
@@ -30211,7 +30599,108 @@ var BZGame = (function () {
   function _select(slot) {
     _selected = slot;
     _hover = null;
+    _dpad = null;
     _updateSlotClasses();
+    _render();
+  }
+
+  // ------------------------------------------------------- D-pad controls
+  // (Dec 9, 2026 — Jesse: precise placement without touch dragging.)
+  // Build a hover-like ghost object for a D-pad anchor: same shape as
+  // _computeHover's return, plus the piece color for the ghost fill.
+  function _dpadHover(slot, row, col) {
+    var entry = _tray[slot];
+    if (!entry) return null;
+    var shape = entry.shape;
+    var cells = [];
+    for (var i = 0; i < shape.cells.length; i++) {
+      var r = row + shape.cells[i][0];
+      var c = col + shape.cells[i][1];
+      if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) cells.push(r * SIZE + c);
+    }
+    var legal = _canPlace(_board, shape, row, col);
+    var clearCells = [];
+    if (legal) {
+      var hypo = _place(_board, shape, row, col, entry.color);
+      clearCells = _clearsToCells(_findClears(hypo));
+    }
+    return { row: row, col: col, legal: legal, cells: cells, clearCells: clearCells, color: entry.color };
+  }
+
+  function _dpadClampAnchor(slot, row, col) {
+    var entry = _tray[slot];
+    if (!entry) return { row: row, col: col };
+    var b = _shapeBounds(entry.shape);
+    return {
+      row: Math.max(-(b.rows - 1), Math.min(SIZE - 1, row)),
+      col: Math.max(-(b.cols - 1), Math.min(SIZE - 1, col))
+    };
+  }
+
+  // Move the D-pad ghost one cell in dir ('up'|'down'|'left'|'right').
+  // First press with nothing selected selects the first non-empty tray
+  // slot and shows the ghost at board center (it does not also move).
+  function _dpadMove(dir) {
+    if (_gameOver || _drag) return;
+    if (_selected < 0 || !_tray[_selected]) {
+      var first = -1;
+      for (var i = 0; i < 3; i++) { if (_tray[i]) { first = i; break; } }
+      if (first < 0) return;
+      _select(first);
+    }
+    var entry = _tray[_selected];
+    if (!entry) return;
+    var b = _shapeBounds(entry.shape);
+    if (!_dpad || _dpad.slot !== _selected) {
+      _dpad = {
+        slot: _selected,
+        row: 4 - Math.floor(b.rows / 2),
+        col: 4 - Math.floor(b.cols / 2)
+      };
+    }
+    // Every press moves one cell, including the first: the ghost starts
+    // at board center and the pressed direction applies immediately, so
+    // the D-pad never eats a press (a first press that only revealed
+    // the ghost read as broken input).
+    var dr = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
+    var dc = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+    var next = _dpadClampAnchor(_selected, _dpad.row + dr, _dpad.col + dc);
+    _dpad.row = next.row;
+    _dpad.col = next.col;
+    _hover = _dpadHover(_dpad.slot, _dpad.row, _dpad.col);
+    _render();
+  }
+
+  // Place the selected piece at the D-pad ghost (A button).
+  function _dpadPlace() {
+    if (_gameOver || _drag) return;
+    if (_selected < 0 || !_dpad || _dpad.slot !== _selected) return;
+    if (_hover && _hover.legal) {
+      _tryPlace(_selected, _hover.row, _hover.col);
+    } else {
+      _shake = { t0: _now() };
+      _kickAnim();
+    }
+  }
+
+  // Rotate the selected piece 90 deg CW (B button + rotate chip).
+  // Keeps the selection; the D-pad ghost (if any) is re-clamped and
+  // recomputed for the new bounds. No-op with nothing selected.
+  function _rotateSelected() {
+    if (_gameOver || _drag) return;
+    if (_selected < 0) return;
+    var entry = _tray[_selected];
+    if (!entry) return;
+    var rotated = _rotateShape(entry.shape);
+    if (!rotated) return;
+    entry.shape = rotated;
+    if (_dpad && _dpad.slot === _selected) {
+      var next = _dpadClampAnchor(_selected, _dpad.row, _dpad.col);
+      _dpad.row = next.row;
+      _dpad.col = next.col;
+      _hover = _dpadHover(_dpad.slot, _dpad.row, _dpad.col);
+    }
+    _renderTray();
     _render();
   }
 
@@ -30257,7 +30746,7 @@ var BZGame = (function () {
       var hypo = _place(_board, shape, anchor.row, anchor.col, color);
       clearCells = _clearsToCells(_findClears(hypo));
     }
-    return { row: anchor.row, col: anchor.col, legal: legal, cells: cells, clearCells: clearCells };
+    return { row: anchor.row, col: anchor.col, legal: legal, cells: cells, clearCells: clearCells, color: color };
   }
 
   function _onSlotPointerDown(e, slot) {
@@ -30269,6 +30758,9 @@ var BZGame = (function () {
       return;
     }
     e.preventDefault();
+    // A drag owns the ghost from here on; the D-pad ghost is cleared.
+    _dpad = null;
+    _hover = null;
     _drag = {
       slot: slot,
       shape: entry.shape,
@@ -30470,6 +30962,7 @@ var BZGame = (function () {
     _tray[slot] = null;
     _selected = -1;
     _hover = null;
+    _dpad = null;
 
     // Snap animation on the placed cells that remain on the board.
     var clearedMap = {};
@@ -30518,7 +31011,8 @@ var BZGame = (function () {
       var entry = _tray[i];
       if (!entry) continue;
       anyPiece = true;
-      if (_anyPlacement(_board, entry.shape)) return false;
+      // Rotation is free: a piece counts if ANY orientation fits.
+      if (_anyPlacementRotated(_board, entry.shape)) return false;
     }
     // No pieces at all (deal failed) is not declared game over: the board
     // is merely waiting for a tray, and a false overlay would strand the
@@ -30607,6 +31101,7 @@ var BZGame = (function () {
     _selected = -1;
     _drag = null;
     _hover = null;
+    _dpad = null;
     _lastLegalHover = null;
     _snap = null;
     _shake = null;
@@ -30691,6 +31186,7 @@ var BZGame = (function () {
     _selected = -1;
     _drag = null;
     _hover = null;
+    _dpad = null;
     _lastLegalHover = null;
     _snap = null;
     _shake = null;
