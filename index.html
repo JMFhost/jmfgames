@@ -2194,6 +2194,10 @@ body {
   align-items: center;
   line-height: 1.15;
   min-width: 52px;
+  /* Dec 10, 2026: safety net — a value may clip, never paint over a
+     neighbor (the 24px 4-digit values used to overlap Quit). The JS
+     shrink-to-fit in _updateHeader keeps this from ever triggering. */
+  overflow: hidden;
 }
 
 .bz-label {
@@ -2454,6 +2458,7 @@ body {
   align-items: center;
   justify-content: center;
   line-height: 1.05;
+  position: relative;
 }
 
 .bz-ab-btn:active {
@@ -2471,6 +2476,61 @@ body {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+/* Rotation-charge count badge on the B button (Dec 10, 2026): the number
+   of rotation charges left, always visible while playing. */
+.bz-ab-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--bz-accent);
+  color: #1a1a1a;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* Rotation disabled at 0 charges (Dec 10, 2026): B and the tray rotate
+   chips grey out; pressing either shakes B and does nothing. */
+.bz-ab-btn.bz-disabled,
+.bz-rotate-chip.bz-disabled {
+  opacity: 0.45;
+}
+
+@keyframes bz-shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.bz-ab-btn.bz-shake {
+  animation: bz-shake-x 0.35s ease;
+}
+
+/* Streak badge in the controls row (Dec 10, 2026 — moved out of the
+   header, where it crowded the score/best values). It sits in the free
+   middle gap between the D-pad and the A/B buttons; it may shrink but
+   never grows the row. */
+.bz-controls .bz-streak {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-self: center;
+}
+@media (max-width: 374px) {
+  /* Narrow phones: the pill shrinks to just "xN" so it fits the gap. */
+  .bz-controls .bz-streak-word {
+    display: none;
+  }
 }
 
 /* ------------------------------------------- compact chrome tier (Dec 10, 2026)
@@ -29477,6 +29537,17 @@ var BZGame = (function () {
   var _tray = [null, null, null];
   var _score = 0;
   var _streak = 0;
+  // Rotation charges (Dec 10, 2026 — Jesse: rotate costs a charge, 1 to
+  // start, +1 per 5000 score). _rotEarned counts the 5000-thresholds
+  // already granted, so a reload can never double-grant.
+  var ROT_START_CHARGES = 1;
+  var ROT_SCORE_STEP = 5000;
+  var _rotCharges = ROT_START_CHARGES;
+  var _rotEarned = 0;
+  var _btnBEl = null;        // B (rotate) button element
+  var _btnBCountEl = null;   // charge-count badge inside B
+  var _chipEls = [];         // rotate chips, one per tray slot
+  var _statsEl = null;       // .bz-stats (shrink-to-fit measurement)
   var _gameOver = false;
   var _seed = 0;
   var _rng = null;
@@ -29945,6 +30016,7 @@ var BZGame = (function () {
     header.appendChild(quitBtn);
 
     var stats = _el('div', 'bz-stats');
+    _statsEl = stats;
     var scoreBox = _el('div', 'bz-stat');
     scoreBox.appendChild(_el('span', 'bz-label', 'Score'));
     _scoreEl = _el('span', 'bz-value', '0');
@@ -30046,6 +30118,7 @@ var BZGame = (function () {
           _rotateSelected();
         });
         slotEl.appendChild(chip);
+        _chipEls.push(chip);
         slotEl.addEventListener('pointerdown', function (e) { _onSlotPointerDown(e, slot); });
         slotEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         _slotEls.push(slotEl);
@@ -30092,7 +30165,12 @@ var BZGame = (function () {
     btnB.id = 'bz-btn-b';
     btnB.setAttribute('aria-label', 'Rotate piece');
     btnB.appendChild(_el('span', 'bz-ab-label', 'Rotate'));
+    // Rotation-charge count badge (Dec 10, 2026): the charges left, always
+    // visible on the B button while playing.
+    _btnBCountEl = _el('span', 'bz-ab-count', String(ROT_START_CHARGES));
+    btnB.appendChild(_btnBCountEl);
     btnB.addEventListener('click', function () { _rotateSelected(); });
+    _btnBEl = btnB;
     ab.appendChild(btnB);
     var btnA = _el('button', 'bz-ab-btn bz-a', 'A');
     btnA.type = 'button';
@@ -30356,12 +30434,42 @@ var BZGame = (function () {
     return null;
   }
 
+  // Header score/best shrink-to-fit (Dec 10, 2026): 4-digit scores at the
+  // old fixed 24px painted over Quit and the music toggle — the header row
+  // is at its fit limit, and the stats box is the only shrinkable item.
+  // Font size follows the longer value's digit count, then a measured
+  // guard steps down until the stats fit their flex box.
+  function _valueFontSizeFor(digits) {
+    if (digits <= 3) return 24;
+    if (digits === 4) return 20;
+    if (digits === 5) return 17;
+    if (digits === 6) return 14;
+    return 12;
+  }
+
   function _updateHeader() {
     if (_scoreEl) _scoreEl.textContent = String(_score);
     // Best is written here ONLY after setBest() was called. Otherwise the
     // flow layer owns #bz-best (direct DOM writes) and must not be
     // overwritten on every move.
     if (_bestEl && _bestSet) _bestEl.textContent = String(_best);
+    var digits = String(_score).length;
+    if (_bestSet) digits = Math.max(digits, String(_best).length);
+    var size = _valueFontSizeFor(digits);
+    if (_scoreEl) _scoreEl.style.fontSize = size + 'px';
+    if (_bestEl) _bestEl.style.fontSize = size + 'px';
+    // Measured guard: step down until the stats fit their box (or the
+    // 11px floor). Runs on every score write; at most a few steps, and
+    // only when the table size still overflows (narrow phones).
+    try {
+      var guard = 0;
+      while (size > 11 && _statsEl &&
+          _statsEl.scrollWidth > _statsEl.clientWidth && guard++ < 14) {
+        size -= 1;
+        if (_scoreEl) _scoreEl.style.fontSize = size + 'px';
+        if (_bestEl) _bestEl.style.fontSize = size + 'px';
+      }
+    } catch (e) { /* measurement is best-effort */ }
   }
 
   function _showOverlay() {
@@ -30748,9 +30856,107 @@ var BZGame = (function () {
     }
   }
 
+  // ------------------------------------------------------ rotation charges
+  // (Dec 10, 2026 — Jesse: rotate costs a charge, 1 to start, +1 per 5000
+  // score). _rotEarned counts the 5000-thresholds already granted, so a
+  // reload or a re-grant can never double-count.
+  function _rotEarnedFor(score) {
+    if (typeof score !== 'number' || !isFinite(score) || score <= 0) return 0;
+    return Math.floor(score / ROT_SCORE_STEP);
+  }
+
+  // Pure grant step (also exposed for node tests): returns the charges /
+  // earned pair after granting every threshold the score implies.
+  function _rotGrant(charges, earned, score) {
+    var due = _rotEarnedFor(score);
+    if (due > earned) return { charges: charges + (due - earned), earned: due };
+    return { charges: charges, earned: earned };
+  }
+
+  function _grantRotCharges() {
+    var next = _rotGrant(_rotCharges, _rotEarned, _score);
+    if (next.earned !== _rotEarned) {
+      _rotCharges = next.charges;
+      _rotEarned = next.earned;
+      _updateRotUI();
+    }
+  }
+
+  // Pure restore model (also exposed for node tests): exact restore when
+  // the save carries the fields; old saves migrate to what the score
+  // implies (1 + every 5000-threshold already crossed); then reconcile
+  // so the earned count never lags the score.
+  function _rotRestore(score, savedCharges, savedEarned) {
+    var charges;
+    var earned;
+    if (typeof savedCharges !== 'number' || typeof savedEarned !== 'number' ||
+        !isFinite(savedCharges) || !isFinite(savedEarned)) {
+      earned = _rotEarnedFor(score);
+      charges = ROT_START_CHARGES + earned;
+    } else {
+      charges = Math.max(0, Math.floor(savedCharges));
+      earned = Math.max(0, Math.floor(savedEarned));
+    }
+    var next = _rotGrant(charges, earned, score);
+    return next;
+  }
+
+  function _updateRotUI() {
+    try {
+      if (_btnBCountEl) _btnBCountEl.textContent = String(_rotCharges);
+      var disabled = _rotCharges <= 0;
+      if (_btnBEl) {
+        if (_btnBEl.classList) _btnBEl.classList.toggle('bz-disabled', disabled);
+        // NOTE: no aria-disabled here — the button must stay clickable so
+        // a denied press can shake it (aria-disabled would also make
+        // Playwright/AT treat it as inoperable). The label carries the
+        // state instead.
+        _btnBEl.setAttribute('aria-label', disabled ?
+          'Rotate piece — no charges left' : 'Rotate piece');
+      }
+      for (var i = 0; i < _chipEls.length; i++) {
+        var chip = _chipEls[i];
+        if (chip && chip.classList) chip.classList.toggle('bz-disabled', disabled);
+      }
+    } catch (e) { /* UI sync is best-effort */ }
+  }
+
+  function _shakeRotButton() {
+    try {
+      if (!_btnBEl || !_btnBEl.classList) return;
+      _btnBEl.classList.remove('bz-shake');
+      // Force a reflow so a second denied press re-triggers the animation.
+      void _btnBEl.offsetWidth;
+      _btnBEl.classList.add('bz-shake');
+      setTimeout(function () {
+        try { _btnBEl.classList.remove('bz-shake'); } catch (e) { /* silent */ }
+      }, 400);
+    } catch (e) { /* never throw */ }
+  }
+
+  function _sameCells(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    var ka = a.map(function (c) { return c[0] + ',' + c[1]; }).sort().join('|');
+    var kb = b.map(function (c) { return c[0] + ',' + c[1]; }).sort().join('|');
+    return ka === kb;
+  }
+
+  // A piece counts as placeable if it fits as-is, or fits rotated AND a
+  // rotation charge is left. (Rotation costs a charge since Dec 10, 2026:
+  // counting a rotated-only fit with 0 charges would soft-lock the run —
+  // not game over, but unplayable.)
+  function _canPlaceWithCharges(board, shape) {
+    if (_anyPlacement(board, shape)) return true;
+    if (_rotCharges <= 0) return false;
+    return _anyPlacementRotated(board, shape);
+  }
+
   // Rotate the selected piece 90 deg CW (B button + rotate chip).
   // Keeps the selection; the D-pad ghost (if any) is re-clamped and
   // recomputed for the new bounds. No-op with nothing selected.
+  // Costs one rotation charge (Dec 10, 2026); at 0 charges the B button
+  // shakes and nothing happens. A rotation that changes nothing
+  // (single cell, 2x2 square) is free.
   function _rotateSelected() {
     if (_gameOver || _drag) return;
     if (_selected < 0) return;
@@ -30758,6 +30964,9 @@ var BZGame = (function () {
     if (!entry) return;
     var rotated = _rotateShape(entry.shape);
     if (!rotated) return;
+    if (_sameCells(rotated.cells, entry.shape.cells)) return;
+    if (_rotCharges <= 0) { _shakeRotButton(); return; }
+    _rotCharges -= 1;
     entry.shape = rotated;
     if (_dpad && _dpad.slot === _selected) {
       var next = _dpadClampAnchor(_selected, _dpad.row, _dpad.col);
@@ -30765,8 +30974,12 @@ var BZGame = (function () {
       _dpad.col = next.col;
       _hover = _dpadHover(_dpad.slot, _dpad.row, _dpad.col);
     }
+    _updateRotUI();
     _renderTray();
     _render();
+    // Persist the spent charge NOW: without this, a reload before the
+    // next placement would silently refund the rotation.
+    _call('onStateChange', state());
   }
 
   // Convert a pointer event to canvas logical coordinates, accounting for
@@ -31021,6 +31234,8 @@ var BZGame = (function () {
       streak: _streak
     });
     _score += scored.points;
+    // Rotation charges (Dec 10, 2026): crossing another 5000 earns one.
+    _grantRotCharges();
 
     var clearedCells = _clearsToCells(clears);
     _board = hadClear ? _applyClears(after, clears) : after;
@@ -31076,8 +31291,11 @@ var BZGame = (function () {
       var entry = _tray[i];
       if (!entry) continue;
       anyPiece = true;
-      // Rotation is free: a piece counts if ANY orientation fits.
-      if (_anyPlacementRotated(_board, entry.shape)) return false;
+      // A piece counts if it fits as-is, or fits rotated with a charge
+      // left (_canPlaceWithCharges). With 0 charges a rotated-only fit
+      // does NOT save the run — otherwise the player would be stuck
+      // but not over.
+      if (_canPlaceWithCharges(_board, entry.shape)) return false;
     }
     // No pieces at all (deal failed) is not declared game over: the board
     // is merely waiting for a tray, and a false overlay would strand the
@@ -31162,6 +31380,8 @@ var BZGame = (function () {
     _tray = _dealTray();
     _score = 0;
     _streak = 0;
+    _rotCharges = ROT_START_CHARGES;
+    _rotEarned = 0;
     _gameOver = false;
     _selected = -1;
     _drag = null;
@@ -31173,6 +31393,7 @@ var BZGame = (function () {
     _tapStart = null;
     _hideOverlay();
     _updateHeader();
+    _updateRotUI();
     _updateSlotClasses();
     _render();
     _renderTray();
@@ -31216,6 +31437,8 @@ var BZGame = (function () {
       tray: tray,
       score: _score,
       streak: _streak,
+      rotCharges: _rotCharges,
+      rotEarned: _rotEarned,
       gameOver: _gameOver,
       seed: _seed
     };
@@ -31238,6 +31461,12 @@ var BZGame = (function () {
     }
     _score = (typeof st.score === 'number') ? st.score : 0;
     _streak = (typeof st.streak === 'number') ? st.streak : 0;
+    // Rotation charges (Dec 10, 2026): exact restore when the save
+    // carries them; old saves migrate to what the score implies, then
+    // reconcile so the earned count never lags the score.
+    var _restored = _rotRestore(_score, st.rotCharges, st.rotEarned);
+    _rotCharges = _restored.charges;
+    _rotEarned = _restored.earned;
     _gameOver = !!st.gameOver;
     _seed = (typeof st.seed === 'number') ? (st.seed >>> 0) : _seed;
     // Reseed deterministically from the restored position so the post-
@@ -31259,6 +31488,7 @@ var BZGame = (function () {
     if (_gameOver) _showOverlay();
     else _hideOverlay();
     _updateHeader();
+    _updateRotUI();
     _updateSlotClasses();
     _render();
     _renderTray();
@@ -31450,7 +31680,19 @@ var BZGame = (function () {
     },
     // Pure sizing math (S24 Ultra compact tier, Dec 10, 2026) — exposed
     // for node tests; see _fitMetrics for the contract.
-    fitMetrics: _fitMetrics
+    fitMetrics: _fitMetrics,
+    // Header shrink-to-fit + rotation charges (Dec 10, 2026) — pure
+    // helpers exposed for node tests.
+    valueFontSize: _valueFontSizeFor,
+    rotEarnedFor: _rotEarnedFor,
+    rotGrant: _rotGrant,
+    rotRestore: _rotRestore,
+    rotCanPlace: function (hasUnrotated, hasRotated, charges) {
+      return !!hasUnrotated || (charges > 0 && !!hasRotated);
+    },
+    sameCells: _sameCells,
+    rotScoreStep: ROT_SCORE_STEP,
+    rotStartCharges: ROT_START_CHARGES
   };
 
   return api;
@@ -31477,7 +31719,12 @@ if (typeof window !== 'undefined') {
 // Saved state shape (must match BZGame.state()):
 //   { board: Array(81) of numbers,
 //     tray: [{shapeId: string|null, color: number} | null, x3],
-//     score: number, streak: number, gameOver: boolean, seed: number }
+//     score: number, streak: number, gameOver: boolean, seed: number,
+//     rotCharges: number, rotEarned: number }
+//   rotCharges / rotEarned (Dec 10, 2026, rotation charges) are OPTIONAL
+//   on load — old saves migrate from the score (see BZGame.restore). The
+//   validator below only checks the required fields, so extra fields pass
+//   and old saves still load.
 // load() returns null on ANY parse error, shape violation, or storage
 // exception — a corrupt save must always fall back to a fresh game.
 
@@ -38887,21 +39134,39 @@ var BZFx = (function () {
       }
       var existing = document.getElementById('bz-streak');
       if (existing) { _badge = existing; return _badge; }
-      var header = _findHeader();
-      if (!header || !header.appendChild) return null;
+      // Dec 10, 2026: the badge lives in the controls row (middle gap
+      // between the D-pad and the A/B buttons), NOT the header — the
+      // header row is at its fit limit and the ~96px pill pushed the
+      // 4-digit score/best values over Quit and the music toggle.
+      var host = null;
+      try {
+        host = document.getElementById('bz-controls') ||
+          document.querySelector('.bz-controls');
+      } catch (e) { host = null; }
+      if (!host || !host.appendChild) {
+        // Fall back to the header so the badge never vanishes on an
+        // unexpected DOM.
+        host = _findHeader();
+        if (!host || !host.appendChild) return null;
+      }
       var badge = document.createElement('span');
       badge.id = 'bz-streak';
       badge.className = 'bz-streak';
       badge.hidden = true;
-      var restart = null;
-      try {
-        restart = document.getElementById('bz-restart');
-      } catch (e) { restart = null; }
-      if (restart && restart.parentNode === header && header.insertBefore) {
-        header.insertBefore(badge, restart);
-      } else {
-        header.appendChild(badge);
-      }
+      // Two spans: the word hides below 375px (CSS) so the pill shrinks
+      // to just "xN" on narrow phones instead of overflowing the row.
+      var word = document.createElement('span');
+      word.className = 'bz-streak-word';
+      word.textContent = 'STREAK\u00a0';
+      badge.appendChild(word);
+      var num = document.createElement('span');
+      num.className = 'bz-streak-num';
+      num.textContent = 'x2';
+      badge.appendChild(num);
+      var ab = null;
+      try { ab = host.querySelector ? host.querySelector('.bz-ab') : null; } catch (e) { ab = null; }
+      if (ab && host.insertBefore) host.insertBefore(badge, ab);
+      else if (host.appendChild) host.appendChild(badge);
       _badge = badge;
       return badge;
     } catch (e) {
@@ -38915,7 +39180,10 @@ var BZFx = (function () {
       var badge = _ensureBadge();
       if (!badge) return;
       if (_streak >= 2) {
-        badge.textContent = 'STREAK x' + _streak;
+        var num = null;
+        try { num = badge.querySelector ? badge.querySelector('.bz-streak-num') : null; } catch (e) { num = null; }
+        if (num) num.textContent = 'x' + _streak;
+        else badge.textContent = 'STREAK x' + _streak;
         badge.hidden = false;
       } else {
         badge.hidden = true;
