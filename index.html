@@ -2473,6 +2473,27 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* ------------------------------------------- compact chrome tier (Dec 10, 2026)
+   S24 Ultra fix: on short-but-wide phones the height cap shrinks the
+   board below 300px even though the width allows 390 (S24 Ultra:
+   effective section ~616px -> board ~202px; Pixel 10: ~739px -> 333px).
+   When the plain board would be under 300px, _fitBoard() adds
+   .bz-compact to .bz-game and trades chrome for board: tighter
+   header/modebar/tray/controls padding + shorter tray slots
+   (tray 142px -> 108px). Total chrome saving ~52px -> board +~55px.
+   Tap targets are UNCHANGED: D-pad buttons stay 36px, A/B stay 54px,
+   tray slots stay 88px tall. The header rule touches top/bottom
+   padding only, so the <=374px media query's tighter side padding
+   still applies. Sections whose plain board is >= 300px never get
+   this class, so their layout is byte-identical. */
+.bz-game.bz-compact .bz-header { padding-top: 8px; padding-bottom: 6px; }
+.bz-game.bz-compact .bz-modebar { padding-bottom: 4px; }
+.bz-game.bz-compact #bz-tray { padding: 10px; }
+.bz-game.bz-compact .bz-tray-slot { height: 88px; }
+.bz-game.bz-compact .bz-tray-slot canvas { width: 88px; }
+.bz-game.bz-compact .bz-controls { padding: 2px 12px 8px; }
+.bz-game.bz-compact .bz-dpad { gap: 2px; }
+
 /* -------------------------------------------------- game-over overlay */
 #bz-gameover {
   position: absolute;
@@ -30201,33 +30222,37 @@ var BZGame = (function () {
   // hit-testing code. Returns early while the section is hidden
   // (clientHeight 0 at boot); the shell's onOpen re-render
   // re-measures once the section is visible (Chess pattern).
+  // Compact-chrome tier (S24 Ultra fix, Dec 10, 2026): on short-but-wide
+  // phones the height cap shrinks the board even though the width allows
+  // 390 (S24 Ultra: effective section ~616px -> board ~202px; Pixel 10:
+  // ~739px -> 333px). When the plain board would be under 300px,
+  // _fitBoard() adds .bz-compact to .bz-game and trades chrome for
+  // board: tighter header/modebar/tray/controls padding + shorter tray
+  // slots (~52px of chrome back -> board +~55px). Tap targets are
+  // unchanged (D-pad 36px, A/B 54px, tray slots 88px). Sections whose
+  // plain board is >= 300px never get the class, so their layout is
+  // byte-identical (Pixel 10, 390x844, 480x1040 all unchanged).
   var _fitW = -1; // last applied board CSS width; -1 = CSS default
-  function _fitBoard() {
-    if (!_root || !_canvas || !_trayEl || typeof window === 'undefined') return;
-    var sec = _mount;
-    if (!sec || !(sec.clientHeight > 200)) return;
-    var header = _root.querySelector('.bz-header');
-    if (!header) return;
-    var padTop = 48, padBottom = 0;
-    try {
-      var cs = window.getComputedStyle(_root);
-      padTop = parseFloat(cs.paddingTop) || 0;
-      padBottom = parseFloat(cs.paddingBottom) || 0;
-    } catch (err) { /* fall back to the 48px floor */ }
-    var availH = sec.clientHeight - padTop - padBottom -
-      header.offsetHeight - _trayEl.offsetHeight - 4;
-    // HQ mode bar is chrome too (Nov 22, 2026): subtract it so the tray
-    // bottom stays inside the section at every height.
-    var modeBar = _modeBarEl || (_root ? _root.querySelector('.bz-modebar') : null);
-    if (modeBar) availH -= modeBar.offsetHeight;
-    // D-pad + A/B row is chrome too (Dec 9, 2026): subtract it so the
-    // controls bottom stays inside the section at every height.
-    var controls = _controlsEl || (_root ? _root.querySelector('.bz-controls') : null);
-    if (controls) availH -= controls.offsetHeight;
-    var rootW = _root.clientWidth;
-    if (!(availH > 100) || !(rootW > 0)) return;
+  var _compact = false; // compact-chrome tier active (S24 Ultra fix)
+  // Pure sizing math for _fitBoard — no DOM, so node tests can drive it
+  // directly. Each argument is a chrome measurement set in layout px:
+  //   secH: section clientHeight; padTop/padBottom: .bz-game padding;
+  //   hdrH/trayH/modeH/ctrlH: header/tray/modebar/controls heights;
+  //   rootW: .bz-game clientWidth.
+  // `plain` is measured with .bz-compact OFF, `compacted` with it ON.
+  // The compact DECISION comes from plain measurements only, so the
+  // class can never oscillate: compact only ever increases availH.
+  // Returns {availH, fitW, target, compact}.
+  function _fitMetrics(plain, compacted) {
+    var availPlain = plain.secH - plain.padTop - plain.padBottom -
+      plain.hdrH - plain.trayH - 4 - (plain.modeH || 0) - (plain.ctrlH || 0);
+    var fitPlain = Math.floor(availPlain * SCREEN_W / BOARD_H);
+    var compact = Math.min(plain.rootW, fitPlain) < 300;
+    var c = compact ? compacted : plain;
+    var availH = c.secH - c.padTop - c.padBottom -
+      c.hdrH - c.trayH - 4 - (c.modeH || 0) - (c.ctrlH || 0);
     var fitW = Math.floor(availH * SCREEN_W / BOARD_H);
-    var target = Math.min(rootW, fitW);
+    var target = Math.min(plain.rootW, fitW);
     // Playable floor (Nov 23, 2026): never bites >=568px tall. APP
     // RESIZE (Nov 25, 2026): at 125%/150% the section is 312/260
     // logical px wide and the wrapped header eats ~45px, so fitW can
@@ -30236,10 +30261,50 @@ var BZGame = (function () {
     // floor when both the width and the height allow it; otherwise
     // the height-constrained size stands (it still renders large —
     // 240 logical px is 360 visual px at 150%).
-    if (target < 256 && fitW >= 256 && rootW >= 256) target = 256;
+    if (target < 256 && fitW >= 256 && plain.rootW >= 256) target = 256;
+    return { availH: availH, fitW: fitW, target: target, compact: compact };
+  }
+  function _fitBoard() {
+    if (!_root || !_canvas || !_trayEl || typeof window === 'undefined') return;
+    var sec = _mount;
+    if (!sec || !(sec.clientHeight > 200)) return;
+    var header = _root.querySelector('.bz-header');
+    if (!header) return;
+    var modeBar = _modeBarEl || (_root ? _root.querySelector('.bz-modebar') : null);
+    var controls = _controlsEl || (_root ? _root.querySelector('.bz-controls') : null);
+    // Measure PLAIN chrome first: drop the compact class (if on) so the
+    // decision is a pure function of plain measurements. The remove and
+    // the re-add below happen inside one task, so no paint lands
+    // between them and the toggle never flickers.
+    if (_compact) { _root.classList.remove('bz-compact'); _compact = false; }
+    var padTop = 48, padBottom = 0;
+    try {
+      var cs = window.getComputedStyle(_root);
+      padTop = parseFloat(cs.paddingTop) || 0;
+      padBottom = parseFloat(cs.paddingBottom) || 0;
+    } catch (err) { /* fall back to the 48px floor */ }
+    function _chrome() {
+      return {
+        secH: sec.clientHeight, padTop: padTop, padBottom: padBottom,
+        hdrH: header.offsetHeight, trayH: _trayEl.offsetHeight,
+        modeH: modeBar ? modeBar.offsetHeight : 0,
+        ctrlH: controls ? controls.offsetHeight : 0,
+        rootW: _root.clientWidth
+      };
+    }
+    var plain = _chrome();
+    var m = _fitMetrics(plain, plain);
+    if (m.compact) {
+      _root.classList.add('bz-compact');
+      _compact = true;
+      // Re-measure with compact chrome (offsetHeight forces reflow).
+      m = _fitMetrics(plain, _chrome());
+    }
+    if (!(m.availH > 100) || !(plain.rootW > 0)) return;
+    var target = m.target;
     if (Math.abs(target - _fitW) < 1) return;
     _fitW = target;
-    if (target >= rootW - 0.5) {
+    if (target >= plain.rootW - 0.5) {
       _canvas.style.width = '';
       _canvas.style.marginLeft = '';
       _canvas.style.marginRight = '';
@@ -31382,7 +31447,10 @@ var BZGame = (function () {
     GEOMETRY: {
       width: SCREEN_W, height: BOARD_H, cell: CELL, gap: GAP,
       boardSize: BOARD_PX, padX: PAD_X, traySlot: TRAY_SLOT, trayCell: TRAY_CELL
-    }
+    },
+    // Pure sizing math (S24 Ultra compact tier, Dec 10, 2026) — exposed
+    // for node tests; see _fitMetrics for the contract.
+    fitMetrics: _fitMetrics
   };
 
   return api;
