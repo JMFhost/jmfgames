@@ -29243,6 +29243,38 @@ var BZEngine = (function () {
   // shapes of a class never changes the class mix.
   var DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
 
+  // Difficulty ramp (Dec 10, 2026 — "harder deals as score rises"):
+  // below RAMP_START the easy weights above apply EXACTLY (the opening
+  // stays as friendly as it is now). Above it, weights interpolate
+  // smoothly toward DEAL_WEIGHTS_HARD, reaching it at RAMP_END. The
+  // hard end keeps 1-2 cell pieces at 20% (the floor — the late game
+  // tightens without ever becoming brutal), and the shift toward 3-5
+  // cell classes brings in the awkward shapes (L/T/S/Z/U dominate
+  // those classes; within a class the pick stays uniform).
+  var RAMP_START = 1000;
+  var RAMP_END = 10000;
+  var DEAL_WEIGHTS_HARD = { 1: 0.07, 2: 0.13, 3: 0.20, 4: 0.27, 5: 0.28, 9: 0.05 };
+
+  // Pure: the deal weights for a live score. Score <= RAMP_START returns
+  // the easy DEAL_WEIGHTS object itself (same reference, exact values);
+  // score >= RAMP_END returns a fresh hard-end map; in between, a linear
+  // interpolation. Always sums to 1; 1-2 cell share never drops below 0.20.
+  function dealWeightsForScore(score) {
+    var s = (typeof score === 'number' && isFinite(score)) ? score : 0;
+    if (s <= RAMP_START) return DEAL_WEIGHTS;
+    if (s >= RAMP_END) {
+      var hard = {};
+      Object.keys(DEAL_WEIGHTS_HARD).forEach(function (k) { hard[k] = DEAL_WEIGHTS_HARD[k]; });
+      return hard;
+    }
+    var t = (s - RAMP_START) / (RAMP_END - RAMP_START);
+    var out = {};
+    Object.keys(DEAL_WEIGHTS).forEach(function (k) {
+      out[k] = DEAL_WEIGHTS[k] + t * (DEAL_WEIGHTS_HARD[k] - DEAL_WEIGHTS[k]);
+    });
+    return out;
+  }
+
   function _shapesBySize() {
     var bySize = {};
     for (var i = 0; i < SHAPES.length; i++) {
@@ -29253,16 +29285,20 @@ var BZEngine = (function () {
     return bySize;
   }
 
-  function dealTray(rng) {
+  // score is the live score at deal time (optional; omitted/0 = easy
+  // weights). Consumes exactly 3 rng() calls per piece regardless of
+  // score, so a seeded Daily tray stays deterministic per seed.
+  function dealTray(rng, score) {
+    var weights = dealWeightsForScore(score);
     var bySize = _shapesBySize();
-    var sizes = Object.keys(DEAL_WEIGHTS).map(Number).sort(function (a, b) { return a - b; });
+    var sizes = Object.keys(weights).map(Number).sort(function (a, b) { return a - b; });
     var tray = [];
     for (var i = 0; i < 3; i++) {
       var roll = rng();
       var acc = 0;
       var pickedSize = sizes[sizes.length - 1];
       for (var s = 0; s < sizes.length; s++) {
-        acc += DEAL_WEIGHTS[sizes[s]];
+        acc += weights[sizes[s]];
         if (roll < acc) { pickedSize = sizes[s]; break; }
       }
       var pool = bySize[pickedSize] || SHAPES;
@@ -29325,6 +29361,10 @@ var BZEngine = (function () {
     SHAPES: SHAPES,
     COLORS: COLORS,
     DEAL_WEIGHTS: DEAL_WEIGHTS,
+    DEAL_WEIGHTS_HARD: DEAL_WEIGHTS_HARD,
+    RAMP_START: RAMP_START,
+    RAMP_END: RAMP_END,
+    dealWeightsForScore: dealWeightsForScore,
     rotateShape: rotateShape,
     anyPlacementRotated: anyPlacementRotated,
     newBoard: newBoard,
@@ -29744,11 +29784,34 @@ var BZGame = (function () {
   // the class). Runs ONLY when the engine dealTray is missing/throws.
   var _FB_DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
 
-  function _fbDealTray(rng) {
+  // Difficulty ramp mirror (Dec 10, 2026): same curve as the engine's
+  // dealWeightsForScore (ramp 1000 -> 10000, hard end 1-2 cell floor
+  // 20%). Used ONLY when the engine exposes no dealWeightsForScore;
+  // when it does, the engine's function is authoritative.
+  var _FB_DEAL_WEIGHTS_HARD = { 1: 0.07, 2: 0.13, 3: 0.20, 4: 0.27, 5: 0.28, 9: 0.05 };
+
+  function _fbDealWeightsForScore(score) {
+    var s = (typeof score === 'number' && isFinite(score)) ? score : 0;
+    if (s <= 1000) return _FB_DEAL_WEIGHTS;
+    if (s >= 10000) {
+      var hard = {};
+      Object.keys(_FB_DEAL_WEIGHTS_HARD).forEach(function (k) { hard[k] = _FB_DEAL_WEIGHTS_HARD[k]; });
+      return hard;
+    }
+    var t = (s - 1000) / 9000;
+    var out = {};
+    Object.keys(_FB_DEAL_WEIGHTS).forEach(function (k) {
+      out[k] = _FB_DEAL_WEIGHTS[k] + t * (_FB_DEAL_WEIGHTS_HARD[k] - _FB_DEAL_WEIGHTS[k]);
+    });
+    return out;
+  }
+
+  function _fbDealTray(rng, score) {
     var shapes = _getShapes();
-    var weights = _FB_DEAL_WEIGHTS;
     var e = _getEngine();
-    if (e && e.DEAL_WEIGHTS) weights = e.DEAL_WEIGHTS;
+    var weights = (e && e.dealWeightsForScore)
+      ? e.dealWeightsForScore(score)
+      : _fbDealWeightsForScore(score);
     var bySize = {};
     for (var i = 0; i < shapes.length; i++) {
       var n = shapes[i].cells.length;
@@ -29920,11 +29983,12 @@ var BZGame = (function () {
     var f = _eng('dealTray');
     if (f) {
       try {
-        var dealt = f(_rng);
+        // The ramp is driven by the live score at deal time.
+        var dealt = f(_rng, _score);
         if (dealt && dealt.length === 3 && dealt[0] && dealt[0].shape) return dealt;
       } catch (err) { /* fall through to the local deal */ }
     }
-    return _fbDealTray(_rng);
+    return _fbDealTray(_rng, _score);
   }
 
   function _clearsToCells(clears) {
@@ -31692,7 +31756,10 @@ var BZGame = (function () {
     },
     sameCells: _sameCells,
     rotScoreStep: ROT_SCORE_STEP,
-    rotStartCharges: ROT_START_CHARGES
+    rotStartCharges: ROT_START_CHARGES,
+    // Difficulty ramp (Dec 10, 2026) — fallback curve mirror, exposed
+    // for node tests; must match BZEngine.dealWeightsForScore exactly.
+    fbDealWeightsForScore: _fbDealWeightsForScore
   };
 
   return api;
