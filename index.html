@@ -2205,11 +2205,14 @@ body {
 }
 
 /* HQ mode bar (Nov 22, 2026): slim segmented control under the header.
-   36px total; the Blitz countdown fill lives on its bottom edge. */
+   The Blitz countdown fill lives on its bottom edge. Dec 12, 2026
+   tap-target pass: mode buttons 34px -> 44px tall, bottom padding
+   8px -> 4px so the bar grows only 6px (42 -> 48); the compact tier
+   below keeps short screens' board whole. */
 .bz-modebar {
   display: flex;
   gap: 6px;
-  padding: 0 12px 8px;
+  padding: 0 12px 4px;
   box-sizing: border-box;
 }
 
@@ -2217,6 +2220,7 @@ body {
   appearance: none;
   flex: 1 1 0;
   min-width: 0;
+  min-height: 44px;
   border: 1px solid var(--bz-panel-edge);
   background: var(--bz-btn-bg);
   color: var(--bz-text);
@@ -2318,6 +2322,12 @@ body {
 
 .bz-btn {
   appearance: none;
+  /* Dec 12, 2026 tap-target pass: header Quit/Restart were 36-37px
+     tall (audit). 44px here; the compact tier below caps header
+     buttons at 40px so short screens keep every board pixel (the
+     stats column is 40.25px, so 40px buttons add no header height).
+     Theme-sheet / game-over buttons were ~43px and reach 44 too. */
+  min-height: 44px;
   border: 1px solid var(--bz-panel-edge);
   background: var(--bz-btn-bg);
   color: var(--bz-text);
@@ -2470,8 +2480,15 @@ body {
    whose plain board is at (or within 12px of) the width cap never
    get this class, so their layout is byte-identical. */
 .bz-game.bz-compact .bz-header { padding-top: 8px; padding-bottom: 6px; }
-.bz-game.bz-compact .bz-modebar { padding-bottom: 4px; }
-.bz-game.bz-compact #bz-tray { padding: 10px; }
+/* Dec 12, 2026 tap-target pass, compact tier: header buttons 40px
+   (stats column is 40.25px, so header height is unchanged), mode
+   buttons 38px with 2px bar padding (bar 38 -> 40), tray padding
+   10px -> 8px (tray 108 -> 104) pays for it — net chrome -2px, so
+   the height-bound board gains ~2px instead of shrinking. */
+.bz-game.bz-compact .bz-header .bz-btn { min-height: 40px; }
+.bz-game.bz-compact .bz-mode-btn { min-height: 38px; }
+.bz-game.bz-compact .bz-modebar { padding-bottom: 2px; }
+.bz-game.bz-compact #bz-tray { padding: 8px; }
 .bz-game.bz-compact .bz-tray-slot { height: 88px; }
 .bz-game.bz-compact .bz-tray-slot canvas { width: 88px; }
 
@@ -3600,6 +3617,11 @@ body {
 }
 
 /* ----------------------------------------------------------- buttons */
+/* 44px minimum tap target (console-wide mandate, Dec 12, 2026):
+   toolbar, deal-sheet, win-card, and auto-finish buttons all share
+   this class. The +6px over the old 38px comes out of the tableau,
+   which is flex:1 — cards are width-scaled and column overlaps
+   compress, so nothing clips at 360x568. */
 .sol-btn {
   appearance: none;
   border: 1px solid var(--bz-theme-panel-edge, #1d4a63);
@@ -3609,7 +3631,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   padding: 7px 10px;
-  min-height: 38px;
+  min-height: 44px;
   border-radius: 999px;
   cursor: pointer;
   touch-action: manipulation;
@@ -4349,7 +4371,11 @@ body {
 }
 
 /* ------------------------------------------------------------ buttons */
-.bf-btn {
+/* .bf-saves-btn (pause sheet "Saves", Dec 12, 2026) shares the bf-btn
+   face but must not carry the bf-btn class itself: the sheet's frozen
+   button contract counts exactly four bf-btn elements. */
+.bf-btn,
+.bf-saves-btn {
   appearance: none;
   min-height: 44px;
   min-width: 44px;
@@ -4365,7 +4391,8 @@ body {
   touch-action: manipulation;
 }
 
-.bf-btn:active {
+.bf-btn:active,
+.bf-saves-btn:active {
   background: var(--bz-theme-btn-bg-active, #346382);
 }
 
@@ -4506,6 +4533,13 @@ body {
 .bf-over-card {
   width: 100%;
   max-width: 320px;
+  /* Dec 12, 2026: the pause card is ~534px tall and already clipped
+     its top edge at 360x568 (measured top -5px); with 44px choice
+     buttons it grows ~20px more. Cap it to the sheet's content box
+     (which already reserves 60px at the bottom for the home
+     indicator) and scroll inside the card instead of clipping. */
+  max-height: 100%;
+  overflow-y: auto;
   padding: 18px;
   border-radius: 16px;
   background: var(--bz-theme-panel, #2a495b);
@@ -4526,7 +4560,8 @@ body {
   color: var(--bz-theme-muted, #9abbcd);
 }
 
-.bf-sheet .bf-btn {
+.bf-sheet .bf-btn,
+.bf-sheet .bf-saves-btn {
   margin-top: 8px;
 }
 
@@ -4556,7 +4591,9 @@ body {
 
 .bf-choice {
   appearance: none;
-  min-height: 40px;
+  /* Dec 12, 2026 tap-target pass: pause-sheet Mode/Skin/Theme picks
+     were the game's only sub-44px buttons (40px). */
+  min-height: 44px;
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--bz-theme-panel-edge, #1d4a63);
@@ -5350,6 +5387,13 @@ body {
   font-size: 12px;
 }
 
+/* 44px minimum tap target (console-wide mandate, Dec 12, 2026):
+   in-game controls, menu sheet, setup/result cards, and sheet
+   actions all share this class. The controls row grows 6px; the
+   board is height-aware (_measureBoardHeight measures the row
+   live), so at height-bound sizes the board gives up the pixels
+   and at width-bound sizes nothing moves. The setup card scrolls
+   internally, so its taller option buttons never clip. */
 .chs-btn {
   appearance: none;
   border: 1px solid var(--bz-theme-panel-edge, #1d4a63);
@@ -5359,7 +5403,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   padding: 7px 10px;
-  min-height: 38px;
+  min-height: 44px;
   border-radius: 999px;
   cursor: pointer;
   touch-action: manipulation;
@@ -5393,17 +5437,20 @@ body {
      column overflows, so the toggle is never pushed off-screen and
      the board never has to move for it. When the column fits, the
      box is exactly toggle + body content, as before. min-height is
-     the toggle (32px) + the two 1px borders: the box can never
+     the toggle (44px) + the two 1px borders: the box can never
      shrink below its toggle, whatever the viewport. */
   display: flex;
   flex-direction: column;
   flex: 0 1 auto;
-  min-height: 34px;
+  min-height: 46px;
 }
 
 .chs-movelist-toggle {
   appearance: none;
   width: 100%;
+  /* 44px tap target (was ~32px); _measureBoardHeight measures the
+     toggle live, so the height-aware board absorbs the growth. */
+  min-height: 44px;
   padding: 7px 10px;
   border: none;
   background: transparent;
@@ -5737,6 +5784,25 @@ body {
   }
   .chs-board.chs-fx-shake {
     animation: none;
+  }
+}
+
+/* Short-height compact tier (Snake batch-1 precedent): below 700px
+   the board is height-bound, so the in-game controls row and the
+   move-list toggle return to their pre-mandate heights and the
+   board keeps its full size on short phones (360x568 / 412x616).
+   Overlay buttons (menu sheet, setup, result) stay 44px — they do
+   not consume board chrome. Chess Quest shares this stylesheet and
+   gets the same tier. */
+@media (max-height: 699px) {
+  .chs-controls .chs-btn {
+    min-height: 38px;
+  }
+  .chs-movelist {
+    min-height: 34px;
+  }
+  .chs-movelist-toggle {
+    min-height: 32px;
   }
 }
 </style>
@@ -17390,7 +17456,7 @@ button.mr-setup-preview:focus-visible {
 #app-featherflight #topbar{display:flex;align-items:center;gap:8px;width:100%;padding:0 4px;flex:none}
 #app-featherflight #title{font-weight:800;letter-spacing:2px;font-size:14px;color:var(--accent);white-space:nowrap}
 #app-featherflight #topbar .spacer{flex:1}
-#app-featherflight .iconbtn{width:38px;height:38px;min-width:38px;border-radius:10px;border:1px solid var(--border);background:var(--btn);color:var(--text);font-size:14px;cursor:pointer;display:none;align-items:center;justify-content:center;font-weight:700}
+#app-featherflight .iconbtn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--border);background:var(--btn);color:var(--text);font-size:14px;cursor:pointer;display:none;align-items:center;justify-content:center;font-weight:700}
 #app-featherflight .iconbtn:hover{background:var(--btn-hover)}
 #app-featherflight #ffPauseBtn{display:flex}
 #app-featherflight #ffMuteBtn{display:flex}
@@ -17476,6 +17542,14 @@ button.mr-setup-preview:focus-visible {
   width: 32px;
   height: 32px;
   min-width: 32px;
+  min-height: 32px;
+}
+/* Narrow phones: title + 3x44px icon buttons must fit one row
+   (at 320px the row is ~292px; full-size title type would push the
+   mute button off the right edge). */
+@media (max-width:359px){
+  #app-featherflight #topbar{gap:6px}
+  #app-featherflight #title{font-size:12px;letter-spacing:1px}
 }
 </style>
 <style>
@@ -23622,8 +23696,9 @@ button.mr-setup-preview:focus-visible {
 }
 #app-br .br-topbar .br-spacer { flex: 1 1 auto; }
 #app-br .br-iconbtn {
-  min-width: 38px;
-  height: 38px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid #1e3a8a;
   background: #12264d;
@@ -23813,6 +23888,32 @@ button.mr-setup-preview:focus-visible {
   text-decoration: underline;
   cursor: pointer;
   padding: 6px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+/* Saves + Erase share one row under PLAY (menu overlay cannot
+   scroll, so no extra line at short heights). */
+#app-br .br-saverow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#app-br .br-saves {
+  min-width: 110px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid #1e3a8a;
+  background: #12264d;
+  color: #fde68a;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  padding: 0 18px;
 }
 #app-br .br-newbest {
   font-size: 17px;
@@ -30155,6 +30256,9 @@ if (typeof window !== 'undefined') window.BZEngine = BZEngine;
 //     that cleared >= 1 row/column/box; cells = cleared board indices.
 //   onGameOver({score, best}) — when no remaining tray piece fits anywhere.
 //   onStateChange(state) — after every move (save hook) and after newGame.
+//   onModeRequest(mode) — a mode-bar tap; the wire owns mode switching.
+//   onSavesRequest() — the theme sheet's Saves tap; the wire owns the
+//     manual save-slot sheet (Dec 12, 2026 console-wide mandate).
 //
 // state() shape (plain JSON-safe data; the save worker depends on it):
 //   { board: Array(81) of 0 | colorKey+1,
@@ -30906,6 +31010,24 @@ var BZGame = (function () {
         themeCard.appendChild(b);
       })(themeChoices[ti]);
     }
+    // Manual save slots (Dec 12, 2026): Block Zen has no menu screen
+    // and the header/mode bar are at their fit limit (a mode-bar Saves
+    // button would squeeze the Daily date label into ellipsis), so
+    // Saves lives in this sheet — full-width, 44px, one Theme tap
+    // away. The sheet closes first so the slot sheet never stacks on
+    // it; the wire owns the slot sheet via opts.onSavesRequest.
+    var savesBtn = _el('button', 'bz-btn bz-saves-open', 'Saves');
+    savesBtn.type = 'button';
+    savesBtn.id = 'bz-saves-open';
+    savesBtn.setAttribute('aria-haspopup', 'true');
+    savesBtn.addEventListener('click', function () {
+      _closeThemeSheet();
+      var fn = _opts && _opts.onSavesRequest;
+      if (typeof fn === 'function') {
+        try { fn(); } catch (err) { /* saves must never throw */ }
+      }
+    });
+    themeCard.appendChild(savesBtn);
     var themeClose = _el('button', 'bz-btn bz-theme-close', 'Close');
     themeClose.type = 'button';
     themeClose.addEventListener('click', function () { _closeThemeSheet(); });
@@ -32519,12 +32641,25 @@ if (typeof window !== 'undefined') window.BZSave = BZSave;
 try {
   if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
       typeof SaveRegistry.register === 'function') {
+    /* Manual-slot keys ride along so Settings backup/delete covers
+       them too. Classic save stays first (primary key); literal
+       fallback when save-slots.js is absent (standalone / node). */
+    var slotKeys = ['jmf-phone-blockzen-slot-1', 'jmf-phone-blockzen-slot-2',
+                    'jmf-phone-blockzen-slot-3', 'jmf-phone-blockzen-slot-4',
+                    'jmf-phone-blockzen-slot-5'];
+    try {
+      if (typeof SaveSlots !== 'undefined' && SaveSlots &&
+          typeof SaveSlots.slotKeys === 'function') {
+        var listed = SaveSlots.slotKeys('blockzen', 5);
+        if (listed && listed.length === 5) slotKeys = listed;
+      }
+    } catch (e2) { /* literal fallback stands */ }
     SaveRegistry.register({
       id: 'blockzen',
       name: 'Block Zen',
       keys: [BZSave.SAVE_KEY, BZSave.BEST_KEY, BZSave.DAILY_SAVE_KEY,
         BZSave.DAILY_BEST_KEY, BZSave.BLITZ_SAVE_KEY, BZSave.BLITZ_BEST_KEY,
-        BZSave.MODE_KEY]
+        BZSave.MODE_KEY].concat(slotKeys)
     });
   }
 } catch (e) { /* registration is best-effort */ }
@@ -42264,6 +42399,15 @@ if (typeof window !== 'undefined') {
       } catch (e) { _mode = 'classic'; }
       if (modes && typeof modes.normalizeMode === 'function') _mode = modes.normalizeMode(_mode);
       var _blitzTimeUp = false;
+      // Manual save slots (Dec 12, 2026): while a slot load/delete is
+      // being applied, the fresh game it may start must not autosave
+      // over the restored (or just-deleted) keys — the slot bytes are
+      // the truth until the player actually moves. _savesTimerArmed
+      // marks a Blitz clock frozen for the open slot sheet, to resume
+      // when it closes.
+      var _suppressAutosave = false;
+      var _savesTimerArmed = false;
+      var _savesWatch = null;
 
       function _today() {
         try {
@@ -42416,7 +42560,7 @@ if (typeof window !== 'undefined') {
         },
         onStateChange: function (state) {
           try {
-            _saveStateFor(state);
+            if (!_suppressAutosave) _saveStateFor(state);
             _dispatch('bz:place', { state: state });
           } catch (e) {
             _log(e);
@@ -42426,6 +42570,11 @@ if (typeof window !== 'undefined') {
         // the wire owns the mode).
         onModeRequest: function (mode) {
           _switchMode(mode);
+        },
+        // Manual save slots: the theme sheet's Saves tap arrives here
+        // (game owns the DOM, the wire owns modes/timer/storage).
+        onSavesRequest: function () {
+          _openSaves();
         }
       };
 
@@ -42528,6 +42677,299 @@ if (typeof window !== 'undefined') {
             if (ui && ui.hideGameOver) ui.hideGameOver(mount);
           } catch (e) { /* best-effort */ }
           _dispatch('bz:mode', { mode: _mode });
+        } catch (e) { _log(e); }
+      }
+
+      // ---- Manual save slots (Dec 12, 2026 console-wide mandate) ----
+      // Snapshot = all 7 progress keys' raw strings (3 modes x
+      // save+best + mode), primary Classic save first. Load writes the
+      // raws back, then _applyLoadedSave() re-reads storage exactly
+      // like the boot resume — including syncing this closure's _mode,
+      // which the registry reload() hook cannot reach. The Blitz clock
+      // freezes while the sheet is open and resumes on close; a loaded
+      // Blitz run is armed paused so it cannot tick (or time out)
+      // behind the sheet. Fresh games started by a load/delete run
+      // with autosave suppressed, so slot bytes survive byte-exact
+      // and a deleted autosave stays deleted until the player moves.
+      var _SAVE_KEYS = [
+        'jmf-phone-blockzen-save-v1', 'jmf-phone-blockzen-best-v1',
+        'jmf-phone-blockzen-daily-save-v1', 'jmf-phone-blockzen-daily-best-v1',
+        'jmf-phone-blockzen-blitz-save-v1', 'jmf-phone-blockzen-blitz-best-v1',
+        'jmf-phone-blockzen-mode-v1'
+      ];
+
+      function _saveSlots() {
+        try {
+          if (typeof window !== 'undefined' && window && window.SaveSlots) {
+            return window.SaveSlots;
+          }
+        } catch (e) { /* fall through */ }
+        try {
+          if (typeof SaveSlots !== 'undefined' && SaveSlots) return SaveSlots;
+        } catch (e) { /* no slots module */ }
+        return null;
+      }
+
+      function _savesOpen() {
+        var SS = _saveSlots();
+        return !!(SS && typeof SS.isOpen === 'function' && SS.isOpen());
+      }
+
+      function _fmtNum(n) {
+        return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      // Short description of a snapshot's raw strings, per the stored
+      // mode: live score (+ Blitz time left) and that mode's best.
+      // Defensive: any malformed piece is simply omitted.
+      function _savesSummary(keysObj) {
+        try {
+          if (!keysObj) return '';
+          var mode = keysObj[_SAVE_KEYS[6]];
+          if (mode !== 'daily' && mode !== 'blitz') mode = 'classic';
+          var label = mode === 'daily' ? 'Daily'
+            : (mode === 'blitz' ? 'Blitz' : 'Classic');
+          var parts = [label];
+          var state = null;
+          var best = null;
+          var timeLeftMs = null;
+          try {
+            if (mode === 'classic') {
+              if (typeof keysObj[_SAVE_KEYS[0]] === 'string') {
+                state = JSON.parse(keysObj[_SAVE_KEYS[0]]);
+              }
+              if (typeof keysObj[_SAVE_KEYS[1]] === 'string') {
+                best = Number(keysObj[_SAVE_KEYS[1]]);
+              }
+            } else if (mode === 'daily') {
+              if (typeof keysObj[_SAVE_KEYS[2]] === 'string') {
+                var daily = JSON.parse(keysObj[_SAVE_KEYS[2]]);
+                if (daily) state = daily.state;
+              }
+              if (typeof keysObj[_SAVE_KEYS[3]] === 'string') {
+                var dailyBest = JSON.parse(keysObj[_SAVE_KEYS[3]]);
+                if (dailyBest) best = dailyBest.best;
+              }
+            } else {
+              if (typeof keysObj[_SAVE_KEYS[4]] === 'string') {
+                var blitz = JSON.parse(keysObj[_SAVE_KEYS[4]]);
+                if (blitz) { state = blitz.state; timeLeftMs = blitz.timeLeftMs; }
+              }
+              if (typeof keysObj[_SAVE_KEYS[5]] === 'string') {
+                best = Number(keysObj[_SAVE_KEYS[5]]);
+              }
+            }
+          } catch (e) { /* malformed piece omitted below */ }
+          if (state && typeof state.score === 'number' && isFinite(state.score)) {
+            parts.push('Score ' + _fmtNum(state.score));
+          }
+          if (mode === 'blitz' && typeof timeLeftMs === 'number' &&
+              isFinite(timeLeftMs) && timeLeftMs > 0 &&
+              !(state && state.gameOver)) {
+            var secs = Math.ceil(timeLeftMs / 1000);
+            parts.push(Math.floor(secs / 60) + ':' +
+              (secs % 60 < 10 ? '0' : '') + (secs % 60) + ' left');
+          }
+          if (typeof best === 'number' && isFinite(best) && best > 0) {
+            parts.push('Best ' + _fmtNum(best));
+          }
+          return parts.length > 1 ? parts.join(' · ') : '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      // Arm the Blitz clock for `ms`, frozen: startTimer installs the
+      // tick/time-up callbacks, pauseTimer freezes it in the same task
+      // so no time burns behind the sheet. The close watcher resumes.
+      function _armBlitzPaused(ms) {
+        _savesTimerArmed = false;
+        try {
+          if (!modes || typeof modes.startTimer !== 'function' ||
+              typeof ms !== 'number' || !(ms > 0)) return;
+          modes.startTimer(ms, function (left) {
+            try {
+              if (game && typeof game.setBlitzTime === 'function') {
+                game.setBlitzTime(left, modes.BLITZ_MS);
+              }
+            } catch (e) { /* cosmetic */ }
+          }, function () {
+            _blitzTimeUp = true;
+            try { if (game.endGame) game.endGame(); } catch (e) { _log(e); }
+          });
+          if (typeof modes.pauseTimer === 'function') modes.pauseTimer();
+          if (game && typeof game.setBlitzTime === 'function') {
+            game.setBlitzTime(ms, modes.BLITZ_MS);
+          }
+          _savesTimerArmed = true;
+        } catch (e) { /* timer is best-effort */ }
+      }
+
+      function _stopBlitzClock() {
+        _savesTimerArmed = false;
+        try {
+          if (modes && typeof modes.stopTimer === 'function') modes.stopTimer();
+        } catch (e) { /* best-effort */ }
+        try {
+          if (game && typeof game.setBlitzTime === 'function') game.setBlitzTime(0);
+        } catch (e) { /* cosmetic */ }
+      }
+
+      // Fresh game for the current _mode with autosave suppressed
+      // (slot load with no live save, autosave delete). A fresh Blitz
+      // run gets its full clock, armed paused behind the sheet.
+      function _freshGameSuppressed() {
+        _suppressAutosave = true;
+        try {
+          if (_mode === 'daily' && modes && typeof modes.dailySeed === 'function') {
+            game.newGame(modes.dailySeed());
+          } else {
+            game.newGame();
+          }
+        } catch (e) { _log(e); }
+        _suppressAutosave = false;
+        if (_mode === 'blitz') {
+          _armBlitzPaused(modes ? modes.BLITZ_MS : 90000);
+        } else {
+          _stopBlitzClock();
+        }
+      }
+
+      // Re-read storage after a slot load (or autosave delete, which
+      // SaveSlots follows with onLoad): sync _mode from the restored
+      // mode key, refresh best/label, restore the mode's live save or
+      // start it fresh — the boot-resume rules per mode (Daily: same
+      // date only; Blitz: time left only; game-over boards never
+      // restore). Idempotent: after a delete every key is absent, so
+      // this lands on a fresh Classic game with nothing written back.
+      function _applyLoadedSave() {
+        try {
+          _blitzTimeUp = false;
+          try {
+            _mode = (save && typeof save.loadMode === 'function')
+              ? save.loadMode() : 'classic';
+          } catch (e) { _mode = 'classic'; }
+          if (modes && typeof modes.normalizeMode === 'function') {
+            _mode = modes.normalizeMode(_mode);
+          }
+          _markMode();
+          try {
+            if (game.setBest) game.setBest(_best());
+          } catch (e) { /* best-effort */ }
+          var restored = false;
+          var blitzMs = 0;
+          try {
+            if (_mode === 'daily' && save && typeof save.loadDaily === 'function') {
+              var daily = save.loadDaily();
+              if (daily && daily.date === _today() && daily.state &&
+                  !daily.state.gameOver && game.restore) {
+                game.restore(daily.state);
+                restored = true;
+              }
+            } else if (_mode === 'blitz' && save && typeof save.loadBlitz === 'function') {
+              var blitz = save.loadBlitz();
+              if (blitz && blitz.state && !blitz.state.gameOver && game.restore) {
+                game.restore(blitz.state);
+                blitzMs = blitz.timeLeftMs;
+                restored = true;
+              }
+            } else if (save && typeof save.load === 'function') {
+              var classic = save.load();
+              if (classic && !classic.gameOver && game.restore) {
+                game.restore(classic);
+                restored = true;
+              }
+            }
+          } catch (e) { _log(e); }
+          if (restored) {
+            if (_mode === 'blitz') _armBlitzPaused(blitzMs);
+            else _stopBlitzClock();
+          } else {
+            _freshGameSuppressed();
+          }
+          try {
+            if (ui && ui.hideGameOver) ui.hideGameOver(mount);
+          } catch (e) { /* best-effort */ }
+        } catch (e) { _log(e); }
+      }
+
+      // The sheet has no close callback: poll while it is open. While
+      // open, keep the Blitz clock frozen (a visibility return or
+      // shell onOpen may resume it); on close, resume an armed clock.
+      function _watchSavesClose() {
+        if (_savesWatch) return;
+        _savesWatch = setInterval(function () {
+          if (_savesOpen()) {
+            if (_savesTimerArmed && modes &&
+                typeof modes.pauseTimer === 'function') {
+              try { modes.pauseTimer(); } catch (e) { /* best-effort */ }
+            }
+            return;
+          }
+          clearInterval(_savesWatch);
+          _savesWatch = null;
+          if (_savesTimerArmed && _mode === 'blitz' && modes &&
+              typeof modes.resumeTimer === 'function') {
+            try { modes.resumeTimer(); } catch (e) { /* best-effort */ }
+          }
+          _savesTimerArmed = false;
+        }, 400);
+      }
+
+      function _openSaves() {
+        try {
+          var SS = _saveSlots();
+          if (!SS || typeof SS.open !== 'function') return;
+          // Freeze the Blitz clock first, then persist the live state
+          // so the snapshot captures what the player sees (including
+          // the frozen time left, and a fresh game whose autosave was
+          // suppressed after a load/delete).
+          _savesTimerArmed = false;
+          try {
+            if (_mode === 'blitz' && modes &&
+                typeof modes.pauseTimer === 'function') {
+              modes.pauseTimer();
+              var st = (game && game.state) ? game.state() : null;
+              _savesTimerArmed = !!(modes.timeLeft &&
+                modes.timeLeft() > 0 && st && !st.gameOver);
+            }
+          } catch (e) { /* best-effort */ }
+          try {
+            if (save && game && game.state) _saveStateFor(game.state());
+          } catch (e) { /* best-effort */ }
+          SS.open({
+            id: 'blockzen',
+            name: 'Block Zen',
+            keys: _SAVE_KEYS.slice(),
+            slotCount: 5,
+            summary: _savesSummary,
+            // Default container (the active section) is safe: the game
+            // DOM is built once at init and never rebuilt, so nothing
+            // wipes the sheet. It sits above the theme/game-over
+            // overlays (z-index 90 vs 5/6).
+            onLoad: function () {
+              _applyLoadedSave();
+              _watchSavesClose();
+            },
+            onDeleteAutosave: function () {
+              // All 7 keys are already cleared; reset to a fresh
+              // Classic game without writing anything back. SaveSlots
+              // then calls onLoad, which re-reads the absent keys and
+              // lands in the same place (idempotent).
+              _mode = 'classic';
+              _markMode();
+              try {
+                if (game.setBest) game.setBest(0);
+              } catch (e) { /* best-effort */ }
+              _freshGameSuppressed();
+              try {
+                if (ui && ui.hideGameOver) ui.hideGameOver(mount);
+              } catch (e) { /* best-effort */ }
+              _dispatch('bz:delete-save', {});
+              _watchSavesClose();
+            }
+          });
+          _watchSavesClose();
         } catch (e) { _log(e); }
       }
 
@@ -42679,10 +43121,16 @@ if (typeof window !== 'undefined') {
           window.BZWire = {
             onClose: function () {
               try { if (modes && typeof modes.pauseTimer === 'function') modes.pauseTimer(); } catch (e) { /* best-effort */ }
-              try { if (save && game && game.state) _saveStateFor(game.state()); } catch (e) { /* best-effort */ }
+              // With the save-slot sheet open, storage is the sheet's
+              // truth (a load/delete may have just rewritten it);
+              // persisting the in-memory state here would resurrect a
+              // deleted autosave or clobber restored slot bytes.
+              try { if (!_savesOpen() && save && game && game.state) _saveStateFor(game.state()); } catch (e) { /* best-effort */ }
             },
             onOpen: function () {
-              try { if (modes && typeof modes.resumeTimer === 'function') modes.resumeTimer(); } catch (e) { /* best-effort */ }
+              // The slot sheet's close watcher owns resuming a clock
+              // frozen for it; never resume behind the open sheet.
+              try { if (!_savesOpen() && modes && typeof modes.resumeTimer === 'function') modes.resumeTimer(); } catch (e) { /* best-effort */ }
               try { if (game && typeof game.render === 'function') game.render(); } catch (e) { /* best-effort */ }
             }
           };
@@ -43223,9 +43671,9 @@ var BZModes = (function () {
     if (left <= 0) {
       left = 0;
       _timerLeft = 0;
-      stopTimer();
+      // Capture before stopTimer(): stopping disarms the callbacks.
       var up = _timerUp;
-      _timerUp = null;
+      stopTimer();
       if (typeof up === 'function') {
         try { up(); } catch (e) { /* callbacks must never break the game */ }
       }
@@ -43258,6 +43706,16 @@ var BZModes = (function () {
     _clearTimer();
     _timerEnd = 0;
     _timerTick = null;
+    // Fully disarm (Dec 12, 2026, save-slots wiring): a stopped timer
+    // must never be revived by resumeTimer() (visibility return, shell
+    // onOpen) — the old code kept _timerLeft/_timerUp, so a Blitz
+    // clock stopped by a mode switch / quit / slot load could re-arm
+    // behind another mode and end that game. pauseTimer() is the
+    // freeze-and-resume path; stop is final. Callers that need the
+    // remaining time read timeLeft() before stopping.
+    _timerUp = null;
+    _timerLeft = 0;
+    _timerPausedAt = 0;
     return _timerLeft;
   }
 
@@ -44176,6 +44634,9 @@ if (typeof window !== 'undefined') window.SolEngine = SolEngine;
 // Keys (exact, per plan; no other localStorage key is ever touched):
 //   jmf-phone-solitaire-save-v1 — mid-game state JSON
 //   jmf-phone-solitaire-stats-v1 — stats JSON
+//   jmf-phone-solitaire-slot-1..5 — manual SaveSlots snapshots
+//     (written by save-slots.js, registered below so Settings
+//     backup/delete covers them; this module never reads them)
 //
 // Saved state shape (must match SolGame.state()):
 //   { tableau: [7 piles], foundations: [4 piles], stock: [pile],
@@ -44497,15 +44958,29 @@ if (typeof window !== 'undefined') window.SolSave = SolSave;
 
 // Save registry: advertise this game's storage keys (save key first,
 // then the stats key) so Settings builds its saves section
-// data-driven. Guarded: the registry may be absent (standalone node
-// use), and registration must never break the save module.
+// data-driven. Manual-slot keys ride along so Settings backup/delete
+// covers them too; literal fallback when save-slots.js is absent
+// (standalone / node tests). Guarded: the registry may be absent,
+// and registration must never break the save module.
 try {
   if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
       typeof SaveRegistry.register === 'function') {
+    var slotKeys = ['jmf-phone-solitaire-slot-1',
+                    'jmf-phone-solitaire-slot-2',
+                    'jmf-phone-solitaire-slot-3',
+                    'jmf-phone-solitaire-slot-4',
+                    'jmf-phone-solitaire-slot-5'];
+    try {
+      if (typeof SaveSlots !== 'undefined' && SaveSlots &&
+          typeof SaveSlots.slotKeys === 'function') {
+        var listed = SaveSlots.slotKeys('solitaire', 5);
+        if (listed && listed.length === 5) slotKeys = listed;
+      }
+    } catch (e2) { /* literal fallback stands */ }
     SaveRegistry.register({
       id: 'solitaire',
       name: 'Solitaire',
-      keys: [SolSave.SAVE_KEY, SolSave.STATS_KEY]
+      keys: [SolSave.SAVE_KEY, SolSave.STATS_KEY].concat(slotKeys)
     });
   }
 } catch (e) { /* registration is best-effort */ }
@@ -44525,8 +45000,11 @@ try {
 //   overlay element (or null when nothing was built) so the caller can
 //   remove it later.
 // showDealSheet(container, callbacks) — appends a .sol-sheet to the
-//   container with New Deal / Daily Deal / Cancel plus two clear actions
-//   plus a Music on/off switch row (last). The Music row reflects and
+//   container with New Deal / Daily Deal / Saves / Cancel plus two clear
+//   actions plus a Music on/off switch row (last). Saves calls
+//   callbacks.onSaves (the wire opens the console-wide SaveSlots sheet;
+//   it lives in this menu sheet because the header toolbar row already
+//   holds five buttons plus the audio toggles at 360px). The Music row reflects and
 //   controls the SAME persisted music setting as shell Settings (see
 //   _musicToggleRow); callbacks may carry {audio, settings, window}
 //   (the wire passes the live modules through), falling back to the
@@ -44852,6 +45330,9 @@ var SolUI = (function () {
       }));
       card.appendChild(_button(doc, 'Daily Deal', function () {
         _call(callbacks.onDailyDeal);
+      }));
+      card.appendChild(_button(doc, 'Saves', function () {
+        _call(callbacks.onSaves);
       }));
       card.appendChild(_button(doc, 'Cancel', function () {
         _call(callbacks.onCancel);
@@ -46961,6 +47442,20 @@ if (typeof window !== 'undefined') {
 // The wire deliberately never calls SolUI.showHint/clearHint — wiring
 // both would double-fill and fight over the same line.
 //
+// Manual saves: the deal sheet's Saves button opens the console-wide
+// SaveSlots sheet (5 slots snapshotting the save + stats raw strings;
+// autosave keys/formats untouched). The elapsed timer is display-only
+// and its tick never autosaves (saves ride onStateChange from moves),
+// so nothing can overwrite a load/delete while the sheet is open; the
+// timer still pauses while the sheet is up (game.onAppHidden) and
+// resumes when it closes, so managing saves never inflates the clock.
+// A load restores through the boot-resume path and writes nothing
+// back; a delete (or a load with no game snapshot) deals fresh with
+// the autosave write suppressed, so the Autosave row reads empty
+// until the player actually plays. SaveSlots calls onLoad after
+// onDeleteAutosave too — a flag makes that second call a no-op
+// refresh instead of a second deal.
+//
 // Action payloads from the game carry no state (they hold a move, a
 // reason, or a flip location), so the wire fills the state in every
 // dispatched event from game.state() when the payload lacks it. That
@@ -47096,6 +47591,15 @@ if (typeof window !== 'undefined') {
 
       var winOverlay = null;
       var sheetEl = null;
+      // Manual-saves state: _suppressAutosave skips the onStateChange
+      // save write during a saves-sheet fresh deal (delete / load
+      // with no snapshot); _savesDeleted marks that onDeleteAutosave
+      // already dealt fresh, so the onLoad SaveSlots fires right
+      // after it does not deal (and autosave) a second time;
+      // _savesWatch polls for the sheet closing to resume the timer.
+      var _suppressAutosave = false;
+      var _savesDeleted = false;
+      var _savesWatch = null;
 
       function _defaultStats() {
         return {
@@ -47232,6 +47736,7 @@ if (typeof window !== 'undefined') {
             window: _resolveWindow(),
             onNewDeal: _newDeal,
             onDailyDeal: _dailyDeal,
+            onSaves: _openSaves,
             onCancel: function () {
               _hideSheet();
             },
@@ -47261,6 +47766,188 @@ if (typeof window !== 'undefined') {
           });
         } catch (e) {
           _log(e);
+        }
+      }
+
+      // ---- manual save slots (console-wide SaveSlots) ----
+      var _SAVE_KEYS = [
+        (save && save.SAVE_KEY) || 'jmf-phone-solitaire-save-v1',
+        (save && save.STATS_KEY) || 'jmf-phone-solitaire-stats-v1'
+      ];
+
+      function _resolveSaveSlots() {
+        try {
+          if (window.SaveSlots) return window.SaveSlots;
+        } catch (e) { /* fall through */ }
+        try {
+          if (typeof SaveSlots !== 'undefined' && SaveSlots) return SaveSlots;
+        } catch (e) { /* fall through */ }
+        return null;
+      }
+
+      // Short description of a snapshot's raw stored strings, from
+      // the real shapes: save {score, moves, elapsed, mode, won},
+      // stats {played, won, bestScore}. Defensive; never throws.
+      function _savesSummary(keysObj) {
+        try {
+          var raw = keysObj ? keysObj[_SAVE_KEYS[0]] : null;
+          if (typeof raw === 'string' && raw) {
+            var s = JSON.parse(raw);
+            if (s && typeof s === 'object' && !Array.isArray(s)) {
+              var parts = [];
+              if (s.won === true) parts.push('Won');
+              else if (s.mode === 'daily') parts.push('Daily');
+              if (typeof s.score === 'number' && isFinite(s.score)) {
+                parts.push('Score ' + Math.floor(s.score));
+              }
+              if (typeof s.moves === 'number' && isFinite(s.moves)) {
+                var mv = Math.floor(s.moves);
+                parts.push(mv + (mv === 1 ? ' move' : ' moves'));
+              }
+              if (typeof s.elapsed === 'number' && isFinite(s.elapsed) &&
+                  s.elapsed > 0) {
+                var secs = Math.floor(s.elapsed);
+                parts.push(Math.floor(secs / 60) + ':' +
+                  (secs % 60 < 10 ? '0' : '') + (secs % 60));
+              }
+              if (parts.length) return parts.join(' · ');
+            }
+          }
+          var statsRaw = keysObj ? keysObj[_SAVE_KEYS[1]] : null;
+          if (typeof statsRaw === 'string' && statsRaw) {
+            var stats = JSON.parse(statsRaw);
+            if (stats && typeof stats === 'object' &&
+                typeof stats.played === 'number' && isFinite(stats.played) &&
+                typeof stats.won === 'number' && isFinite(stats.won)) {
+              return 'No game in progress · ' + Math.floor(stats.won) +
+                ' won of ' + Math.floor(stats.played) + ' played';
+            }
+          }
+        } catch (e) { /* summary is best-effort */ }
+        return '';
+      }
+
+      // Pause/resume the display-only elapsed timer around the saves
+      // sheet via the game's shell hooks (onAppShown itself guards
+      // not-started / won games). Resume only while this app is the
+      // active section: if the sheet closed while another app is in
+      // front, the shell's own onAppShown restarts the timer when
+      // Solitaire is reopened.
+      function _pauseSavesTimer() {
+        try {
+          if (typeof game.onAppHidden === 'function') game.onAppHidden();
+        } catch (e) { /* timer pause is best-effort */ }
+      }
+
+      function _resumeSavesTimer() {
+        try {
+          if (mount.classList &&
+              !mount.classList.contains('active')) return;
+          if (typeof game.onAppShown === 'function') game.onAppShown();
+        } catch (e) { /* timer resume is best-effort */ }
+      }
+
+      // The Saves sheet has no close callback; poll for the close
+      // (the Tycoon Town pattern), then resume the timer.
+      function _watchSavesClose() {
+        if (_savesWatch) return;
+        _savesWatch = setInterval(function () {
+          var SS = _resolveSaveSlots();
+          if (SS && typeof SS.isOpen === 'function' && SS.isOpen()) return;
+          clearInterval(_savesWatch);
+          _savesWatch = null;
+          _resumeSavesTimer();
+        }, 400);
+      }
+
+      // Fresh deal with NO autosave write and NO games-played count
+      // (game.newGame directly, never _newDeal): after an autosave
+      // delete the row must read empty, and after loading a slot
+      // with no game snapshot the restored stats must not gain a
+      // manufactured autosave. The next real move autosaves.
+      function _dealFreshNoAutosave() {
+        _suppressAutosave = true;
+        try {
+          game.newGame();
+        } catch (e) {
+          _log(e);
+        } finally {
+          _suppressAutosave = false;
+        }
+      }
+
+      // SaveSlots onLoad: raw strings are already written back;
+      // re-read storage via the boot-resume path. Restore writes
+      // nothing back (restore fires no onStateChange), so the loaded
+      // snapshot round-trips byte-for-byte. The timer restore/deal
+      // starts is paused again — the sheet is still open.
+      function _savesReload() {
+        _hideWin();
+        _hideSheet();
+        if (_savesDeleted) {
+          // onDeleteAutosave already dealt fresh; this is the
+          // trailing onLoad SaveSlots always fires after a delete.
+          _savesDeleted = false;
+          _renderStats();
+          _pauseSavesTimer();
+          return;
+        }
+        var restored = false;
+        try {
+          var saved = save ? save.load() : null;
+          if (saved && game.restore) {
+            game.restore(saved);
+            restored = true;
+          }
+        } catch (e) {
+          _log(e);
+        }
+        if (!restored) _dealFreshNoAutosave();
+        _renderStats();
+        _pauseSavesTimer();
+      }
+
+      // SaveSlots onDeleteAutosave: save + stats keys are already
+      // cleared; deal fresh without writing either back, so the
+      // Autosave row reads empty and the stats row shows zeros.
+      // Manual slots are untouched.
+      function _savesDeleteAutosave() {
+        _hideWin();
+        _hideSheet();
+        _savesDeleted = true;
+        _dealFreshNoAutosave();
+        _renderStats();
+        _pauseSavesTimer();
+      }
+
+      function _openSaves() {
+        try {
+          var SS = _resolveSaveSlots();
+          if (!SS || typeof SS.open !== 'function') return;
+          _hideSheet();
+          _hideWin();
+          _pauseSavesTimer();
+          // Container is the mount section: _render rebuilds only
+          // the piles/header values, never the section's children,
+          // so a load cannot wipe the sheet mid-tap.
+          var opened = SS.open({
+            id: 'solitaire',
+            name: 'Solitaire',
+            keys: _SAVE_KEYS.slice(),
+            slotCount: 5,
+            summary: _savesSummary,
+            container: mount,
+            onLoad: _savesReload,
+            onDeleteAutosave: _savesDeleteAutosave
+          });
+          if (opened === false) {
+            _resumeSavesTimer();
+            return;
+          }
+          _watchSavesClose();
+        } catch (e) {
+          _log(e);
+          _resumeSavesTimer();
         }
       }
 
@@ -47410,6 +48097,9 @@ if (typeof window !== 'undefined') {
         autostart: false,
         theme: _bootTheme(),
         onStateChange: function (state) {
+          // Suppressed only during a saves-sheet fresh deal (see
+          // _dealFreshNoAutosave); every real move autosaves.
+          if (_suppressAutosave) return;
           try {
             try {
               if (save) save.save(state);
@@ -48828,10 +49518,24 @@ if (typeof window !== 'undefined') window.BFSave = BFSave;
 try {
   if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
       typeof SaveRegistry.register === 'function') {
+    /* Manual-slot keys ride along so Settings backup/delete covers
+       them too. Save stays first (primary key); literal fallback
+       when save-slots.js is absent (standalone / node tests). */
+    var slotKeys = ['jmf-phone-blockfall-slot-1', 'jmf-phone-blockfall-slot-2',
+                    'jmf-phone-blockfall-slot-3', 'jmf-phone-blockfall-slot-4',
+                    'jmf-phone-blockfall-slot-5'];
+    try {
+      if (typeof SaveSlots !== 'undefined' && SaveSlots &&
+          typeof SaveSlots.slotKeys === 'function') {
+        var listed = SaveSlots.slotKeys('blockfall', 5);
+        if (listed && listed.length === 5) slotKeys = listed;
+      }
+    } catch (e2) { /* literal fallback stands */ }
     SaveRegistry.register({
       id: 'blockfall',
       name: 'Blockfall',
       keys: [BFSave.SAVE_KEY, BFSave.STATS_KEY, BFSave.PREFS_KEY]
+        .concat(slotKeys)
     });
   }
 } catch (e) { /* registration is best-effort */ }
@@ -48859,13 +49563,16 @@ try {
 // hideGameOver(parent) — removes any #bf-gameover overlay in parent.
 // showPauseSheet(parent, opts) — builds the #bf-pause-sheet sheet
 //   (class bf-sheet) in parent. opts: {onResume, onNewGame,
-//   onClearSave} plus the Music row's {audio, settings, window} (the
+//   onClearSave, onSaves} plus the Music row's {audio, settings, window} (the
 //   wire passes the live modules through, falling back to the
 //   BZAudio/BZSettings globals) plus the HQ rows {mode, skin, theme,
 //   onMode, onSkin, onTheme}: Mode picks start a fresh game in that
 //   mode, Skin and Theme picks apply at once. Buttons:
 //   #bf-sheet-resume ("Resume"),
-//   #bf-sheet-new ("New Game"), #bf-sheet-clear ("Delete Save"), Mode
+//   #bf-sheet-new ("New Game"), #bf-sheet-clear ("Delete Save"),
+//   #bf-sheet-saves ("Saves" — manual save slots, Dec 12, 2026;
+//   bf-saves-btn class, never bf-btn, so the frozen four-bf-btn
+//   contract holds), Mode
 //   choices #bf-sheet-mode-<mode>, Skin choices #bf-sheet-skin-<skin>,
 //   Theme choices #bf-sheet-theme-<theme>, and a Music on/off switch
 //   row (last; same persisted setting as shell Settings, see
@@ -49425,9 +50132,33 @@ var BFUI = (function () {
       });
       _setId(clearBtn, 'bf-sheet-clear');
 
+      // Manual save slots (Dec 12, 2026): exact label "Saves". The
+      // bf-saves-btn class (styled like bf-btn in bf-game.css) keeps
+      // the sheet's frozen four-bf-btn contract intact. It wraps
+      // beside Delete Save, so the sheet gains no height. The wire
+      // owns the slot sheet via opts.onSaves; the game is already
+      // paused behind this sheet, so gravity cannot run under it.
+      var btnSaves = _el(doc, 'button', 'bf-saves-btn', 'Saves');
+      try {
+        btnSaves.type = 'button';
+      } catch (e) { /* silent */ }
+      try {
+        btnSaves.setAttribute('aria-haspopup', 'true');
+      } catch (e) { /* silent */ }
+      try {
+        btnSaves.addEventListener('click', function () {
+          disarm();
+          _call(opts.onSaves);
+        });
+      } catch (e) {
+        /* a button without listeners still renders */
+      }
+      _setId(btnSaves, 'bf-sheet-saves');
+
       card.appendChild(btnResume);
       card.appendChild(btnNew);
       card.appendChild(clearBtn);
+      card.appendChild(btnSaves);
 
       // HQ rows, before the Music row: Mode (a pick starts a fresh game
       // in that mode, via onMode), Block Skin (applies at once, via
@@ -52308,6 +53039,12 @@ var BFWire = (function () {
         prefs = _defaultPrefs();
       }
 
+      // Manual save slots (Dec 12, 2026): while a slot load/delete is
+      // being applied, the restore/fresh game + pause it triggers must
+      // not autosave over the restored (or just-deleted) keys — the
+      // slot bytes are the truth until the player actually moves.
+      var _suppressAutosave = false;
+
       function _savePrefs() {
         try {
           if (save && typeof save.savePrefs === 'function') {
@@ -52417,6 +53154,194 @@ var BFWire = (function () {
         }
       }
 
+      // ---- Manual save slots (Dec 12, 2026 console-wide mandate) ----
+      // Snapshot = save + stats + prefs raw strings, save first. The
+      // only entry is the pause sheet's Saves button, so the game is
+      // already paused (gravity stopped, state+prefs autosaved on
+      // pause) when the slot sheet opens, and it stays paused behind
+      // the pause sheet after the slot sheet closes — the player
+      // resumes explicitly. Load writes the raws back, then
+      // _applyLoadedSave() re-reads storage like the boot resume,
+      // including re-syncing this closure's prefs (mode/skin/theme/
+      // Ultra clock), which the registry reload() hook cannot reach.
+      // Restore/fresh + pause run with autosave suppressed, so slot
+      // bytes survive byte-exact and a deleted autosave stays deleted
+      // until the player actually moves.
+      var _SAVE_KEYS = [
+        'jmf-phone-blockfall-save-v1', 'jmf-phone-blockfall-stats-v1',
+        'jmf-phone-blockfall-prefs-v1'
+      ];
+
+      function _saveSlots() {
+        try {
+          var w = _win();
+          if (w && w.SaveSlots) return w.SaveSlots;
+        } catch (e) { /* fall through */ }
+        try {
+          if (typeof SaveSlots !== 'undefined' && SaveSlots) return SaveSlots;
+        } catch (e) { /* no slots module */ }
+        return null;
+      }
+
+      function _fmtNum(n) {
+        return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      // Short description of a snapshot's raw strings: live score /
+      // level / lines (+ mode), else best + games played. Defensive:
+      // any malformed piece is simply omitted.
+      function _savesSummary(keysObj) {
+        try {
+          if (!keysObj) return '';
+          var modeLabels = {
+            marathon: 'Marathon', sprint: 'Sprint 40',
+            ultra: 'Ultra 3:00', daily: 'Daily Drop'
+          };
+          var mode = null;
+          try {
+            if (typeof keysObj[_SAVE_KEYS[2]] === 'string') {
+              var p = JSON.parse(keysObj[_SAVE_KEYS[2]]);
+              if (p && modeLabels[p.mode]) mode = modeLabels[p.mode];
+            }
+          } catch (e) { /* mode omitted */ }
+          var state = null;
+          try {
+            if (typeof keysObj[_SAVE_KEYS[0]] === 'string') {
+              var env = JSON.parse(keysObj[_SAVE_KEYS[0]]);
+              if (env && env.state && typeof env.state === 'object') {
+                state = env.state;
+              }
+            }
+          } catch (e) { /* state omitted */ }
+          if (state && typeof state.score === 'number' &&
+              isFinite(state.score)) {
+            var parts = ['Score ' + _fmtNum(state.score)];
+            if (typeof state.level === 'number' && isFinite(state.level)) {
+              parts.push('Level ' + Math.floor(state.level));
+            }
+            if (typeof state.lines === 'number' && isFinite(state.lines)) {
+              parts.push(Math.floor(state.lines) +
+                (Math.floor(state.lines) === 1 ? ' line' : ' lines'));
+            }
+            if (mode && mode !== 'Marathon') parts.push(mode);
+            return parts.join(' · ');
+          }
+          try {
+            if (typeof keysObj[_SAVE_KEYS[1]] === 'string') {
+              var stats = JSON.parse(keysObj[_SAVE_KEYS[1]]);
+              if (stats && typeof stats.best === 'number' &&
+                  isFinite(stats.best) && stats.best > 0) {
+                var out = 'Best ' + _fmtNum(stats.best);
+                if (typeof stats.games === 'number' &&
+                    isFinite(stats.games) && stats.games > 0) {
+                  out += ' · ' + Math.floor(stats.games) +
+                    (Math.floor(stats.games) === 1 ? ' game' : ' games');
+                }
+                return out;
+              }
+            }
+          } catch (e) { /* stats omitted */ }
+          return '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      // Re-read storage after a slot load (or autosave delete, which
+      // SaveSlots follows with onLoad): sync prefs from the restored
+      // prefs key and apply mode/skin/theme/Ultra clock, restore the
+      // live save or start fresh in the restored mode (boot-resume
+      // rules: a finished save never restores), pause behind the
+      // pause sheet, and push best/stats. Idempotent: after a delete
+      // every key is absent, so this lands on defaults + a fresh
+      // Marathon game with nothing written back.
+      function _applyLoadedSave() {
+        _suppressAutosave = true;
+        try {
+          try {
+            var loaded = (save && typeof save.loadPrefs === 'function')
+              ? save.loadPrefs() : null;
+            prefs = (loaded && typeof loaded === 'object')
+              ? loaded : _defaultPrefs();
+          } catch (e) {
+            prefs = _defaultPrefs();
+          }
+          try { if (game.setMode) game.setMode(prefs.mode); } catch (e) { /* best-effort */ }
+          try { if (game.setSkin) game.setSkin(prefs.skin); } catch (e) { /* best-effort */ }
+          try {
+            if (game.setBoardTheme) game.setBoardTheme(prefs.theme);
+          } catch (e) { /* best-effort */ }
+          // Ultra clock before restore, so a resumed Ultra run keeps
+          // its elapsed time (same order as boot).
+          try {
+            if (game.setUltraElapsed) game.setUltraElapsed(prefs.ultraElapsedMs);
+          } catch (e) { /* best-effort */ }
+          var restored = false;
+          var saved = null;
+          try {
+            saved = (save && typeof save.load === 'function') ? save.load() : null;
+          } catch (e) { saved = null; }
+          if (saved && saved.gameOver !== true && game.restore) {
+            try {
+              restored = (game.restore(saved) !== false);
+            } catch (e) {
+              restored = false;
+              _log(e);
+            }
+          }
+          if (!restored) {
+            // A finished/absent save starts fresh in the restored
+            // mode; the dead save key itself is left as the slot
+            // wrote it (next real move autosaves over it).
+            try {
+              if (game.newGame) game.newGame({ mode: prefs.mode });
+            } catch (e) { _log(e); }
+          }
+          _hideOver();
+          // Pause: gravity must not run behind the slot sheet. This
+          // also rebuilds the pause sheet (onPauseChange) with the
+          // restored prefs, ready for when the slot sheet closes.
+          try { if (game.pause) game.pause(); } catch (e) { /* best-effort */ }
+          try { if (game.setBest) game.setBest(_best()); } catch (e) { /* best-effort */ }
+          try {
+            if (typeof game.setStats === 'function') game.setStats(_stats());
+          } catch (e) { /* best-effort */ }
+        } catch (e) {
+          _log(e);
+        }
+        _suppressAutosave = false;
+      }
+
+      function _openSaves() {
+        try {
+          var SS = _saveSlots();
+          if (!SS || typeof SS.open !== 'function') return;
+          SS.open({
+            id: 'blockfall',
+            name: 'Blockfall',
+            keys: _SAVE_KEYS.slice(),
+            slotCount: 5,
+            summary: _savesSummary,
+            // Default container (the active section) is safe: the game
+            // DOM is built once at init and never rebuilt, so nothing
+            // wipes the sheet. It sits above the pause sheet
+            // (z-index 90 vs 5), which stays as the resume path.
+            onLoad: function () {
+              _applyLoadedSave();
+            },
+            onDeleteAutosave: function () {
+              // Save/stats/prefs keys are already cleared; reset to
+              // defaults + a fresh game without writing anything
+              // back. SaveSlots then calls onLoad, which re-reads the
+              // absent keys and lands in the same place (idempotent).
+              _applyLoadedSave();
+            }
+          });
+        } catch (e) {
+          _log(e);
+        }
+      }
+
       function _showSheet() {
         try {
           if (ui && ui.showPauseSheet) {
@@ -52432,7 +53357,8 @@ var BFWire = (function () {
               onTheme: _onTheme,
               onResume: resumeGame,
               onNewGame: _sheetNewGame,
-              onClearSave: _sheetClearSave
+              onClearSave: _sheetClearSave,
+              onSaves: _openSaves
             });
           }
         } catch (e) {
@@ -52575,6 +53501,7 @@ var BFWire = (function () {
       }
 
       function _onStateChange(state) {
+        if (_suppressAutosave) return;
         try {
           var s = state;
           if (!s) s = _gameState();
@@ -52713,8 +53640,10 @@ var BFWire = (function () {
       function _onPauseChange(paused) {
         try {
           if (paused) {
-            var s = _gameState();
-            if (s) _saveState(s);
+            if (!_suppressAutosave) {
+              var s = _gameState();
+              if (s) _saveState(s);
+            }
             _showSheet();
           } else {
             _hideSheet();
@@ -55536,6 +56465,9 @@ if (typeof window !== 'undefined') window.CHSPortraits = CHSPortraits;
 //   jmf-phone-chess-save-v1 — mid-game state JSON
 //   jmf-phone-chess-stats-v1 — records JSON
 //   jmf-phone-chess-training-v1 — lesson checkmarks JSON
+//   jmf-phone-chess-slot-1..5 — manual SaveSlots snapshots (written
+//     by save-slots.js, registered below so Settings backup/delete
+//     covers them; this module never reads them)
 //
 // Saved game shape (written by the game worker, read back on load
 // through migrateGameState — see below — so a v18 save restores
@@ -56042,15 +56974,28 @@ if (typeof window !== 'undefined') window.CHSSave = CHSSave;
 
 // Save registry: advertise this game's storage keys (save key first,
 // then stats and training keys) so Settings builds its saves section
-// data-driven. Guarded: the registry may be absent (standalone node
-// use), and registration must never break the save module.
+// data-driven. Manual-slot keys ride along so Settings backup/delete
+// covers them too; literal fallback when save-slots.js is absent
+// (standalone / node tests). Guarded: the registry may be absent,
+// and registration must never break the save module.
 try {
   if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
       typeof SaveRegistry.register === 'function') {
+    var slotKeys = ['jmf-phone-chess-slot-1', 'jmf-phone-chess-slot-2',
+                    'jmf-phone-chess-slot-3', 'jmf-phone-chess-slot-4',
+                    'jmf-phone-chess-slot-5'];
+    try {
+      if (typeof SaveSlots !== 'undefined' && SaveSlots &&
+          typeof SaveSlots.slotKeys === 'function') {
+        var listed = SaveSlots.slotKeys('chess', 5);
+        if (listed && listed.length === 5) slotKeys = listed;
+      }
+    } catch (e2) { /* literal fallback stands */ }
     SaveRegistry.register({
       id: 'chess',
       name: 'Chess',
       keys: [CHSSave.SAVE_KEY, CHSSave.STATS_KEY, CHSSave.TRAINING_KEY]
+        .concat(slotKeys)
     });
   }
 } catch (e) { /* registration is best-effort */ }
@@ -57368,8 +58313,11 @@ if (typeof window !== 'undefined') window.CHSTraining = CHSTraining;
 //   opts.onNewGame / opts.onHome (callbacks on result itself are also
 //   honored).
 // menuSheet(opts) -> element (.chs-sheet). Buttons Resume / New Game /
-//   Delete Save / Close call opts.onResume / opts.onNewGame /
-//   opts.onDeleteSave / opts.onClose. Delete Save is two-tap: the
+//   Saves / Delete Save / Close call opts.onResume / opts.onNewGame /
+//   opts.onSaves / opts.onDeleteSave / opts.onClose. Saves opens the
+//   console-wide SaveSlots sheet (the wire owns it; it lives in this
+//   menu sheet because the in-game controls row already holds five
+//   buttons plus the audio toggles). Delete Save is two-tap: the
 //   first tap arms ("Tap again to confirm"), the second fires;
 //   tapping anything else in the sheet disarms. Between Delete Save
 //   and Close sit two switch rows, Music and Sound (role=switch,
@@ -58176,6 +59124,8 @@ var CHSUI = (function () {
         function () { _call(opts.onResume); }));
       sheet.appendChild(_button(doc, 'New Game', 'chs-btn',
         function () { _call(opts.onNewGame); }));
+      sheet.appendChild(_button(doc, 'Saves', 'chs-btn',
+        function () { _call(opts.onSaves); }));
 
       // Delete Save is two-tap: the first tap arms the button, the
       // second fires onDeleteSave. Tapping anything else in the sheet
@@ -63246,6 +64196,20 @@ if (typeof window !== 'undefined') {
 //     game, not on the setup screen. A frozen-file addition (a
 //     show-setup method mirroring the result screen's New Game
 //     button) would be needed for a literal setup landing.
+//   - Manual saves: the menu sheet's Saves button opens the
+//     console-wide SaveSlots sheet (5 slots snapshotting the save +
+//     stats + training raw strings; autosave keys/formats
+//     untouched). The menu already paused a live game; that pause
+//     (clocks + AI) holds while the saves sheet is open, saveNow is
+//     blocked while it is open, and closing it resumes only when
+//     the menu/sheet pause is what stopped the game — a slot saved
+//     paused, or a finished game, stays as it was. A load restores
+//     through the boot-resume path and writes nothing back; a
+//     delete (or a load with no game snapshot) starts fresh with
+//     the autosave write suppressed, so the Autosave row reads
+//     empty until the player actually plays. SaveSlots calls
+//     onLoad after onDeleteAutosave too — a flag makes that second
+//     call a no-op refresh instead of a second fresh game.
 //   - Theme forwarding: a "bz:theme" CustomEvent ({detail: {theme}})
 //     on the event target forwards the theme name to game.setTheme.
 //     A missing or oddly-shaped event never breaks the game.
@@ -63477,6 +64441,19 @@ var CHSWire = (function () {
     var sheetPausedForMenu = false;
     var badgeEl = null;
     var menuTornDown = false;
+    // Manual-saves state: savesOpenFlag blocks saveNow while the
+    // SaveSlots sheet is open (nothing may overwrite a load/delete);
+    // savesSuppressSave skips the save-on-change write during a
+    // saves-sheet fresh game; savesDeleted marks that
+    // onDeleteAutosave already started fresh, so the trailing
+    // onLoad does not start a second game; savesResumeOnClose is
+    // the resume owed when the sheet closes; savesWatch polls for
+    // the close (the sheet has no close callback).
+    var savesOpenFlag = false;
+    var savesSuppressSave = false;
+    var savesDeleted = false;
+    var savesResumeOnClose = false;
+    var savesWatch = null;
 
     // Whether the game is paused right now: the paused() surface
     // wins when present, state().paused backs it up.
@@ -63819,6 +64796,9 @@ var CHSWire = (function () {
               closeSheet();
               startFreshGame();
             },
+            onSaves: function () {
+              openSaves();
+            },
             onDeleteSave: function () {
               closeSheet();
               deleteSaveOnly();
@@ -63861,6 +64841,293 @@ var CHSWire = (function () {
         return true;
       } catch (e5) {
         _log(e5);
+        return false;
+      }
+    }
+
+    // ---- manual save slots (console-wide SaveSlots) ----
+    var SAVES_KEYS = [
+      (save && save.SAVE_KEY) || 'jmf-phone-chess-save-v1',
+      (save && save.STATS_KEY) || 'jmf-phone-chess-stats-v1',
+      (save && save.TRAINING_KEY) || 'jmf-phone-chess-training-v1'
+    ];
+
+    function resolveSaveSlots() {
+      try {
+        var win = _window();
+        if (win && win.SaveSlots) return win.SaveSlots;
+      } catch (e) { /* fall through */ }
+      try {
+        if (typeof SaveSlots !== 'undefined' && SaveSlots) return SaveSlots;
+      } catch (e) { /* fall through */ }
+      return null;
+    }
+
+    // Whether the saves sheet is open right now. The flag covers
+    // hosts whose SaveSlots has no isOpen; when isOpen exists it
+    // wins, so a sheet closed since the last poll unblocks saving
+    // immediately instead of at the next poll tick.
+    function savesSheetIsOpen() {
+      if (!savesOpenFlag) return false;
+      var SS = resolveSaveSlots();
+      if (SS && typeof SS.isOpen === 'function') {
+        try {
+          if (!SS.isOpen()) {
+            savesOpenFlag = false;
+            return false;
+          }
+        } catch (e) { /* flag stands */ }
+      }
+      return true;
+    }
+
+    // Short description of a snapshot's raw stored strings, from
+    // the real shapes: save {fen, moves, config{mode, opponentName,
+    // opponentRating}, status}, stats {bestWin}, training
+    // {completed}. Defensive; never throws.
+    function savesSummary(keysObj) {
+      try {
+        var raw = keysObj ? keysObj[SAVES_KEYS[0]] : null;
+        if (typeof raw === 'string' && raw) {
+          var s = JSON.parse(raw);
+          if (s && typeof s === 'object' && !Array.isArray(s)) {
+            var cfg = (s.config && typeof s.config === 'object') ?
+              s.config : {};
+            var mode = cfg.mode || s.mode;
+            var parts = [];
+            if (s.status && typeof s.status === 'object' &&
+                s.status.over) parts.push('Game over');
+            if (mode === 'training') {
+              parts.push('Training');
+            } else if (mode === '2p' || mode === 'pvp') {
+              parts.push('2 Players');
+            } else {
+              var name = null;
+              if (typeof cfg.opponentName === 'string' &&
+                  cfg.opponentName) name = cfg.opponentName;
+              else if (typeof s.opponent === 'string' && s.opponent) {
+                name = s.opponent;
+              } else if (typeof cfg.opponent === 'string' &&
+                         cfg.opponent) name = cfg.opponent;
+              var rating = null;
+              if (typeof cfg.opponentRating === 'number' &&
+                  isFinite(cfg.opponentRating)) {
+                rating = Math.floor(cfg.opponentRating);
+              } else if (typeof s.opponentRating === 'number' &&
+                         isFinite(s.opponentRating)) {
+                rating = Math.floor(s.opponentRating);
+              }
+              if (name) {
+                parts.push('vs ' + name.slice(0, 24) +
+                  (rating ? ' (' + rating + ')' : ''));
+              }
+            }
+            if (Array.isArray(s.moves)) {
+              parts.push('move ' + (Math.floor(s.moves.length / 2) + 1));
+            }
+            if (parts.length) return parts.join(' · ');
+          }
+        }
+        var statsRaw = keysObj ? keysObj[SAVES_KEYS[1]] : null;
+        if (typeof statsRaw === 'string' && statsRaw) {
+          var stats = JSON.parse(statsRaw);
+          if (stats && typeof stats === 'object' && stats.bestWin &&
+              typeof stats.bestWin === 'object' &&
+              typeof stats.bestWin.opponent === 'string' &&
+              stats.bestWin.opponent) {
+            var bw = 'Best win vs ' +
+              stats.bestWin.opponent.slice(0, 24);
+            if (typeof stats.bestWin.rating === 'number' &&
+                isFinite(stats.bestWin.rating)) {
+              bw += ' (' + Math.floor(stats.bestWin.rating) + ')';
+            }
+            return bw;
+          }
+        }
+        var trainingRaw = keysObj ? keysObj[SAVES_KEYS[2]] : null;
+        if (typeof trainingRaw === 'string' && trainingRaw) {
+          var training = JSON.parse(trainingRaw);
+          var completed = null;
+          if (Array.isArray(training)) completed = training;
+          else if (training && Array.isArray(training.completed)) {
+            completed = training.completed;
+          }
+          if (completed && completed.length) {
+            return completed.length +
+              (completed.length === 1 ? ' lesson' : ' lessons') +
+              ' completed';
+          }
+        }
+      } catch (e) { /* summary is best-effort */ }
+      return '';
+    }
+
+    // Re-sync the training runner's cached completed set from
+    // storage (or empty after a delete), mirroring the registry
+    // hooks: without it, deleted/restored checkmarks would keep
+    // showing from the runner's cache. Best-effort.
+    function syncRunnerFromStorage(empty) {
+      try {
+        if (!trainingRunner ||
+            typeof trainingRunner.setProgress !== 'function') return;
+        if (empty) {
+          trainingRunner.setProgress({ completed: [] });
+          return;
+        }
+        var progress = null;
+        try {
+          if (save && typeof save.loadTraining === 'function') {
+            progress = save.loadTraining(storage);
+          }
+        } catch (e) {
+          progress = null;
+        }
+        trainingRunner.setProgress(progress || { completed: [] });
+      } catch (e) { /* runner sync is best-effort */ }
+    }
+
+    // Fresh game (current config preserved) with NO autosave
+    // write: after an autosave delete the row must read empty, and
+    // after loading a slot with no game snapshot the restored
+    // stats/training must not gain a manufactured autosave. The
+    // next real move autosaves through onStateChange.
+    function startFreshNoAutosave() {
+      savesSuppressSave = true;
+      try {
+        startFreshGame();
+      } finally {
+        savesSuppressSave = false;
+      }
+    }
+
+    // SaveSlots onLoad: raw strings are already written back;
+    // re-read storage via the boot-resume path. Restore writes
+    // nothing back (restore fires no onStateChange), so the loaded
+    // snapshot round-trips byte-for-byte. A live loaded game is
+    // paused while the sheet stays open (clocks + AI must not play
+    // over the load) and resumes on close; a slot saved paused, or
+    // a finished game, is left exactly as loaded.
+    function savesReload() {
+      if (savesDeleted) {
+        // onDeleteAutosave already started fresh; this is the
+        // trailing onLoad SaveSlots always fires after a delete.
+        savesDeleted = false;
+        syncPaused();
+        return;
+      }
+      var restored = false;
+      try {
+        var saved = (save && typeof save.loadGame === 'function') ?
+          save.loadGame(storage) : null;
+        if (saved && typeof game.restore === 'function') {
+          game.restore(saved);
+          restored = true;
+        }
+      } catch (e) {
+        _log(e);
+      }
+      if (!restored) startFreshNoAutosave();
+      syncRunnerFromStorage(false);
+      if (isLiveGame()) {
+        pause();
+        savesResumeOnClose = true;
+      } else if (!restored) {
+        // Fresh game that is not live (training setup): still owe
+        // the close-resume so its paused flag does not strand it.
+        pause();
+        savesResumeOnClose = true;
+      } else {
+        savesResumeOnClose = false;
+      }
+      syncPaused();
+    }
+
+    // SaveSlots onDeleteAutosave: save + stats + training keys are
+    // already cleared; start fresh (current config) without
+    // writing any of them back, pause it behind the sheet, and
+    // reset the runner's checkmarks. Manual slots are untouched.
+    // Mirrors the registry reinit() ordering.
+    function savesDeleteAutosave() {
+      savesDeleted = true;
+      startFreshNoAutosave();
+      pause();
+      syncRunnerFromStorage(true);
+      savesResumeOnClose = true;
+      syncPaused();
+    }
+
+    // The Saves sheet has no close callback; poll for the close
+    // (the Tycoon Town pattern), then resume if a resume is owed.
+    // Resume only while Chess is the active section: if the sheet
+    // closed while another app is in front, the Paused badge tap
+    // resumes when the player returns — clocks/AI never run
+    // behind the home screen.
+    function watchSavesClose() {
+      if (savesWatch) return;
+      savesWatch = setInterval(function () {
+        var SS = resolveSaveSlots();
+        if (SS && typeof SS.isOpen === 'function' && SS.isOpen()) return;
+        clearInterval(savesWatch);
+        savesWatch = null;
+        savesOpenFlag = false;
+        if (savesResumeOnClose) {
+          savesResumeOnClose = false;
+          var mountActive = true;
+          try {
+            if (mountEl && mountEl.classList &&
+                !mountEl.classList.contains('active')) {
+              mountActive = false;
+            }
+          } catch (e) { /* assume active */ }
+          if (mountActive && !menuTornDown && isPausedNow()) resume();
+        }
+        syncPaused();
+      }, 400);
+    }
+
+    // Open the saves sheet from the menu sheet. The menu sheet
+    // closes and the game stays exactly as paused as the menu left
+    // it; sheetPausedForMenu becomes the resume owed on close.
+    function openSaves() {
+      if (menuTornDown) return false;
+      try {
+        var SS = resolveSaveSlots();
+        if (!SS || typeof SS.open !== 'function') return false;
+        var resumeOwed = sheetPausedForMenu;
+        removeSheetEl();
+        sheetPausedForMenu = false;
+        if (!isPausedNow() && isLiveGame() && pause()) {
+          resumeOwed = true;
+        }
+        savesResumeOnClose = resumeOwed;
+        savesDeleted = false;
+        savesOpenFlag = true;
+        // Container is the game root (the menu sheet's parent):
+        // _render updates squares/bars in place, never the root's
+        // children wholesale, so a load cannot wipe the sheet.
+        var opened = SS.open({
+          id: 'chess',
+          name: 'Chess',
+          keys: SAVES_KEYS.slice(),
+          slotCount: 5,
+          summary: savesSummary,
+          container: sheetParent() || undefined,
+          onLoad: savesReload,
+          onDeleteAutosave: savesDeleteAutosave
+        });
+        if (opened === false) {
+          savesOpenFlag = false;
+          savesResumeOnClose = false;
+          if (resumeOwed && isPausedNow()) resume();
+          syncPaused();
+          return false;
+        }
+        watchSavesClose();
+        syncPaused();
+        return true;
+      } catch (e) {
+        _log(e);
+        savesOpenFlag = false;
         return false;
       }
     }
@@ -64136,6 +65403,13 @@ var CHSWire = (function () {
 
     function saveNow(state) {
       try {
+        // While the saves sheet is open nothing may write the
+        // autosave: a pause+save from onAppHidden would overwrite
+        // a just-loaded snapshot (or resurrect a just-deleted
+        // autosave) with the in-memory paused state. The game is
+        // paused behind the sheet, so no progress is lost by
+        // skipping; the next move after close autosaves.
+        if (savesSheetIsOpen()) return false;
         if (!save || typeof save.saveGame !== 'function') return false;
         var toSave = state;
         if (toSave === undefined) {
@@ -64427,7 +65701,9 @@ var CHSWire = (function () {
       // A live state after a finished one starts a new stats
       // generation (see noteStateForStats).
       noteStateForStats(state);
-      saveNow(state);
+      // Suppressed only during a saves-sheet fresh game (see
+      // startFreshNoAutosave); every real move autosaves.
+      if (!savesSuppressSave) saveNow(state);
       syncPaused();
     }
 
@@ -64637,6 +65913,12 @@ var CHSWire = (function () {
     // flag goes up first so no sync recreates them mid-teardown.
     removers.push(function () {
       menuTornDown = true;
+      if (savesWatch) {
+        clearInterval(savesWatch);
+        savesWatch = null;
+      }
+      savesOpenFlag = false;
+      savesResumeOnClose = false;
       removeSheetEl();
       var badge = badgeEl;
       badgeEl = null;
@@ -64676,6 +65958,7 @@ var CHSWire = (function () {
       openMenu: openSheet,
       closeMenu: closeSheet,
       menuOpen: isSheetOpen,
+      openSaves: openSaves,
       syncPaused: syncPaused,
       detach: function () { detach(handle); },
       _detached: false,
@@ -168514,10 +169797,23 @@ var FFSave = (function () {
   try {
     if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
         typeof SaveRegistry.register === 'function') {
+      /* Manual-slot keys ride along so Settings backup/delete covers
+         them too. Stats stays first (primary key); literal fallback
+         when save-slots.js is absent (standalone / node tests). */
+      var slotKeys = ['jmf-phone-featherflight-slot-1',
+                      'jmf-phone-featherflight-slot-2',
+                      'jmf-phone-featherflight-slot-3'];
+      try {
+        if (typeof SaveSlots !== 'undefined' && SaveSlots &&
+            typeof SaveSlots.slotKeys === 'function') {
+          var listed = SaveSlots.slotKeys('featherflight', 3);
+          if (listed && listed.length === 3) slotKeys = listed;
+        }
+      } catch (e2) { /* literal fallback stands */ }
       SaveRegistry.register({
         id: 'featherflight',
         name: 'Feather Flight',
-        keys: [STATS_KEY, PREFS_KEY]
+        keys: [STATS_KEY, PREFS_KEY].concat(slotKeys)
       });
     }
   } catch (e) { /* registry is best-effort */ }
@@ -168794,7 +170090,8 @@ var FeatherGame = (function () {
     '<div class="ff-tagline">Tap to flap. Thread the gates.</div></div>' +
     '<div class="ff-menu-bottom"><div class="ff-best-line">BEST <b id="ffMenuBest">0</b></div>' +
     '<div class="ff-btnrow"><button class="ff-btn ff-primary" id="ffPlayBtn">PLAY</button>' +
-    '<button class="ff-btn" id="ffSelectBtn">BIRDS &amp; SKIES</button></div>' +
+    '<button class="ff-btn" id="ffSelectBtn">BIRDS &amp; SKIES</button>' +
+    '<button class="ff-btn" id="ffSavesBtn">Saves</button></div>' +
     '<div class="ff-small">Tap anywhere to flap &middot; Space works too<br>P pause &middot; M mute</div></div></div>' +
     '<div class="ff-screen" id="ffSelectScreen">' +
     '<h2>CHOOSE YOUR BIRD</h2><div class="ff-bird-grid" id="ffBirdGrid"></div>' +
@@ -169387,10 +170684,72 @@ var FeatherGame = (function () {
         stats = SAVE.loadStats();
         prefs = SAVE.loadPrefs();
       }
+      /* Keep the engine's best in step with storage (a slot load /
+         autosave delete can lower it; stats is authoritative). */
+      if (eng) eng.best = stats.best || 0;
       _refreshMenu();
       _buildSelect();
       _syncMuteBtn();
     } catch (e) { /* reload is best-effort */ }
+  }
+
+  /* Console-wide manual saves (save-slots.js): snapshot = stats +
+     prefs raw strings; there is no mid-run state to save. The Saves
+     button lives only on the menu screen, so the sheet can never be
+     open while a run is live or ending — the run-end autosave in
+     _showGameOver cannot overwrite a load/delete made from it.
+     Load writes the raw strings back, then reloadSave() refreshes
+     best/bird/theme + menu/select. Deleting the autosave mirrors
+     ff-wire reinit(): defaults written back, then refresh to the
+     menu. Idempotent: SaveSlots also calls onLoad after a delete,
+     which just re-reads the defaults. Never throws. */
+  function _savesSummary(keysObj) {
+    try {
+      var raw = keysObj && keysObj['jmf-phone-featherflight-stats-v1'];
+      if (typeof raw !== 'string' || !raw) return '';
+      var s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return '';
+      if (typeof s.best !== 'number' || !isFinite(s.best)) return '';
+      if (typeof s.games !== 'number' || !isFinite(s.games)) return '';
+      return 'Best ' + s.best + ' · ' + s.games +
+        (s.games === 1 ? ' flight' : ' flights');
+    } catch (e) { return ''; }
+  }
+
+  function _resetSaveToDefaults() {
+    try {
+      if (SAVE) {
+        try {
+          if (typeof SAVE.saveStats === 'function' && SAVE.DEFAULT_STATS) {
+            SAVE.saveStats(SAVE.DEFAULT_STATS);
+          }
+        } catch (e) { /* best-effort */ }
+        try {
+          if (typeof SAVE.savePrefs === 'function' && SAVE.DEFAULT_PREFS) {
+            SAVE.savePrefs(SAVE.DEFAULT_PREFS);
+          }
+        } catch (e) { /* best-effort */ }
+      }
+    } catch (e) { /* reset is best-effort */ }
+    reloadSave();
+    toMenu();
+  }
+
+  function openSaves() {
+    try {
+      if (typeof SaveSlots === 'undefined' || !SaveSlots ||
+          typeof SaveSlots.open !== 'function') return;
+      SaveSlots.open({
+        id: 'featherflight',
+        name: 'Feather Flight',
+        keys: ['jmf-phone-featherflight-stats-v1',
+               'jmf-phone-featherflight-prefs-v1'],
+        slotCount: 3,
+        summary: _savesSummary,
+        onLoad: function () { reloadSave(); },
+        onDeleteAutosave: _resetSaveToDefaults
+      });
+    } catch (e) { /* saves sheet is best-effort */ }
   }
 
   function syncAudio() {
@@ -169441,6 +170800,7 @@ var FeatherGame = (function () {
       }
       _click('ffPlayBtn', function () { _sfx('click'); _startRun(); });
       _click('ffSelectBtn', function () { _sfx('click'); _buildSelect(); _showScreen('select'); });
+      _click('ffSavesBtn', function () { _sfx('click'); openSaves(); });
       _click('ffSelectPlayBtn', function () { _sfx('click'); _startRun(); });
       _click('ffSelectBackBtn', function () { _sfx('click'); _showScreen('menu'); });
       _click('ffResumeBtn', function () { _sfx('click'); resumeGame(); });
@@ -199187,7 +200547,22 @@ var BladeSave = (function () {
     if (w && w.SaveRegistry) SR = w.SaveRegistry;
     else if (typeof SaveRegistry !== 'undefined' && SaveRegistry) SR = SaveRegistry;
     if (SR && typeof SR.register === 'function') {
-      SR.register({ id: 'br', name: 'Blade Rush', keys: [SAVE_KEY] });
+      /* Manual-slot keys ride along so Settings backup/delete covers
+         them too. Save key stays first (primary key); literal
+         fallback when save-slots.js is absent (standalone / node). */
+      var slotKeys = ['jmf-phone-br-slot-1', 'jmf-phone-br-slot-2',
+                      'jmf-phone-br-slot-3'];
+      try {
+        var SS = null;
+        if (w && w.SaveSlots) SS = w.SaveSlots;
+        else if (typeof SaveSlots !== 'undefined' && SaveSlots) SS = SaveSlots;
+        if (SS && typeof SS.slotKeys === 'function') {
+          var listed = SS.slotKeys('br', 3);
+          if (listed && listed.length === 3) slotKeys = listed;
+        }
+      } catch (e2) { /* literal fallback stands */ }
+      SR.register({ id: 'br', name: 'Blade Rush',
+                    keys: [SAVE_KEY].concat(slotKeys) });
       if (typeof SR.extend === 'function') {
         SR.extend('br', { reinit: reinit, reload: reload });
       }
@@ -199732,14 +201107,26 @@ var BladeGame = (function () {
         }
       } catch (e) { /* never throws */ }
     });
+    var saves = _el('button', 'br-saves', 'Saves');
+    saves.type = 'button';
+    saves.addEventListener('click', function () {
+      try { openSaves(); } catch (e) { /* never throws */ }
+    });
+    /* Saves + Erase share one 44px row: the menu overlay has no
+       scroll (stage overflow hidden), so a separate Saves line
+       would risk clipping at 360x568. */
+    var saveRow = _el('div', 'br-saverow');
+    saveRow.appendChild(saves);
+    saveRow.appendChild(erase);
     menu.appendChild(mascot);
     menu.appendChild(title);
     menu.appendChild(tag);
     menu.appendChild(best);
     menu.appendChild(stats);
     menu.appendChild(play);
-    menu.appendChild(erase);
-    S.menuEls = { root: menu, best: best, stats: stats, erase: erase };
+    menu.appendChild(saveRow);
+    S.menuEls = { root: menu, best: best, stats: stats, erase: erase,
+      saves: saves };
     return menu;
   }
 
@@ -199901,6 +201288,66 @@ var BladeGame = (function () {
 
   function reloadSave() {
     try { refreshMenu(); } catch (e) { /* best-effort */ }
+  }
+
+  /* Console-wide manual saves (save-slots.js): snapshot = the one
+     save key's raw string; there is no mid-run state to save. The
+     Saves button lives only on the menu screen, so the sheet can
+     never be open while a run is live or ending — the run-end
+     autosave in _endRun cannot overwrite a load/delete made from
+     it. Load writes the raw string back, then reloadSave()
+     refreshes best/stats/HUD. Deleting the autosave mirrors
+     br-wire reinit(): the save module wipes the key (and signals
+     'br-save-changed'), then refresh back to the menu. Idempotent:
+     SaveSlots also calls onLoad after a delete, which just
+     re-reads the wiped save. The menu's own "Erase save" button
+     is unchanged. Never throws. */
+  function _savesSummary(keysObj) {
+    try {
+      var raw = keysObj && keysObj['jmf-phone-bladerush-save-v1'];
+      if (typeof raw !== 'string' || !raw) return '';
+      var s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return '';
+      if (typeof s.best !== 'number' || !isFinite(s.best)) return '';
+      if (typeof s.games !== 'number' || !isFinite(s.games)) return '';
+      var out = 'Best ' + s.best + ' · ' + s.games +
+        (s.games === 1 ? ' game' : ' games');
+      if (typeof s.bestCombo === 'number' && isFinite(s.bestCombo) &&
+          s.bestCombo > 0) {
+        out += ' · best combo ' + s.bestCombo;
+      }
+      return out;
+    } catch (e) { return ''; }
+  }
+
+  function _resetSaveToDefaults() {
+    try {
+      var sv = _save();
+      if (sv && typeof sv.reinit === 'function') {
+        try { sv.reinit(); } catch (e) { /* wipe is best-effort */ }
+      }
+    } catch (e) { /* reset is best-effort */ }
+    reloadSave();
+    quitToMenu();
+  }
+
+  function openSaves() {
+    try {
+      var SS = null;
+      var w = _win();
+      if (w && w.SaveSlots) SS = w.SaveSlots;
+      else if (typeof SaveSlots !== 'undefined' && SaveSlots) SS = SaveSlots;
+      if (!SS || typeof SS.open !== 'function') return;
+      SS.open({
+        id: 'br',
+        name: 'Blade Rush',
+        keys: ['jmf-phone-bladerush-save-v1'],
+        slotCount: 3,
+        summary: _savesSummary,
+        onLoad: function () { reloadSave(); },
+        onDeleteAutosave: _resetSaveToDefaults
+      });
+    } catch (e) { /* saves sheet is best-effort */ }
   }
 
   // --- game flow -------------------------------------------------------------------
