@@ -25010,13 +25010,37 @@ button.mr-setup-preview:focus-visible {
   font-family: inherit;
 }
 .gm-create .gm-row { justify-content: center; }
-.gm-portraits { display: flex; gap: 10px; justify-content: center; }
+/* 20 portraits per gender: 4-column grid, >=44px targets at 360px
+   ((360 - 32 padding - 24 gaps) / 4 = 76px), obvious selection. */
+.gm-portraits {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+}
 .gm-portrait {
-  width: 84px; height: 84px; border-radius: 14px; overflow: hidden;
+  position: relative; aspect-ratio: 1 / 1; min-height: 44px;
+  border-radius: 14px; overflow: hidden;
   border: 3px solid #6b4a1f; padding: 0; background: #2e1e0e;
 }
 .gm-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gm-portrait.on { border-color: #ffd94d; box-shadow: 0 0 0 2px #a97c2f; }
+.gm-portrait.on::after {
+  content: '✓'; position: absolute; top: 3px; right: 3px;
+  width: 21px; height: 21px; line-height: 21px; border-radius: 999px;
+  background: #ffd94d; color: #1d1206; font-size: 14px; font-weight: bold;
+  text-align: center;
+}
+
+/* ---------- saves ---------- */
+.gm-savebtn { width: 34px; }
+.gm-loadcard { text-align: left; margin-top: 12px; }
+.gm-slotrow {
+  border: 1px solid rgba(107, 74, 31, 0.65); border-radius: 10px;
+  padding: 9px 10px; margin: 0 0 8px; text-align: left;
+  background: rgba(36, 23, 8, 0.55);
+}
+.gm-slotrow.empty { opacity: 0.62; }
+.gm-slothead b { color: #ffd94d; font-size: 14.5px; }
+.gm-slotbtns { display: flex; gap: 6px; margin-top: 7px; }
+.gm-slotbtns .gm-btn { flex: 1 1 0; min-height: 44px; padding: 9px 6px; }
 
 /* ---------- map ---------- */
 .gm-mapwrap { position: relative; margin: 0 0 10px; }
@@ -212418,9 +212442,11 @@ var GMData = (function () {
     { family: 'Ravensworth', town: 'crownspire', portrait: 'rival-f3.webp', gender: 'Female', trait: 'charming' }
   ];
 
+  /* 20 founder portraits per gender; hero-m1..m3 / hero-f1..f3 keep
+     their original files so existing saves render unchanged. */
   var HERO_PORTRAITS = {
-    Male: ['hero-m1.webp', 'hero-m2.webp', 'hero-m3.webp'],
-    Female: ['hero-f1.webp', 'hero-f2.webp', 'hero-f3.webp']
+    Male: ['hero-m1.webp', 'hero-m2.webp', 'hero-m3.webp', 'hero-m4.webp', 'hero-m5.webp', 'hero-m6.webp', 'hero-m7.webp', 'hero-m8.webp', 'hero-m9.webp', 'hero-m10.webp', 'hero-m11.webp', 'hero-m12.webp', 'hero-m13.webp', 'hero-m14.webp', 'hero-m15.webp', 'hero-m16.webp', 'hero-m17.webp', 'hero-m18.webp', 'hero-m19.webp', 'hero-m20.webp'],
+    Female: ['hero-f1.webp', 'hero-f2.webp', 'hero-f3.webp', 'hero-f4.webp', 'hero-f5.webp', 'hero-f6.webp', 'hero-f7.webp', 'hero-f8.webp', 'hero-f9.webp', 'hero-f10.webp', 'hero-f11.webp', 'hero-f12.webp', 'hero-f13.webp', 'hero-f14.webp', 'hero-f15.webp', 'hero-f16.webp', 'hero-f17.webp', 'hero-f18.webp', 'hero-f19.webp', 'hero-f20.webp']
   };
   var SUITOR_PORTRAITS = {
     Male: ['suitor-m1.webp', 'suitor-m2.webp', 'suitor-m3.webp', 'suitor-m4.webp'],
@@ -217064,14 +217090,39 @@ if (typeof window !== 'undefined') {
 <script>
 // source: gm-save.js
 // GMSave — Guildmaster persistent state + SaveRegistry entry.
-// Key jmf-phone-guildmaster-save-v1 holds the whole engine state
-// (versioned; see GMData.VERSION). Auto-saved while playing and on
-// close; delete-save wipes the record and returns to creation.
+//
+// Storage layout (Dec 12, 2026 multi-slot saves):
+//   Autosave: jmf-phone-guildmaster-save-v1 — the ORIGINAL single-save
+//     key, unchanged format (raw engine-state JSON). A pre-slots save
+//     (e.g. a live Day-30 dynasty) simply IS the autosave; no
+//     migration, nothing rewritten until the game next autosaves.
+//   Manual slots 1..5: jmf-phone-guildmaster-slot-<n>, same raw
+//     engine-state JSON format. No metadata key: slot summaries are
+//     derived by parsing the stored state, so a slot can never
+//     disagree with its own summary.
+// Loading any slot writes it back to the autosave key (the game
+// resumes from autosave on next open). Deleting the autosave while
+// playing is explicit in the UI: the running game re-creates it on
+// its next autosave. deleteAllSaves() wipes autosave + all slots
+// (Settings reinit / "delete all" in the Saves sheet).
 // UMD: global GMSave + module.exports. Never throws.
 var GMSave = (function () {
   'use strict';
 
   var SAVE_KEY = 'jmf-phone-guildmaster-save-v1';
+  var SLOT_COUNT = 5;
+  var SLOT_PREFIX = 'jmf-phone-guildmaster-slot-';
+
+  function slotKey(n) {
+    n = parseInt(n, 10);
+    if (!(n >= 1 && n <= SLOT_COUNT)) return null;
+    return SLOT_PREFIX + n;
+  }
+  function allKeys() {
+    var keys = [SAVE_KEY];
+    for (var i = 1; i <= SLOT_COUNT; i++) keys.push(SLOT_PREFIX + i);
+    return keys;
+  }
 
   function _store() {
     try {
@@ -217083,11 +217134,11 @@ var GMSave = (function () {
     return null;
   }
 
-  function load() {
+  /* Parse + validate + backfill a stored state. Shared by autosave
+     and slots so every slot loads exactly like the autosave does
+     (phase-1/2 saves gain later fields here). */
+  function _parseState(raw) {
     try {
-      var store = _store();
-      if (!store) return null;
-      var raw = store.getItem(SAVE_KEY);
       if (!raw) return null;
       var state = JSON.parse(raw);
       if (!state || typeof state !== 'object') return null;
@@ -217118,55 +217169,157 @@ var GMSave = (function () {
     }
   }
 
-  function save(state) {
+  function _loadKey(key) {
     try {
       var store = _store();
-      if (!store || !state) return false;
-      store.setItem(SAVE_KEY, JSON.stringify(state));
+      if (!store || !key) return null;
+      return _parseState(store.getItem(key));
+    } catch (e) {
+      return null;
+    }
+  }
+  function _saveKey(key, state) {
+    try {
+      var store = _store();
+      if (!store || !key || !state) return false;
+      store.setItem(key, JSON.stringify(state));
       return true;
     } catch (e) {
       return false;
     }
   }
-
-  function deleteSave() {
+  function _deleteKey(key) {
     try {
       var store = _store();
-      if (store) store.removeItem(SAVE_KEY);
+      if (!store || !key) return false;
+      store.removeItem(key);
       return true;
     } catch (e) {
       return false;
     }
   }
-
-  function hasSave() {
+  function _hasKey(key) {
     try {
       var store = _store();
-      return !!(store && store.getItem(SAVE_KEY));
+      return !!(store && key && store.getItem(key));
     } catch (e) {
       return false;
     }
+  }
+
+  /* ---------- autosave (original key, original behavior) ---------- */
+  function load() { return _loadKey(SAVE_KEY); }
+  function save(state) { return _saveKey(SAVE_KEY, state); }
+  function deleteSave() { return _deleteKey(SAVE_KEY); }
+  function hasSave() { return _hasKey(SAVE_KEY); }
+
+  /* ---------- manual slots ---------- */
+  function saveSlot(n, state) { return _saveKey(slotKey(n), state); }
+  function loadSlot(n) { return _loadKey(slotKey(n)); }
+  function deleteSlot(n) { return _deleteKey(slotKey(n)); }
+  function hasSlot(n) { return _hasKey(slotKey(n)); }
+  function deleteAllSaves() {
+    var ok = true;
+    allKeys().forEach(function (key) { if (!_deleteKey(key)) ok = false; });
+    return ok;
+  }
+  function anySave() {
+    return allKeys().some(function (key) { return _hasKey(key); });
+  }
+
+  /* Summary for the Saves UI, derived from the stored state itself.
+     slot: 0 = autosave, 1..SLOT_COUNT = manual slot. Empty/corrupt
+     slots report {empty:true} and never throw. Date/rank names use
+     GMData/GMEngine when present, with raw fallbacks. */
+  function summaryOf(state, slot) {
+    if (!state) return { slot: slot, empty: true };
+    try {
+      var dyn = state.dynasties[state.playerDynastyId] || null;
+      if (!dyn) return { slot: slot, empty: true };
+      var head = dyn.headId ? state.people[dyn.headId] : null;
+      var businesses = 0, towns = {};
+      Object.keys(state.businesses || {}).forEach(function (id) {
+        var biz = state.businesses[id];
+        if (biz && biz.ownerId === dyn.id) {
+          businesses += 1;
+          if (biz.town) towns[biz.town] = true;
+        }
+      });
+      var date = null, rankName = null;
+      try {
+        if (typeof GMEngine !== 'undefined' && GMEngine &&
+            typeof GMEngine.dateOf === 'function') {
+          date = GMEngine.dateOf(state);
+        }
+        if (typeof GMData !== 'undefined' && GMData && GMData.RANKS &&
+            GMData.RANKS[dyn.rank]) {
+          rankName = GMData.RANKS[dyn.rank].name;
+        }
+      } catch (e2) { /* fallbacks below */ }
+      return {
+        slot: slot,
+        empty: false,
+        family: dyn.family || '',
+        head: head ? head.name : '',
+        day: state.day,
+        season: date ? date.season : '',
+        year: date ? date.year : null,
+        dayOfSeason: date ? date.dayOfSeason : null,
+        gold: Math.round(dyn.gold || 0),
+        rank: dyn.rank || 0,
+        rankName: rankName || ('Rank ' + (dyn.rank || 0)),
+        businesses: businesses,
+        towns: Object.keys(towns).length,
+        generation: dyn.generation || 1,
+        gameOver: !!state.gameOver
+      };
+    } catch (e) {
+      return { slot: slot, empty: true };
+    }
+  }
+  function slotSummary(n) {
+    n = parseInt(n, 10);
+    if (!(n >= 0 && n <= SLOT_COUNT)) return { slot: n, empty: true };
+    return summaryOf(_loadKey(n === 0 ? SAVE_KEY : slotKey(n)), n);
+  }
+  function summaries() {
+    var out = [];
+    for (var i = 0; i <= SLOT_COUNT; i++) out.push(slotSummary(i));
+    return out;
   }
 
   /* SaveRegistry entry: Settings builds its saves section
-     data-driven from the registry, so registering here is enough. */
+     data-driven from the registry, so registering here is enough.
+     Primary (autosave) key first, then the manual slots. */
   try {
     if (typeof SaveRegistry !== 'undefined' && SaveRegistry &&
         typeof SaveRegistry.register === 'function') {
       SaveRegistry.register({
         id: 'guildmaster',
         name: 'Guildmaster',
-        keys: [SAVE_KEY]
+        keys: allKeys()
       });
     }
   } catch (e) { /* registry is best-effort */ }
 
   return {
     SAVE_KEY: SAVE_KEY,
+    SLOT_COUNT: SLOT_COUNT,
+    slotKey: slotKey,
+    allKeys: allKeys,
     load: load,
     save: save,
     deleteSave: deleteSave,
-    hasSave: hasSave
+    hasSave: hasSave,
+    saveSlot: saveSlot,
+    loadSlot: loadSlot,
+    deleteSlot: deleteSlot,
+    hasSlot: hasSlot,
+    deleteAllSaves: deleteAllSaves,
+    anySave: anySave,
+    summaryOf: summaryOf,
+    slotSummary: slotSummary,
+    summaries: summaries
   };
 })();
 
@@ -217321,6 +217474,19 @@ var GuildmasterGame = (function () {
   var marryPick = {};        /* dynastyId -> personId offered in marriage */
   var marryDowry = {};       /* dynastyId -> dowry gold */
   var eduPick = {};          /* personId -> business type for trade track */
+  /* Scroll/tap fix (Dec 12, 2026): renders MORPH the existing DOM
+     instead of replacing root.innerHTML, so scroll containers and
+     buttons keep their identity across ticks. Tick renders are also
+     deferred while a finger is down (max 2s) so content never shifts
+     mid-press or mid-scroll. sheetOpenedAt is the 350ms backdrop
+     guard: a sheet/modal opened from a tap cannot be cancelled by
+     that same tap's trailing click. */
+  var pointerDown = false;
+  var pointerDownAt = 0;
+  var pendingTickRender = false;
+  var sheetOpenedAt = 0;
+  var lastModalObj = null;
+  var lastSheetBizId = null;
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -217781,7 +217947,7 @@ var GuildmasterGame = (function () {
         if (tickCount % 8 === 0) S.save(state);
         checkCeremony();
         checkToasts();
-        render();
+        renderTick();
       } catch (e) { /* clock must never throw */ }
     }, 500);
   }
@@ -217820,6 +217986,143 @@ var GuildmasterGame = (function () {
     lastAlertSeen = fresh.length;
   }
 
+  /* ---------- DOM morph (scroll/tap fix) ----------
+     The old render replaced root.innerHTML on every 500ms tick (and
+     on every creation tap): .gm-view/.gm-create/.gm-sheet scrollTop
+     reset to 0 and buttons were replaced between touchstart and
+     touchend, so a scrolled-down tap landed on whatever slid under
+     the finger. Morphing reuses existing nodes matched by
+     tag|id|first-class|data-act|data-v, updating only changed
+     attributes/text (guarded writes), so scroll position, focus,
+     form values and tap targets survive every render. Scroll
+     offsets are also captured/restored synchronously around the
+     morph as belt-and-braces for content-height changes. */
+  function nodeKey(node) {
+    if (node.nodeType === 3) return '#text';
+    if (node.nodeType !== 1) return '#other';
+    var cls = (node.className && typeof node.className === 'string')
+      ? node.className.split(' ')[0] : '';
+    return node.tagName + '|' + (node.id || '') + '|' + cls + '|' +
+      (node.getAttribute('data-act') || '') + '|' +
+      (node.getAttribute('data-v') || '');
+  }
+  function morphAttrs(oldEl, newEl) {
+    var i, attr, name;
+    for (i = oldEl.attributes.length - 1; i >= 0; i--) {
+      name = oldEl.attributes[i].name;
+      if (!newEl.hasAttribute(name)) oldEl.removeAttribute(name);
+    }
+    for (i = 0; i < newEl.attributes.length; i++) {
+      attr = newEl.attributes[i];
+      /* Form state lives in properties, not attributes: never stomp
+         a typed value / chosen option / toggle via attribute sync. */
+      if (attr.name === 'value' || attr.name === 'checked' ||
+          attr.name === 'selected') continue;
+      if (oldEl.getAttribute(attr.name) !== attr.value) {
+        oldEl.setAttribute(attr.name, attr.value);
+      }
+    }
+    /* Sync form properties only when the control is not focused, so
+       a programmatic change (different business sheet, loaded save)
+       shows, but the player's in-progress choice never resets. */
+    var focused = typeof document !== 'undefined' &&
+      document.activeElement === oldEl;
+    if (!focused) {
+      if (oldEl.tagName === 'SELECT' || oldEl.tagName === 'TEXTAREA' ||
+          (oldEl.tagName === 'INPUT' && oldEl.type !== 'checkbox' &&
+           oldEl.type !== 'radio')) {
+        if (oldEl.value !== newEl.value) oldEl.value = newEl.value;
+      }
+      if (oldEl.tagName === 'INPUT' &&
+          (oldEl.type === 'checkbox' || oldEl.type === 'radio')) {
+        if (oldEl.checked !== newEl.checked) oldEl.checked = newEl.checked;
+      }
+    }
+  }
+  function morphNode(oldNode, newNode) {
+    if (oldNode.nodeType === 3 && newNode.nodeType === 3) {
+      if (oldNode.nodeValue !== newNode.nodeValue) {
+        oldNode.nodeValue = newNode.nodeValue;
+      }
+      return oldNode;
+    }
+    morphAttrs(oldNode, newNode);
+    morphChildren(oldNode, newNode);
+    return oldNode;
+  }
+  function morphChildren(oldParent, newParent) {
+    var oldKids = Array.prototype.slice.call(oldParent.childNodes);
+    var newKids = Array.prototype.slice.call(newParent.childNodes);
+    var pool = {};
+    oldKids.forEach(function (kid) {
+      var k = nodeKey(kid);
+      (pool[k] = pool[k] || []).push(kid);
+    });
+    var used = [];
+    newKids.forEach(function (newKid, idx) {
+      var k = nodeKey(newKid);
+      var match = null;
+      var atIdx = oldKids[idx];
+      if (atIdx && nodeKey(atIdx) === k && used.indexOf(atIdx) < 0) {
+        match = atIdx;
+      } else if (pool[k]) {
+        for (var i = 0; i < pool[k].length; i++) {
+          if (used.indexOf(pool[k][i]) < 0) { match = pool[k][i]; break; }
+        }
+      }
+      var node;
+      if (match) {
+        used.push(match);
+        node = morphNode(match, newKid);
+      } else {
+        node = newKid; /* adopt the freshly parsed node */
+      }
+      var ref = oldParent.childNodes[idx] || null;
+      if (ref !== node) oldParent.insertBefore(node, ref);
+    });
+    oldKids.forEach(function (kid) {
+      if (used.indexOf(kid) < 0 && kid.parentNode === oldParent) {
+        oldParent.removeChild(kid);
+      }
+    });
+  }
+  function applyHtml(html) {
+    /* Stamp sheet/modal opening for the 350ms backdrop guard. */
+    if (modal && modal !== lastModalObj) sheetOpenedAt = Date.now();
+    if (sheetBizId && sheetBizId !== lastSheetBizId) {
+      sheetOpenedAt = Date.now();
+    }
+    lastModalObj = modal;
+    lastSheetBizId = sheetBizId;
+    var scrolls = [];
+    var containers = root.querySelectorAll('.gm-view, .gm-create, .gm-sheet');
+    Array.prototype.forEach.call(containers, function (el) {
+      scrolls.push({ el: el, top: el.scrollTop, left: el.scrollLeft });
+    });
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    morphChildren(root, tmp);
+    scrolls.forEach(function (rec) {
+      if (!rec.el.isConnected) return;
+      if (rec.el.scrollTop !== rec.top) rec.el.scrollTop = rec.top;
+      if (rec.el.scrollLeft !== rec.left) rec.el.scrollLeft = rec.left;
+    });
+  }
+  function backdropGuarded() {
+    return Date.now() - sheetOpenedAt < 350;
+  }
+  /* Tick renders wait for the finger to lift (capped at 2s so a long
+     hold cannot freeze the clock display); user-action renders are
+     always immediate. Morphing alone preserves nodes — deferral
+     additionally keeps content from shifting under a press/scroll. */
+  function renderTick() {
+    if (pointerDown && Date.now() - pointerDownAt < 2000) {
+      pendingTickRender = true;
+      return;
+    }
+    render();
+  }
+
   /* ---------- render shell ---------- */
   function render() {
     if (!root) return;
@@ -217835,6 +218138,7 @@ var GuildmasterGame = (function () {
       '<div class="gm-speed">' +
         speedBtn(0, '⏸') + speedBtn(1, '▶') + speedBtn(2, '⏩') + speedBtn(3, '⏭') +
       '</div>' +
+      '<button type="button" class="gm-bell gm-savebtn" data-act="saves-open" aria-label="Saves">💾</button>' +
       '<button type="button" class="gm-bell" data-act="alerts" aria-label="Alerts">🔔' +
         (unread ? '<span class="gm-badge">' + unread + '</span>' : '') + '</button>' +
       '</div>';
@@ -217848,7 +218152,7 @@ var GuildmasterGame = (function () {
     if (modal) html += renderModal();
     if (toast) html += '<div class="gm-toast">' + esc(toast) + '</div>';
     if (state.gameOver) html += renderGameOver();
-    root.innerHTML = html;
+    applyHtml(html);
   }
   function speedBtn(v, label) {
     return '<button type="button" class="gm-speedbtn' + (speed === v ? ' on' : '') +
@@ -217867,6 +218171,112 @@ var GuildmasterGame = (function () {
     return renderMap();
   }
 
+  /* ---------- saves UI (autosave + 5 manual slots) ---------- */
+  function slotLabel(n) { return n === 0 ? '💾 Autosave' : 'Slot ' + n; }
+  function slotSummaryText(sum) {
+    if (!sum || sum.empty) return 'Empty';
+    var date = sum.season
+      ? sum.season + ' ' + sum.year + ', Day ' + sum.dayOfSeason
+      : 'Day ' + sum.day;
+    return 'House ' + sum.family +
+      (sum.head ? ' · ' + sum.head : '') + ' · ' + date +
+      ' · ' + fmt(sum.gold) + ' gold · ' + sum.rankName +
+      ' · ' + sum.businesses + ' businesses in ' + sum.towns +
+      (sum.towns === 1 ? ' town' : ' towns') +
+      (sum.gameOver ? ' · line ended' : '');
+  }
+  /* One slot row. inGame: Save/Load/Delete; creation: Load/Delete. */
+  function renderSlotRow(sum, inGame) {
+    var n = sum.slot;
+    var html = '<div class="gm-slotrow' + (sum.empty ? ' empty' : '') + '">' +
+      '<div class="gm-slothead"><b>' + slotLabel(n) + '</b></div>' +
+      '<p class="gm-line">' + esc(slotSummaryText(sum)) + '</p>' +
+      '<div class="gm-slotbtns">';
+    if (inGame) {
+      html += '<button type="button" class="gm-btn" data-act="' +
+        (n === 0 ? 'save-autosave' : 'save-slot') + '" data-v="' + n +
+        '">Save here</button>';
+    }
+    html += '<button type="button" class="gm-btn" data-act="load-slot" ' +
+      'data-v="' + n + '"' + (sum.empty ? ' disabled' : '') + '>Load</button>' +
+      '<button type="button" class="gm-btn gm-danger" data-act="delete-slot" ' +
+      'data-v="' + n + '"' + (sum.empty ? ' disabled' : '') + '>Delete</button>' +
+      '</div></div>';
+    return html;
+  }
+  function renderSavesSheet() {
+    var sums = S.summaries();
+    var html = '<div class="gm-sheetwrap" data-act="close-modal">' +
+      '<div class="gm-sheet" data-stop="1">' +
+      '<div class="gm-sheethead"><h3>💾 Saves</h3>' +
+      '<button type="button" class="gm-x" data-act="close-modal">✕</button></div>' +
+      '<p class="gm-note">The autosave updates itself as you play. ' +
+      'Manual slots keep a dynasty exactly as it is now — loading one ' +
+      'makes it your autosave too. Founding a new dynasty never ' +
+      'touches manual slots.</p>';
+    html += sums.map(function (sum) {
+      return renderSlotRow(sum, !!state);
+    }).join('');
+    if (state) {
+      html += '<button type="button" class="gm-bigbtn" ' +
+        'data-act="new-dynasty">🌱 Found a new dynasty</button>';
+    }
+    html += '<button type="button" class="gm-btn gm-danger" ' +
+      'data-act="delete-all-saves">Delete all saves</button>' +
+      '</div></div>';
+    return html;
+  }
+  function renderSaveConfirm() {
+    var action = modal.action, n = modal.slot;
+    var sum = S.slotSummary(n);
+    var title = '', body = '', yes = '';
+    if (action === 'overwrite') {
+      title = 'Overwrite ' + slotLabel(n) + '?';
+      body = 'It holds ' + slotSummaryText(sum) +
+        '. Saving now replaces it with House ' + player().family +
+        ' as it stands today.';
+      yes = 'Overwrite';
+    } else if (action === 'delete') {
+      title = 'Delete ' + slotLabel(n) + '?';
+      body = slotSummaryText(sum) + ' will be gone forever.' +
+        (n === 0 && state
+          ? ' You are playing this dynasty now, so the autosave ' +
+            'will be re-created as you keep playing.'
+          : '');
+      yes = 'Delete forever';
+    } else if (action === 'delete-all') {
+      title = 'Delete ALL saves?';
+      body = 'The autosave and every manual slot will be gone ' +
+        'forever. This cannot be undone.';
+      yes = 'Delete everything';
+    } else if (action === 'load') {
+      title = 'Load ' + slotLabel(n) + '?';
+      body = slotSummaryText(sum) + ' becomes your dynasty and ' +
+        'your new autosave.' + (state
+          ? ' House ' + player().family + ' as it stands now will ' +
+            'be replaced — save it to a manual slot first if you ' +
+            'want to keep it.'
+          : ' The current autosave will be replaced.');
+      yes = 'Load it';
+    } else if (action === 'found') {
+      var auto = S.slotSummary(0);
+      title = 'Found a new dynasty?';
+      body = 'Founding replaces the autosave (' +
+        slotSummaryText(auto) + ') with your new house. ' +
+        'Manual slots are kept.';
+      yes = 'Found it';
+    }
+    return '<div class="gm-sheetwrap" data-act="close-modal">' +
+      '<div class="gm-sheet" data-stop="1">' +
+      '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' +
+      '<div class="gm-row">' +
+      '<button type="button" class="gm-btn" data-act="save-confirm-no">Cancel</button>' +
+      '<button type="button" class="gm-btn' +
+      (action.indexOf('delete') === 0 ? ' gm-danger' : '') +
+      '" data-act="save-confirm-yes">' + esc(yes) + '</button>' +
+      '</div></div></div>';
+  }
+
   /* ---------- creation ---------- */
   function renderCreation() {
     var portraits = D.HERO_PORTRAITS[creation.gender];
@@ -217874,8 +218284,16 @@ var GuildmasterGame = (function () {
       '<img class="gm-create-art" src="' + img('splash-art.webp') + '" alt="">' +
       '<h1 class="gm-title">Guildmaster</h1>' +
       '<p class="gm-sub">Start with nothing in Millbrook. Build businesses across ' +
-      'four towns, marry, raise heirs, and found a dynasty that outlives you.</p>' +
-      '<label class="gm-label">Your name</label>' +
+      'four towns, marry, raise heirs, and found a dynasty that outlives you.</p>';
+    var sums = S.summaries();
+    if (sums.some(function (sum) { return !sum.empty; })) {
+      html += '<div class="gm-card gm-loadcard"><h3>💾 Continue a dynasty</h3>' +
+        sums.map(function (sum) { return renderSlotRow(sum, false); }).join('') +
+        '<p class="gm-note">Or found a new house below — you will be ' +
+        'asked before the autosave is replaced, and manual slots ' +
+        'are never touched.</p></div>';
+    }
+    html += '<label class="gm-label">Your name</label>' +
       '<input id="gm-name" class="gm-input" maxlength="20" placeholder="e.g. Aldric" value="' + esc(creation.name) + '">' +
       '<label class="gm-label">Family name</label>' +
       '<input id="gm-family" class="gm-input" maxlength="20" placeholder="e.g. Goldhart" value="' + esc(creation.family) + '">' +
@@ -217896,7 +218314,9 @@ var GuildmasterGame = (function () {
       ' gold. Buy a business, hire workers, and let standing orders, managers ' +
       'and caravan routes run the empire while you make the big decisions.</p>' +
       '</div>';
-    root.innerHTML = html;
+    if (modal) html += renderModal();
+    if (toast) html += '<div class="gm-toast">' + esc(toast) + '</div>';
+    applyHtml(html);
   }
 
   /* ---------- map ---------- */
@@ -218619,7 +219039,9 @@ var GuildmasterGame = (function () {
       'house dies with several heirs, choose wisely — the passed-over ' +
       'may found a cadet branch of their own. New trades await too: ' +
       'breweries, fisheries, mines, scriptoriums and jewelers.</p>' +
-      '<button type="button" class="gm-btn gm-danger" data-act="delete-save">Delete save &amp; start over</button>' +
+      '<button type="button" class="gm-bigbtn" data-act="saves-open">💾 Saves — save, load or delete</button>' +
+      '<p class="gm-note">Autosave plus five manual slots. The 💾 button ' +
+      'in the top bar opens the same sheet from anywhere.</p>' +
       '</div>';
     return html;
   }
@@ -219306,6 +219728,8 @@ var GuildmasterGame = (function () {
     return html;
   }
   function renderModal() {
+    if (modal.kind === 'saves') return renderSavesSheet();
+    if (modal.kind === 'save-confirm') return renderSaveConfirm();
     if (modal.kind === 'sabotage') return renderSabotageModal();
     if (modal.kind === 'alerts') {
       var list = state.alerts.slice(-30).reverse();
@@ -219370,14 +219794,6 @@ var GuildmasterGame = (function () {
         '<button type="button" class="gm-bigbtn" data-act="close-modal">Continue</button>' +
         '</div></div>';
     }
-    if (modal.kind === 'confirm-delete') {
-      return '<div class="gm-sheetwrap" data-act="close-modal"><div class="gm-sheet" data-stop="1">' +
-        '<h3>Delete save?</h3><p>House ' + esc(player().family) +
-        ' and everything it built will be gone forever.</p>' +
-        '<div class="gm-row"><button type="button" class="gm-btn" data-act="close-modal">Keep playing</button>' +
-        '<button type="button" class="gm-btn gm-danger" data-act="confirm-delete">Delete forever</button></div>' +
-        '</div></div>';
-    }
     if (modal.kind === 'confirm-sell') {
       var biz = state.businesses[modal.bizId];
       return '<div class="gm-sheetwrap" data-act="close-modal"><div class="gm-sheet" data-stop="1">' +
@@ -219397,7 +219813,9 @@ var GuildmasterGame = (function () {
       '<h3>🕯️ The line has ended</h3>' +
       '<p>House ' + esc(player().family) + ' is extinct. ' +
       'Generation ' + player().generation + ' was the last.</p>' +
-      '<button type="button" class="gm-bigbtn" data-act="confirm-delete">Found a new dynasty</button>' +
+      '<button type="button" class="gm-bigbtn" data-act="saves-open">💾 Load a saved dynasty</button>' +
+      '<button type="button" class="gm-bigbtn" data-act="new-dynasty">🌱 Found a new dynasty</button>' +
+      '<p class="gm-note">Your manual slots are kept either way.</p>' +
       '</div></div>';
   }
 
@@ -219442,6 +219860,58 @@ var GuildmasterGame = (function () {
     } catch (e) { /* UI actions never throw */ }
   }
 
+  /* ---------- save slot actions ---------- */
+  function doStart() {
+    syncCreationInputs();
+    var seed = (Date.now() % 2147483647) >>> 0;
+    var portraits = D.HERO_PORTRAITS[creation.gender];
+    var idx = Math.max(0, Math.min(portraits.length - 1,
+      creation.portraitIdx || 0));
+    state = E.newGame(seed, {
+      name: creation.name || 'Alex',
+      gender: creation.gender,
+      familyName: creation.family,
+      portrait: portraits[idx]
+    });
+    ensurePol();
+    screen = 'map'; townId = 'millbrook'; speed = 1;
+    modal = null; sheetBizId = null;
+    S.save(state);
+    if (A) A.fanfare();
+    render();
+  }
+  function doLoadSlot(n) {
+    var loaded = n === 0 ? S.load() : S.loadSlot(n);
+    if (!loaded) {
+      showToast('That save could not be loaded.');
+      modal = null;
+      render();
+      return;
+    }
+    var fromCreation = !state;
+    state = loaded;
+    ensurePol();
+    modal = null; sheetBizId = null;
+    screen = 'map'; townId = 'millbrook';
+    /* Loading from creation starts time; loading mid-game keeps
+       the player's current speed (paused stays paused). */
+    if (fromCreation) speed = 1;
+    /* Loaded dynasty becomes the autosave, so reopening the game
+       resumes it. The manual slot itself is left untouched. */
+    S.save(state);
+    lastAlertSeen = state.alerts.filter(function (a) {
+      return a.important && !a.read;
+    }).length;
+    showToast('💾 Loaded House ' + player().family + ' from ' +
+      slotLabel(n) + '.');
+    if (A) A.fanfare();
+    render();
+  }
+  function backToSaves(returnTo) {
+    modal = returnTo === 'saves' ? { kind: 'saves' } : null;
+    render();
+  }
+
   function handle(act, v, el, ev) {
     if (A && act !== 'speed') A.tap();
     /* Creation */
@@ -219455,19 +219925,113 @@ var GuildmasterGame = (function () {
     }
     if (act === 'start') {
       syncCreationInputs();
-      var seed = (Date.now() % 2147483647) >>> 0;
-      state = E.newGame(seed, {
-        name: creation.name || 'Alex',
-        gender: creation.gender,
-        familyName: creation.family,
-        portrait: D.HERO_PORTRAITS[creation.gender][creation.portraitIdx]
-      });
-      ensurePol();
-      screen = 'map'; townId = 'millbrook'; speed = 1;
-      S.save(state);
-      if (A) A.fanfare();
-      render();
+      /* Never silently overwrite an existing dynasty: founding
+         replaces the autosave, so ask first when one exists.
+         Manual slots are always kept. */
+      if (S.hasSave()) {
+        modal = { kind: 'save-confirm', action: 'found', slot: 0,
+          returnTo: null };
+        render(); return;
+      }
+      doStart();
       return;
+    }
+    /* Saves: reachable from creation (load/delete) and in game. */
+    if (act === 'saves-open') {
+      modal = { kind: 'saves' };
+      render(); return;
+    }
+    if (act === 'new-dynasty') {
+      /* Back to creation; autosave + slots untouched until the
+         player actually founds (which asks first). */
+      state = null; modal = null; sheetBizId = null; screen = 'map';
+      creation = { name: '', family: '', gender: 'Male', portraitIdx: 0 };
+      render(); return;
+    }
+    if (act === 'save-autosave') {
+      if (state) {
+        S.save(state);
+        showToast('💾 Autosaved House ' + player().family + '.');
+        render();
+      }
+      return;
+    }
+    if (act === 'save-slot') {
+      if (!state) return;
+      var saveN = parseInt(v, 10) || 0;
+      if (S.hasSlot(saveN)) {
+        modal = { kind: 'save-confirm', action: 'overwrite',
+          slot: saveN, returnTo: 'saves' };
+        render(); return;
+      }
+      S.saveSlot(saveN, state);
+      showToast('💾 Saved House ' + player().family + ' to ' +
+        slotLabel(saveN) + '.');
+      render(); return;
+    }
+    if (act === 'load-slot') {
+      var loadN = parseInt(v, 10) || 0;
+      /* Confirm whenever loading would replace something: the
+         dynasty in play, or (from creation) the autosave. */
+      if (state || (loadN !== 0 && S.hasSave())) {
+        modal = { kind: 'save-confirm', action: 'load', slot: loadN,
+          returnTo: state ? 'saves' : null };
+        render(); return;
+      }
+      doLoadSlot(loadN);
+      return;
+    }
+    if (act === 'delete-slot') {
+      modal = { kind: 'save-confirm', action: 'delete',
+        slot: parseInt(v, 10) || 0, returnTo: state ? 'saves' : null };
+      render(); return;
+    }
+    if (act === 'delete-all-saves') {
+      modal = { kind: 'save-confirm', action: 'delete-all', slot: 0,
+        returnTo: state ? 'saves' : null };
+      render(); return;
+    }
+    if (act === 'save-confirm-no') {
+      backToSaves(modal ? modal.returnTo : null);
+      return;
+    }
+    if (act === 'save-confirm-yes' && modal &&
+        modal.kind === 'save-confirm') {
+      var cAction = modal.action, cSlot = modal.slot,
+        cReturn = modal.returnTo;
+      if (cAction === 'found') { modal = null; doStart(); return; }
+      if (cAction === 'load') { doLoadSlot(cSlot); return; }
+      if (cAction === 'overwrite' && state) {
+        S.saveSlot(cSlot, state);
+        showToast('💾 Saved House ' + player().family + ' to ' +
+          slotLabel(cSlot) + '.');
+        backToSaves(cReturn); return;
+      }
+      if (cAction === 'delete') {
+        if (cSlot === 0) S.deleteSave(); else S.deleteSlot(cSlot);
+        showToast('🗑️ ' + slotLabel(cSlot) + ' deleted.' +
+          (cSlot === 0 && state
+            ? ' It will be re-created as you keep playing.' : ''));
+        backToSaves(cReturn); return;
+      }
+      if (cAction === 'delete-all') {
+        S.deleteAllSaves();
+        state = null; modal = null; sheetBizId = null; screen = 'map';
+        creation = { name: '', family: '', gender: 'Male', portraitIdx: 0 };
+        showToast('🗑️ All saves deleted.');
+        render(); return;
+      }
+      backToSaves(cReturn);
+      return;
+    }
+    if (act === 'close-modal') {
+      /* 350ms backdrop guard: the tap that opened a sheet/modal
+         must not cancel it via its trailing click. The ✕ and
+         in-sheet buttons always work. */
+      if (ev.target === el &&
+          String(el.className).indexOf('gm-sheetwrap') >= 0 &&
+          backdropGuarded()) return;
+      modal = null; render(); return;
     }
     if (!state) return;
 
@@ -219480,8 +220044,10 @@ var GuildmasterGame = (function () {
       lastAlertSeen = 0;
       render(); return;
     }
-    if (act === 'close-modal') { modal = null; render(); return; }
     if (act === 'close-sheet') {
+      if (ev.target === el &&
+          String(el.className).indexOf('gm-sheetwrap') >= 0 &&
+          backdropGuarded()) return;
       if (ev.target === el || el.className.indexOf('gm-x') >= 0) {
         sheetBizId = null; render();
       }
@@ -219745,6 +220311,9 @@ var GuildmasterGame = (function () {
       render(); return;
     }
     if (act === 'sab-close') {
+      if (ev.target === el &&
+          String(el.className).indexOf('gm-sheetwrap') >= 0 &&
+          backdropGuarded()) return;
       if (ev.target === el || el.className.indexOf('gm-x') >= 0) {
         modal = null; render();
       }
@@ -219986,14 +220555,6 @@ var GuildmasterGame = (function () {
       if (!fail(rr)) { if (A) A.fanfare(); afterAction(true); }
       return;
     }
-    if (act === 'delete-save') {
-      modal = { kind: 'confirm-delete' };
-      render(); return;
-    }
-    if (act === 'confirm-delete') {
-      deleteSave();
-      return;
-    }
   }
 
   function syncCreationInputs() {
@@ -220057,6 +220618,21 @@ var GuildmasterGame = (function () {
     mount.appendChild(root);
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
+    root.addEventListener('pointerdown', function () {
+      pointerDown = true;
+      pointerDownAt = Date.now();
+    });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      var releasePointer = function () {
+        pointerDown = false;
+        if (pendingTickRender) {
+          pendingTickRender = false;
+          render();
+        }
+      };
+      window.addEventListener('pointerup', releasePointer);
+      window.addEventListener('pointercancel', releasePointer);
+    }
     state = S.load();
     ensurePol();
     screen = 'map';
@@ -220074,7 +220650,9 @@ var GuildmasterGame = (function () {
     if (state && S) S.save(state);
   }
   function deleteSave() {
-    if (S) S.deleteSave();
+    /* Settings reinit: wipe the autosave AND every manual slot.
+       In-game deletion is per-slot via the Saves sheet. */
+    if (S) S.deleteAllSaves();
     state = null;
     modal = null;
     sheetBizId = null;
