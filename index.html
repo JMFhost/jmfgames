@@ -18960,7 +18960,10 @@ button.mr-setup-preview:focus-visible {
   margin: 0;
   background: rgba(255, 255, 255, 0.85);
   border-radius: 999px;
-  padding: 2px 12px;
+  /* 44px tap target at every height (Dec 12, 2026 room fix;
+     was 44px only in the >=740px tier). */
+  min-height: 44px;
+  padding: 8px 14px;
   border: none;
   font-family: inherit;
   color: inherit;
@@ -18968,8 +18971,8 @@ button.mr-setup-preview:focus-visible {
 }
 .tp-rename-btn {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: none;
   background: rgba(255, 255, 255, 0.85);
@@ -18982,9 +18985,8 @@ button.mr-setup-preview:focus-visible {
   /* Dec 12, 2026 polish: 44px tap target (was ~20px). The pet-select
      list scrolls (.tp-select-inner overflow-y auto), so the taller
      pill just lengthens the card — nothing clips at any viewport.
-     This is also the rename path that stays reachable on short
-     phones, where the room's name row is clipped (see the tall-tier
-     note at .tp-shot-btn below). */
+     The room name/rename row is 44px at every height too, since
+     the Dec 12 room fix (short-height grid at the end of file). */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -20006,7 +20008,7 @@ button.mr-setup-preview:focus-visible {
 .tp-health-sub span { font-weight: 700; }
 .tp-shot-btn {
   flex: 0 0 auto;
-  min-height: 34px;
+  min-height: 44px;
   border-radius: 10px;
   border: none;
   background: #dc2626;
@@ -20018,27 +20020,16 @@ button.mr-setup-preview:focus-visible {
 }
 .tp-shot-btn:disabled { opacity: 0.45; cursor: default; }
 
-/* Rename / Use-shot 44px targets (Dec 12, 2026 polish) — TALL TIER
-   ONLY. Measured on the control build: the room column is already
-   taller than the room on short phones (inner 372px vs room 320px
-   at 360x568 and 390x568; 432 vs 354 at 412x616), so the centered
-   column clips the name/rename row under the topbar and the
-   health/Use-shot row under the action bar — their centers hit the
-   topbar/actions, not the buttons. Growing the rows by 26px there
-   (name 28->44, shot 34->44) would need 78px (568) / 104px (616)
-   reclaimed to fit, which means shrinking the pet stage by ~half
-   or overlaying/scrolling the column — a redesign, not a polish
-   fix, so short screens keep the current sizes (compact-tier
-   precedent: the icon buttons' 38px tier above). At >=740px tall
-   the column fits with room to spare (inner 432+26=458 vs room
-   472 at 740px, 576 at 390x844), so the full 44px targets apply.
-   The pet-select card Rename pill is 44px at every height (that
-   list scrolls) and remains the short-phone rename path. */
-@media (min-height: 740px) {
-  .tp-pet-name { min-height: 44px; padding: 8px 14px; }
-  .tp-rename-btn { width: 44px; height: 44px; }
-  .tp-shot-btn { min-height: 44px; }
-}
+/* Rename / Use-shot 44px targets: base rules above, every height
+   (Dec 12, 2026 room fix). They used to apply only at >=740px tall
+   because the room column overflowed short phones (inner 372px vs
+   room 320px at 360x568; 432 vs 354 at 412x616) and clipped the
+   name/rename row under the topbar and the health/Use-shot row
+   under the action bar. The short-height room grid at the end of
+   this file reclaims the space (merged pill row, compact chrome,
+   flexing pet stage), so the full 44px targets fit everywhere.
+   >=740px rendering is unchanged: the old tier's values are now
+   simply the base values. */
 
 /* Quiz HP line: the risk is visible before answering. */
 .tp-quiz-hp {
@@ -21044,6 +21035,98 @@ button.mr-setup-preview:focus-visible {
   100% { transform: translateX(10px) translateY(4px) scale(0.97, 1) rotate(2deg); }
 }
 .tp-trade-pet.tp-trade-get .tp-trade-pet-img { animation: tp-sniff 1s ease-in-out infinite; }
+
+/* --- short-height room grid (Dec 12, 2026 — Jesse: "Fix the
+   Virtual Pet room") ---
+   Below 740px tall the stacked room column (name + stage pill +
+   mood + affection + stage + meters + health) is taller than the
+   room, and the centered column clipped the name/rename row under
+   the topbar and the health/Use-shot row under the action bar
+   (measured on the polish build: inner 372px vs room 320px at
+   360x568, 432 vs 354 at 412x616; button centers hit the
+   topbar/actions, not the buttons). This tier reclaims the space
+   without touching >=740px:
+   - the column becomes a grid filling the room; the stage pill
+     shares a row with the affection pill (mood keeps a full-width
+     row — its longest line is 38 chars and must not truncate);
+   - the pet stage is the flexible row: it takes whatever height
+     is left (capped at the tall tier's 200px) and the pet scales
+     to it, so the stage is as large as the phone honestly allows
+     (~112px at 360x568, full 150px pet from ~616px tall up);
+   - topbar/action/meters/health chrome compacts a few px each.
+   Name/rename/Use-shot are 44px base rules now, so they are 44px
+   here too. Wander bounds already measure the live stage area and
+   pet size (_wanderBounds), so a shorter stage just bounds the
+   wander tighter — no JS change. */
+@media (max-height: 739px) {
+  .tp-topbar { padding-top: 2px; padding-bottom: 2px; }
+  .tp-room { padding: 2px 10px; }
+  .tp-room-inner {
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    /* cqw below = % of the inner column width, so the span rows
+       can size to the column even though the auto tracks are
+       sized by the pill row. */
+    container-type: inline-size;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    justify-content: center;
+    align-content: center;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+  .tp-pet-name-row { grid-row: 1; grid-column: 1 / -1; margin: 0; }
+  .tp-mood {
+    grid-row: 2; grid-column: 1 / -1; justify-self: center;
+    margin: 0; padding: 1px 10px; min-height: 18px;
+  }
+  .tp-pet-stage {
+    grid-row: 3; grid-column: 1; justify-self: end;
+    margin: 0; padding: 1px 8px; white-space: nowrap;
+  }
+  .tp-affection {
+    grid-row: 3; grid-column: 2; justify-self: start;
+    margin: 0; padding: 1px 8px; white-space: nowrap;
+  }
+  .tp-aff-bar { width: 48px; }
+  .tp-pet-stage-area {
+    grid-row: 4; grid-column: 1 / -1; justify-self: center;
+    align-self: center;
+    width: min(300px, calc(100vw - 20px));
+    width: min(300px, 100cqw);
+    height: 100%;
+    max-height: 200px;
+    min-height: 0;
+    margin: 0;
+  }
+  /* Pet scales to the stage: mover is as tall as the stage (capped
+     at the tall tier's 150px pet), img/fallback fill the mover.
+     The ground shadow stays glued under the pet at any height. */
+  .tp-pet-mover { height: min(150px, 100%); max-width: 100%; }
+  .tp-pet-img { width: auto; height: 100%; max-width: 100%; }
+  .tp-pet-fallback {
+    width: auto; height: 100%; aspect-ratio: 1; max-width: 100%;
+  }
+  .tp-meters {
+    grid-row: 5; grid-column: 1 / -1; justify-self: center;
+    width: min(340px, calc(100vw - 20px));
+    width: min(340px, 100cqw);
+    margin: 0; padding: 5px 10px; gap: 2px 12px;
+  }
+  .tp-meter { line-height: 1.2; }
+  .tp-health {
+    grid-row: 6; grid-column: 1 / -1; justify-self: center;
+    width: min(340px, calc(100vw - 20px));
+    width: min(340px, 100cqw);
+    margin: 0; padding: 5px 10px;
+  }
+  .tp-health-row { line-height: 1.2; }
+  .tp-health-sub { margin-top: 4px; }
+  .tp-actions { padding-top: 4px; gap: 6px; }
+  .tp-btn { min-height: 44px; }
+}
 </style>
 <style>
 /* source: pp-game.css */
