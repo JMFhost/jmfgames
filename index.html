@@ -25032,11 +25032,12 @@ button.mr-setup-preview:focus-visible {
 }
 .gm-pin-dot { display: block; font-size: 15px; line-height: 1; }
 .gm-pin-name { font-weight: bold; }
-.gm-pin-count, .gm-pin-event, .gm-pin-office {
+.gm-pin-count, .gm-pin-event, .gm-pin-office, .gm-pin-mayor {
   display: block; font-size: 10.5px; color: #ffd94d;
 }
 .gm-pin-event { color: #ff8a7a; }
 .gm-pin-office { color: #ffe9b0; font-weight: bold; }
+.gm-pin-mayor { color: #ffd94d; font-weight: bold; }
 
 /* ---------- town ---------- */
 .gm-townhead { position: relative; margin: 0 0 8px; }
@@ -25060,12 +25061,19 @@ button.mr-setup-preview:focus-visible {
 .gm-shopinfo { flex: 1; display: flex; flex-direction: column; font-size: 13px; }
 .gm-shopinfo b { font-size: 15px; }
 .gm-shopinfo span { color: #c9a86a; }
-.gm-market { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
-.gm-mrow {
-  display: flex; align-items: center; gap: 6px; font-size: 13.5px;
-  padding: 3px 0;
+.gm-market {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  overflow-x: auto;
 }
-.gm-mrow span:first-child { flex: 1; }
+.gm-mrow {
+  display: flex; align-items: center; gap: 5px; font-size: 13px;
+  padding: 3px 0; min-width: 0; white-space: nowrap;
+}
+.gm-mrow span:first-child {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.gm-shopinfo { min-width: 0; }
+.gm-buybtn { flex: 0 0 auto; white-space: nowrap; }
 
 /* ---------- business rows + sheet ---------- */
 .gm-bizrow {
@@ -25166,6 +25174,30 @@ button.mr-setup-preview:focus-visible {
 .gm-office-badge { color: #ffd94d !important; font-weight: bold; }
 .gm-jailed-badge { color: #ff8a7a !important; font-weight: bold; }
 
+/* ---------- phase 3: mayor, region, alliances, education ---------- */
+.gm-mayor-card { border-color: #d8ab4e; }
+.gm-mayor-mine { color: #ffe9b0; }
+.gm-mayor-badge { color: #ffd94d !important; font-weight: bold; }
+.gm-arms-badge { color: #ffb37a !important; font-weight: bold; }
+.gm-edu-badge { color: #9fd8ff !important; font-weight: bold; }
+.gm-ally-badge { color: #ffb7d5; font-weight: bold; }
+.gm-title-name { color: #ffd94d; }
+.gm-proposal-card, .gm-succession-card { border-color: #d8ab4e; }
+.gm-marry {
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px dashed rgba(216, 171, 78, 0.5);
+}
+.gm-edu {
+  display: flex; flex-direction: column; gap: 5px; margin-top: 6px;
+  padding: 8px; border: 1px dashed rgba(169, 124, 47, 0.65);
+  border-radius: 10px; background: rgba(36, 23, 8, 0.45);
+}
+.gm-edu small { color: #c9a86a; font-size: 12px; line-height: 1.4; }
+.gm-edu .gm-row { margin: 2px 0; }
+.gm-select-small { padding: 8px; font-size: 14px; }
+.gm-personinfo { min-width: 0; }
+.gm-chip { max-width: 100%; overflow-wrap: break-word; }
+
 /* ---------- splash theme ---------- */
 .ph-splash--guildmaster {
   background: linear-gradient(175deg, #4a2f10 0%, #2b1a08 50%, #140c04 100%);
@@ -25187,9 +25219,17 @@ button.mr-setup-preview:focus-visible {
   .gm-gold { font-size: 13.5px; }
   .gm-rank { display: none; }
 }
+@media (max-width: 380px) {
+  /* 16 goods stay two compact columns instead of one long list. */
+  .gm-market { gap: 3px 8px; }
+  .gm-mrow { font-size: 12px; gap: 4px; }
+  .gm-shoprow { gap: 6px; }
+  .gm-buybtn { padding: 8px 9px; font-size: 13px; }
+}
 @media (max-width: 360px) {
-  .gm-market { grid-template-columns: 1fr; }
   .gm-speedbtn { width: 29px; }
+  .gm-chip { padding: 7px 10px; font-size: 12.5px; }
+  .gm-card { padding: 9px 10px; }
 }
 </style>
 </head>
@@ -41254,7 +41294,11 @@ var BZSettings = (function () {
       'everything. Rival houses trade under the same prices and costs ' +
       'as you; the dynasty ends only if your family dies out. ' +
       'Win town offices, set taxes, feud with rival houses, and ' +
-      'fulfill town contracts.'));
+      'fulfill town contracts. ' +
+      'Rise further still: challenge the Crown for Mayor of Crownspire, ' +
+      'educate your children, marry into rival houses to seal alliances, ' +
+      'bid at estate auctions, and build regional influence toward ' +
+      'titles like Trade Prince and Lord Paramount.'));
     body.appendChild(_el('p', 'bz-about-text',
       'The green chart icon on the home screen opens the companion ' +
       'investing simulation in this same tab.'));
@@ -212070,7 +212114,7 @@ if (typeof window !== 'undefined') {
 var GMData = (function () {
   'use strict';
 
-  var VERSION = 2;
+  var VERSION = 3;
   var SAVE_KEY = 'jmf-phone-guildmaster-save-v1';
   var ASSET_DIR = 'assets/guildmaster/';
 
@@ -212094,7 +212138,11 @@ var GMData = (function () {
     herbs:    { name: 'Herbs',    base: 9,   icon: '🌿', perish: 0.006 },
     potions:  { name: 'Potions',  base: 50,  icon: '🧪', perish: 0.002 },
     meals:    { name: 'Meals',    base: 18,  icon: '🍲', perish: 0.05 },
-    luxury:   { name: 'Luxury',   base: 110, icon: '💎', perish: 0 }
+    luxury:   { name: 'Luxury',   base: 110, icon: '💎', perish: 0 },
+    ale:      { name: 'Ale',      base: 16,  icon: '🍺', perish: 0.01 },
+    fish:     { name: 'Fish',     base: 8,   icon: '🐟', perish: 0.03 },
+    books:    { name: 'Books',    base: 65,  icon: '📚', perish: 0 },
+    jewels:   { name: 'Jewels',   base: 300, icon: '👑', perish: 0 }
   };
   var GOOD_IDS = Object.keys(GOODS);
 
@@ -212110,30 +212158,30 @@ var GMData = (function () {
     millbrook: {
       name: 'Millbrook', tag: 'Farm & market town', map: 'map-millbrook.webp',
       propertyRank: 0, priceLevel: 0.9,
-      supply: { grain: 14, bread: 8.76, tools: 1.46, furniture: 1.09, garments: 1.46, potions: 1.09, meals: 4.38, cloth: 2, wood: 7.5, iron: 0.5, herbs: 4.5, luxury: 0.1 },
-      demand: { grain: 10, bread: 16, tools: 3, furniture: 2, garments: 3, potions: 2, meals: 8, cloth: 4, wood: 5, iron: 1, herbs: 3, luxury: 0.2 },
-      priceMult: { grain: 0.7, herbs: 0.75, wood: 0.85, luxury: 1.3, tools: 1.1 }
+      supply: { grain: 14, bread: 8.76, tools: 1.46, furniture: 1.09, garments: 1.46, potions: 1.09, meals: 4.38, cloth: 2, wood: 7.5, iron: 0.5, herbs: 4.5, luxury: 0.1, ale: 3.3, fish: 0.6, books: 0.25, jewels: 0.05 },
+      demand: { grain: 10, bread: 16, tools: 3, furniture: 2, garments: 3, potions: 2, meals: 8, cloth: 4, wood: 5, iron: 1, herbs: 3, luxury: 0.2, ale: 6, fish: 3, books: 0.5, jewels: 0.15 },
+      priceMult: { grain: 0.7, herbs: 0.75, wood: 0.85, luxury: 1.3, tools: 1.1, ale: 0.9, fish: 1.15 }
     },
     ironhold: {
       name: 'Ironhold', tag: 'Mining & forge town', map: 'map-ironhold.webp',
       propertyRank: 1, priceLevel: 1.0,
-      supply: { grain: 6, bread: 7.67, iron: 12, tools: 3.65, furniture: 1.46, garments: 2.19, potions: 1.46, meals: 5.11, cloth: 2, wood: 9, herbs: 1, luxury: 0.2 },
-      demand: { grain: 12, bread: 14, iron: 8, tools: 6, furniture: 3, garments: 4, potions: 3, meals: 9, cloth: 4, wood: 7, herbs: 2, luxury: 0.4 },
-      priceMult: { iron: 0.65, tools: 0.9, grain: 1.25, bread: 1.15, luxury: 1.25 }
+      supply: { grain: 6, bread: 7.67, iron: 12, tools: 3.65, furniture: 1.46, garments: 2.19, potions: 1.46, meals: 5.11, cloth: 2, wood: 9, herbs: 1, luxury: 0.2, ale: 4.4, fish: 0.5, books: 0.3, jewels: 0.08 },
+      demand: { grain: 12, bread: 14, iron: 8, tools: 6, furniture: 3, garments: 4, potions: 3, meals: 9, cloth: 4, wood: 7, herbs: 2, luxury: 0.4, ale: 8, fish: 3, books: 0.6, jewels: 0.2 },
+      priceMult: { iron: 0.65, tools: 0.9, grain: 1.25, bread: 1.15, luxury: 1.25, ale: 0.95, fish: 1.2 }
     },
     saltmere: {
       name: 'Saltmere', tag: 'Port of imports', map: 'map-saltmere.webp',
       propertyRank: 1, priceLevel: 1.05,
-      supply: { grain: 6.5, bread: 8.03, iron: 2, tools: 2.55, furniture: 2.19, garments: 3.65, potions: 2.19, meals: 6.57, cloth: 9, wood: 3, herbs: 3, luxury: 4 },
-      demand: { grain: 13, bread: 15, iron: 4, tools: 5, furniture: 4, garments: 6, potions: 4, meals: 12, cloth: 6, wood: 6, herbs: 4, luxury: 2.5 },
-      priceMult: { luxury: 0.7, cloth: 0.75, grain: 1.2, iron: 1.15 }
+      supply: { grain: 6.5, bread: 8.03, iron: 2, tools: 2.55, furniture: 2.19, garments: 3.65, potions: 2.19, meals: 6.57, cloth: 9, wood: 3, herbs: 3, luxury: 4, ale: 3.85, fish: 14, books: 0.5, jewels: 0.35 },
+      demand: { grain: 13, bread: 15, iron: 4, tools: 5, furniture: 4, garments: 6, potions: 4, meals: 12, cloth: 6, wood: 6, herbs: 4, luxury: 2.5, ale: 7, fish: 10, books: 1, jewels: 0.6 },
+      priceMult: { luxury: 0.7, cloth: 0.75, grain: 1.2, iron: 1.15, fish: 0.7, jewels: 0.9, ale: 1.05 }
     },
     crownspire: {
       name: 'Crownspire', tag: 'The capital', map: 'map-crownspire.webp',
       propertyRank: 2, priceLevel: 1.2,
-      supply: { grain: 8, bread: 12.41, iron: 4.5, tools: 4.38, furniture: 4.01, garments: 6.57, potions: 3.65, meals: 8.03, cloth: 6, wood: 5.5, herbs: 4, luxury: 3 },
-      demand: { grain: 18, bread: 24, iron: 7, tools: 9, furniture: 8, garments: 12, potions: 7, meals: 16, cloth: 9, wood: 8, herbs: 6, luxury: 7 },
-      priceMult: { grain: 1.45, bread: 1.35, luxury: 1.5, garments: 1.3, furniture: 1.25, potions: 1.2, meals: 1.25 }
+      supply: { grain: 8, bread: 12.41, iron: 4.5, tools: 4.38, furniture: 4.01, garments: 6.57, potions: 3.65, meals: 8.03, cloth: 6, wood: 5.5, herbs: 4, luxury: 3, ale: 5.5, fish: 1.2, books: 1.65, jewels: 0.66 },
+      demand: { grain: 18, bread: 24, iron: 7, tools: 9, furniture: 8, garments: 12, potions: 7, meals: 16, cloth: 9, wood: 8, herbs: 6, luxury: 7, ale: 10, fish: 5, books: 3, jewels: 1.2 },
+      priceMult: { grain: 1.45, bread: 1.35, luxury: 1.5, garments: 1.3, furniture: 1.25, potions: 1.2, meals: 1.25, ale: 1.2, fish: 1.3, books: 1.25, jewels: 1.35 }
     }
   };
   var TOWN_IDS = Object.keys(TOWNS);
@@ -212163,7 +212211,12 @@ var GMData = (function () {
     tailor:    { name: 'Tailor',     icon: '✂️', input: 'cloth', output: 'garments', craft: 0.3, inputPer: 2, buy: 1300, maxWorkers: [3, 5, 8] },
     apothecary:{ name: 'Apothecary', icon: '⚗️', input: 'herbs', output: 'potions',  craft: 0.34, inputPer: 2, buy: 1400, maxWorkers: [3, 5, 8] },
     inn:       { name: 'Inn',        icon: '🍺', input: 'grain', output: 'meals',    craft: 1.1, inputPer: 2, buy: 2000, maxWorkers: [4, 6, 10] },
-    merchant:  { name: 'Merchant House', icon: '⚖️', input: null, output: null,     craft: 0,   inputPer: 0, buy: 2600, maxWorkers: [1, 2, 3] }
+    merchant:  { name: 'Merchant House', icon: '⚖️', input: null, output: null,     craft: 0,   inputPer: 0, buy: 2600, maxWorkers: [1, 2, 3] },
+    brewery:   { name: 'Brewery',    icon: '🍻', input: 'grain',  output: 'ale',    craft: 0.85, inputPer: 2, buy: 1100, maxWorkers: [3, 5, 8] },
+    fishery:   { name: 'Fishery',    icon: '🎣', input: null,     output: 'fish',   craft: 2.2,  inputPer: 0, buy: 800,  maxWorkers: [3, 5, 8] },
+    mine:      { name: 'Mine',       icon: '⛏️', input: null,     output: 'iron',   craft: 1.2,  inputPer: 0, buy: 2200, maxWorkers: [4, 6, 10] },
+    scriptorium:{ name: 'Scriptorium', icon: '📜', input: 'cloth', output: 'books',  craft: 0.28, inputPer: 2, buy: 2400, maxWorkers: [2, 4, 6] },
+    jeweler:   { name: 'Jeweler',    icon: '💍', input: 'luxury', output: 'jewels', craft: 0.12, inputPer: 2, buy: 4000, maxWorkers: [2, 3, 5] }
   };
   var BUSINESS_IDS = Object.keys(BUSINESSES);
 
@@ -212171,10 +212224,10 @@ var GMData = (function () {
      offers what fits it; the player can still only buy where rank /
      reputation allows). */
   var TOWN_BUSINESSES = {
-    millbrook:  ['farm', 'bakery', 'inn', 'carpenter', 'apothecary'],
-    ironhold:   ['smithy', 'carpenter', 'inn', 'bakery', 'merchant'],
-    saltmere:   ['merchant', 'tailor', 'inn', 'apothecary', 'bakery'],
-    crownspire: ['merchant', 'tailor', 'apothecary', 'inn', 'smithy', 'carpenter']
+    millbrook:  ['farm', 'bakery', 'inn', 'carpenter', 'apothecary', 'brewery'],
+    ironhold:   ['smithy', 'carpenter', 'inn', 'bakery', 'merchant', 'brewery', 'mine'],
+    saltmere:   ['merchant', 'tailor', 'inn', 'apothecary', 'bakery', 'fishery', 'jeweler'],
+    crownspire: ['merchant', 'tailor', 'apothecary', 'inn', 'smithy', 'carpenter', 'brewery', 'scriptorium', 'jeweler']
   };
 
   var RANKS = [
@@ -212225,6 +212278,11 @@ var GMData = (function () {
                 fx: { luxury: { demand: 1.8 }, garments: { demand: 1.5 },
                       meals: { demand: 1.4 } },
                 text: 'The royal court visits {town}; luxury, garments and fine meals are in demand.' },
+    /* Phase 3: regional shortage hits every town at once; weight
+       keeps it rare in the random pool. */
+    shortage: { name: 'Regional Shortage', days: 45, towns: TOWN_IDS, weight: 0.4,
+                fx: { grain: { supply: 0.5 }, bread: { demand: 1.25 } },
+                text: 'A regional shortage grips {town}; grain is scarce and bread is dear.' },
     /* Phase 2: tax revolt is pushed directly by the politics tick
        when a collector squeezes too hard — never in the random pool
        (random: false keeps tickEvents from picking it). */
@@ -212389,6 +212447,33 @@ var GMData = (function () {
     sellAbsorbMult: 1.3    /* daily market absorption = demand * this */
   };
 
+  /* Phase 3 regional titles, checked in order (highest wins). */
+  var TITLES = [
+    { id: 'regional-power', name: 'Regional Power', femaleName: 'Regional Power', influence: 40 },
+    { id: 'trade-prince', name: 'Trade Prince', femaleName: 'Trade Princess', influence: 90 },
+    { id: 'paramount', name: 'Lord Paramount', femaleName: 'Lady Paramount', influence: 150 }
+  ];
+
+  /* Phase 3 constants: mayoralty, regional events, dynasty depth,
+     auctions. Same costs/odds for player and rivals. */
+  var PHASE3 = {
+    mayorTermDays: 1440, mayorCampaignDays: 90, mayorFirstElectionDay: 1440,
+    mayorMinSpend: 50, mayorSalaryDaily: 12, mayorLevyRate: 0.01,
+    regionalTaxMin: 0.8, regionalTaxMax: 1.25, regionalTaxCooldownDays: 180,
+    festivalCost: 800, festivalCooldownDays: 360,
+    pardonCost: 300, pardonCooldownDays: 180,
+    charterCost: 500, charterCooldownDays: 180,
+    banditDays: 60, banditCheckDays: 30, banditChance: 30 / 900,
+    banditRiskMult: 1.8, bountyNeeded: 1200,
+    summonsEveryDays: 720, summonsCost: 500, summonsWindowDays: 60,
+    educationCost: 250, educationDays: 720,
+    allianceDays: 1800, allianceCooldownDays: 360, allianceMaxDowry: 2000,
+    proposalWindowDays: 90, successionWindowDays: 90,
+    dynastyCap: 8, rivalExpansionCap: 8,
+    auctionDays: 30, auctionReserveFrac: 0.45, auctionSalvageFrac: 0.3,
+    immigrantGold: 1800, immigrantRiseEveryDays: 720
+  };
+
   var MILESTONES = [
     { id: 'first-business', name: 'First Business', text: 'Own your first business' },
     { id: 'married', name: 'Wedding Bells', text: 'Marry and start a family' },
@@ -212405,7 +212490,15 @@ var GMData = (function () {
     { id: 'first-office', name: 'First Office', text: 'Win any town office' },
     { id: 'high-office', name: 'High Office', text: 'Hold a tier-2 office' },
     { id: 'town-power', name: 'Town Power', text: 'Hold 3 offices at once' },
-    { id: 'contractor', name: 'Contractor', text: 'Complete 5 town contracts' }
+    { id: 'contractor', name: 'Contractor', text: 'Complete 5 town contracts' },
+    { id: 'regional-power', name: 'Regional Power', text: 'Reach 40 regional influence' },
+    { id: 'trade-prince', name: 'Trade Prince', text: 'Earn the Trade Prince/Princess title' },
+    { id: 'paramount', name: 'Paramount', text: 'Earn the Lord/Lady Paramount title' },
+    { id: 'mayor', name: 'Mayor of Crownspire', text: 'Win the mayoralty' },
+    { id: 'mayor-terms', name: 'Defended the Seat', text: 'Win the mayoralty twice' },
+    { id: 'empire-10', name: 'Business Empire', text: 'Own 10 businesses at once' },
+    { id: 'gen-7', name: 'Seven Generations', text: 'Your dynasty reaches its seventh generation' },
+    { id: 'alliance', name: 'Sealed by Marriage', text: 'Form an alliance marriage' }
   ];
 
   return {
@@ -212422,7 +212515,8 @@ var GMData = (function () {
     FAMILY_NAMES: FAMILY_NAMES, RIVALS: RIVALS,
     HERO_PORTRAITS: HERO_PORTRAITS, SUITOR_PORTRAITS: SUITOR_PORTRAITS,
     ECON: ECON, MILESTONES: MILESTONES,
-    OFFICES: OFFICES, OFFICE_IDS: OFFICE_IDS, POLITICS: POLITICS
+    OFFICES: OFFICES, OFFICE_IDS: OFFICE_IDS, POLITICS: POLITICS,
+    TITLES: TITLES, PHASE3: PHASE3
   };
 })();
 
@@ -212528,6 +212622,11 @@ var GMEngine = (function () {
       officeTown: null,      /* town of office held (phase 2) */
       officeId: null,        /* office held, one per person (phase 2) */
       pregnantUntil: 0,      /* day number, 0 = not pregnant */
+      education: null,       /* {track, bizType, untilDay} (phase 3) */
+      arms: false,           /* arms training (phase 3) */
+      ambition: null,        /* wealth|office|family|trade (phase 3) */
+      ambitionDay: 0,
+      ambitionDone: false,
       courtship: 0,          /* suitor affection toward player head */
       dowry: opts.dowry || 0
     };
@@ -212618,10 +212717,19 @@ var GMEngine = (function () {
       price *= isBuy ? 0.96 : 1.04;
     }
     /* Guild Elder: the holder's dynasty trades 4% better both ways
-       in that town (stacks with shrewd, same for rivals). */
+       in that town (stacks with shrewd, same for rivals). Phase 3:
+       Trade Prince/Princess title adds 2% everywhere; the combined
+       elder+title bonus is capped at 6%. */
+    var tradeBonus = 0;
     if (dynasty && dynastyHoldsOffice(state, dynasty.id, townId, 'guildElder')) {
-      var bonus = data().POLITICS.elderTradeBonus;
-      price *= isBuy ? (1 - bonus) : (1 + bonus);
+      tradeBonus += data().POLITICS.elderTradeBonus;
+    }
+    if (dynasty && !dynasty.extinct && influenceScore(state, dynasty) >= 90) {
+      tradeBonus += 0.02;
+    }
+    if (tradeBonus > 0) {
+      tradeBonus = Math.min(tradeBonus, 0.06);
+      price *= isBuy ? (1 - tradeBonus) : (1 + tradeBonus);
     }
     return round2(price);
   }
@@ -212774,7 +212882,7 @@ var GMEngine = (function () {
     var d = data();
     var def = businessDef(biz.type);
     var dynasty = state.dynasties[biz.ownerId];
-    if (!dynasty) return;
+    if (!dynasty || dynasty.extinct || biz.frozen) return;
     var isPlayer = dynasty.id === state.playerDynastyId;
     var profit = 0;
 
@@ -212826,7 +212934,7 @@ var GMEngine = (function () {
       d.ECON.taxRateDaily * (1 + dynasty.rank * 0.7);
     var pol = politicsTown(state, biz.town);
     if (pol) {
-      tax *= pol.taxRate;
+      tax *= pol.taxRate * ((state.mayor && state.mayor.regionalTaxMult) || 1);
       if (dynastyHoldsOffice(state, dynasty.id, biz.town, 'inspector')) {
         tax *= 1 - d.POLITICS.inspectorTaxCut;
       }
@@ -212967,6 +213075,11 @@ var GMEngine = (function () {
   /* ---------- caravans ---------- */
   function tickCaravans(state) {
     var d = data();
+    /* Extinct owners' caravans are removed (phase 3 liquidation). */
+    state.caravans = state.caravans.filter(function (cv) {
+      var owner = state.dynasties[cv.ownerId];
+      return owner && !owner.extinct;
+    });
     var done = [];
     state.caravans.forEach(function (cv) {
       if (cv.ownerId !== state.playerDynastyId && !state.dynasties[cv.ownerId]) return;
@@ -213048,6 +213161,13 @@ var GMEngine = (function () {
         dynastyHoldsOffice(state, cv.ownerId, cv.to, 'guardCaptain')) {
       risk *= d.POLITICS.captainCaravanRiskMult;
     }
+    /* Phase 3: bandit confederation, regional-title safe roads,
+       alliance safe passage. Same for every dynasty. */
+    if (state.regional && state.regional.banditUntil > state.day) {
+      risk *= d.PHASE3.banditRiskMult;
+    }
+    if (dynasty && influenceScore(state, dynasty) >= 40) risk *= 0.85;
+    if (hasAlliance(state, cv.ownerId)) risk *= 0.9;
     cv.robbed = chance(state, risk);
     return { ok: true, loaded: loaded, cost: cost, risk: risk };
   }
@@ -213061,7 +213181,14 @@ var GMEngine = (function () {
     var kinds = Object.keys(d.EVENTS).filter(function (k) {
       return d.EVENTS[k].random !== false;
     });
-    var kind = pick(state, kinds);
+    /* Weighted pick (phase 3 shortage is rare: weight 0.4). */
+    var totalWeight = 0;
+    kinds.forEach(function (k) { totalWeight += d.EVENTS[k].weight || 1; });
+    var rollW = rand(state) * totalWeight, kind = kinds[0];
+    for (var wi = 0; wi < kinds.length; wi++) {
+      rollW -= d.EVENTS[kinds[wi]].weight || 1;
+      if (rollW <= 0) { kind = kinds[wi]; break; }
+    }
     var def = d.EVENTS[kind];
     var townId = pick(state, def.towns);
     var already = state.events.some(function (ev) { return ev.kind === kind && ev.town === townId; });
@@ -213131,6 +213258,17 @@ var GMEngine = (function () {
       person.officeId = null;
       person.officeTown = null;
     }
+    /* Mayor death vacates the seat; the Crown caretakes until the
+       next election (phase 3). */
+    if (state.mayor && state.mayor.holderId === person.id) {
+      var mayorDyn = state.dynasties[state.mayor.dynastyId];
+      state.mayor.holderId = null;
+      state.mayor.dynastyId = null;
+      state.mayor.termEnd = 0;
+      alert(state, 'mayor',
+        'The Mayor of Crownspire has died; the Crown caretakes the seat until the next election.', true);
+      if (mayorDyn) { /* powers off via holder check */ }
+    }
     var dynasty = state.dynasties[person.dynastyId];
     var isPlayerDynasty = person.dynastyId === state.playerDynastyId;
     if (isPlayerDynasty) {
@@ -213151,6 +213289,8 @@ var GMEngine = (function () {
         state.gameOver = true;
         alert(state, 'gameover',
           'The ' + dynasty.family + ' line has ended. Your dynasty is extinct.', true);
+      } else {
+        liquidateDynasty(state, dynasty);
       }
       return;
     }
@@ -213181,6 +213321,35 @@ var GMEngine = (function () {
         ', inheriting all businesses, wealth and rank.', true);
       state.pendingCeremony = { kind: 'succession', personId: heir.id };
     }
+    /* Phase 3 inheritance dispute: 2+ adult candidates among
+       [adult children..., spouse] and a rich estate. The player
+       confirms (or lets it expire); rivals auto-resolve. */
+    if (oldHead && netWorth(state, dynasty) > 5000) {
+      var cands = byAgeDesc.filter(function (pp) {
+        return oldHead.childIds.indexOf(pp.id) >= 0 && isAdult(pp);
+      });
+      var spouseP = oldHead.spouseId ? state.people[oldHead.spouseId] : null;
+      if (spouseP && spouseP.alive && isAdult(spouseP) &&
+          cands.indexOf(spouseP) < 0) cands.push(spouseP);
+      if (cands.length >= 2 && cands.indexOf(heir) >= 0) {
+        if (dynasty.id === state.playerDynastyId) {
+          ensurePhase3(state);
+          state.pendingSuccession = {
+            candidates: cands.slice(0, 3).map(function (pp) { return pp.id; }),
+            chosenId: heir.id,
+            expiresDay: state.day + data().PHASE3.successionWindowDays
+          };
+          alert(state, 'succession',
+            'The succession of House ' + dynasty.family + ' is disputed. Confirm your heir within ' +
+            data().PHASE3.successionWindowDays + ' days, or ' + heir.name + ' leads by default.', true);
+        } else {
+          cands.forEach(function (pp) {
+            if (pp.id === heir.id) return;
+            if (chance(state, 0.25)) cadetOrLeave(state, dynasty, pp, 0.08);
+          });
+        }
+      }
+    }
   }
 
   function tickPeople(state) {
@@ -213189,6 +213358,7 @@ var GMEngine = (function () {
       var p = state.people[id];
       if (!p.alive) return;
       p.ageDays += 1;
+      if (!p.ambition && ageYears(p) === 16 && p.dynastyId) assignAmbition(state, p);
       /* Birth. */
       if (p.pregnantUntil && state.day >= p.pregnantUntil) {
         p.pregnantUntil = 0;
@@ -213233,6 +213403,7 @@ var GMEngine = (function () {
         killPerson(state, p, plague ? 'the plague' : (ageYears(p) > 55 ? 'old age' : 'illness'));
       }
     });
+    completeEducations(state);
     /* Household upkeep for the player + rivals alike. */
     Object.keys(state.dynasties).forEach(function (id) {
       var dynasty = state.dynasties[id];
@@ -213278,7 +213449,8 @@ var GMEngine = (function () {
     /* Keep businesses staffed and ordered. */
     mine.forEach(function (biz) {
       var def = businessDef(biz.type);
-      if (biz.type !== 'merchant' && biz.workers < maxWorkers(biz) && dynasty.gold > 200) biz.workers += 1;
+      if (biz.type !== 'merchant' && biz.workers < maxWorkers(biz) && dynasty.gold > 200 &&
+          (biz.workers < 3 || biz.profitTotal > 0)) biz.workers += 1;
       if (!biz.orders.enabled) {
         biz.orders.enabled = true;
         if (def.input) {
@@ -213303,7 +213475,11 @@ var GMEngine = (function () {
     /* Expand when rich: buy another business, prefer home town,
        sometimes a new town (same rank gates as the player). */
     var wageBill = mine.reduce(function (sum, b) { return sum + b.workers * b.wage; }, 0);
-    if (dynasty.gold > 2600 + wageBill * 60 && mine.length < 6 && chance(state, 0.28)) {
+    var expansionReady = mine.length === 0
+      ? dynasty.gold > 700
+      : dynasty.gold > 2600 + wageBill * 60;
+    if (expansionReady && mine.length < data().PHASE3.rivalExpansionCap &&
+        chance(state, mine.length === 0 ? 0.6 : 0.28)) {
       var townId = chance(state, 0.65) ? dynasty.homeTown : pick(state, d.TOWN_IDS);
       if (canBuyProperty(state, dynasty, townId)) {
         var types = d.TOWN_BUSINESSES[townId].filter(function (t) {
@@ -213347,7 +213523,8 @@ var GMEngine = (function () {
 
     /* Rank up when able. */
     var next = d.RANKS[dynasty.rank + 1];
-    if (next && dynasty.gold > next.cost * 1.6 && dynasty.reputation >= next.rep) {
+    var rankGoldNeed = dynasty.rank + 1 >= 3 ? 90000 : next && next.cost * 1.6;
+    if (next && dynasty.gold > rankGoldNeed && dynasty.reputation >= next.rep) {
       dynasty.gold = round2(dynasty.gold - next.cost);
       dynasty.rank += 1;
     }
@@ -213405,6 +213582,7 @@ var GMEngine = (function () {
   }
 
   function canBuyProperty(state, dynasty, townId) {
+    if (dynasty && isMayorDynasty(state, dynasty.id)) return true;
     var town = data().TOWNS[townId];
     if (dynasty.rank >= town.propertyRank) return true;
     /* Local reputation substitutes: 25 rep per missing rank. */
@@ -213442,6 +213620,8 @@ var GMEngine = (function () {
     }
     if (held.length >= 3) checkMilestone(state, 'town-power');
     if (state.stats && state.stats.contractsDone >= 5) checkMilestone(state, 'contractor');
+    if (mine.length >= 10) checkMilestone(state, 'empire-10');
+    if (player.generation >= 7) checkMilestone(state, 'gen-7');
   }
 
   /* ---------- new game ---------- */
@@ -213525,6 +213705,7 @@ var GMEngine = (function () {
 
     refreshSuitors(state);
     ensurePolitics(state);
+    ensurePhase3(state);
     tickMarkets(state);
     alert(state, 'welcome',
       'Welcome to Millbrook, ' + hero.name + ' of House ' + family +
@@ -213535,7 +213716,7 @@ var GMEngine = (function () {
   /* ---------- tick ---------- */
   function tickDay(state) {
     if (state.gameOver) return;
-    ensurePolitics(state); /* cheap guard; backfills phase-1 saves */
+    ensurePhase3(state); /* cheap guard; backfills phase-1/2 saves */
     state.day += 1;
     tickEvents(state);
     tickMarkets(state);
@@ -213552,6 +213733,7 @@ var GMEngine = (function () {
       if (!dyn.isPlayer) tickRival(state, dyn);
     });
     tickPolitics(state);
+    tickPhase3(state);
     /* Suitors refresh each spring. */
     if (state.day % data().DAYS_PER_YEAR === 0) refreshSuitors(state);
     tickMilestones(state);
@@ -214156,6 +214338,8 @@ var GMEngine = (function () {
     if (pol && pol.offices[officeId] && pol.offices[officeId].holderId === cand.personId) {
       score += 10; /* incumbent */
     }
+    if (isMayorDynasty(state, cand.dynastyId)) score += 10;
+    if (hasAlliance(state, cand.dynastyId)) score += 5;
     score *= 1 + (rand(state) * 0.24 - 0.12); /* jitter ±12% */
     return score;
   }
@@ -214167,6 +214351,7 @@ var GMEngine = (function () {
     if (!pol || !pol.election) return null;
     var electionDay = pol.election.day;
     var results = {};
+    ensurePhase3(state);
     d.OFFICE_IDS.forEach(function (officeId) {
       var def = d.OFFICES[officeId];
       var title = officeTitle(townId, officeId);
@@ -214183,6 +214368,10 @@ var GMEngine = (function () {
         var score = electionVoteScore(state, townId, officeId, c);
         if (score > winnerScore) { winnerScore = score; winner = c; }
       });
+      state.stats.electionSeats = (state.stats.electionSeats || 0) + 1;
+      if (cands.length >= 2) {
+        state.stats.contestedSeats = (state.stats.contestedSeats || 0) + 1;
+      }
       var threshold = d.POLITICS.voteThreshold[def.tier];
       var seated = !!(winner && winnerScore > threshold);
       var playerInvolved = cands.some(function (c) {
@@ -214360,6 +214549,7 @@ var GMEngine = (function () {
       feud.lastIncident = state.day;
     }
     feud.heat = round2(clamp(feud.heat + amount, 0, 100));
+    if (amount > 0 && areAllied(state, a, b) && feud.heat > 30) feud.heat = 30;
     if (feud.heat <= 0) {
       delete state.feuds[feudKey(a, b)];
       return 0;
@@ -214398,6 +214588,7 @@ var GMEngine = (function () {
   function doInsult(state, actor, target) {
     var d = data();
     ensurePolitics(state);
+    if (areAllied(state, actor.id, target.id)) return err('House ' + target.family + ' is allied by marriage.');
     var feud = getFeud(state, actor.id, target.id, true);
     var left = feudCooldownLeft(state, feud, 'lastInsultDay', d.POLITICS.insultCooldownDays);
     if (left > 0) return err('House ' + target.family + ' was insulted recently (' + left + ' days).');
@@ -214416,6 +214607,7 @@ var GMEngine = (function () {
   function doRumor(state, actor, target, townId) {
     var d = data();
     ensurePolitics(state);
+    if (areAllied(state, actor.id, target.id)) return err('House ' + target.family + ' is allied by marriage.');
     if (!d.TOWNS[townId]) return err('Unknown town.');
     var feud = getFeud(state, actor.id, target.id, true);
     var left = feudCooldownLeft(state, feud, 'lastRumorDay', d.POLITICS.rumorCooldownDays);
@@ -214426,7 +214618,7 @@ var GMEngine = (function () {
     actor.gold = round2(actor.gold - d.POLITICS.rumorCost);
     feud.lastRumorDay = state.day;
     target.localRep[townId] = round2((target.localRep[townId] || 0) - d.POLITICS.rumorRepLoss);
-    var caught = chance(state, d.POLITICS.rumorCaughtChance);
+    var caught = chance(state, Math.max(0.02, d.POLITICS.rumorCaughtChance - (headOf(state, actor) && headOf(state, actor).arms ? 0.05 : 0)));
     if (caught) {
       actor.localRep[townId] = round2((actor.localRep[townId] || 0) - d.POLITICS.rumorCaughtRepLoss);
       addHeat(state, actor.id, target.id, d.POLITICS.rumorHeatCaught);
@@ -214456,6 +214648,7 @@ var GMEngine = (function () {
     if (biz.ownerId === actor.id) return err('That is your own business.');
     var target = state.dynasties[biz.ownerId];
     if (!target) return err('No such business.');
+    if (areAllied(state, actor.id, target.id)) return err('House ' + target.family + ' is allied by marriage.');
     if (biz.workers < 2) return err('That business has too few workers to poach.');
     var feud = getFeud(state, actor.id, target.id, true);
     var left = feudCooldownLeft(state, feud, 'lastPoachDay', d.POLITICS.poachCooldownDays);
@@ -214474,7 +214667,7 @@ var GMEngine = (function () {
       if (!home || (maxWorkers(b) - b.workers) > (maxWorkers(home) - home.workers)) home = b;
     });
     if (home) home.workers += 1;
-    var caught = chance(state, d.POLITICS.poachCaughtChance);
+    var caught = chance(state, Math.max(0.02, d.POLITICS.poachCaughtChance - (headOf(state, actor) && headOf(state, actor).arms ? 0.05 : 0)));
     if (caught) {
       var fine = Math.min(d.POLITICS.poachFine, Math.max(actor.gold, 0));
       actor.gold = round2(actor.gold - fine);
@@ -214606,6 +214799,9 @@ var GMEngine = (function () {
     var odds = def.caught;
     var agent = personId ? state.people[personId] : null;
     if (agent && hasTrait(agent, 'shrewd')) odds -= 0.08;
+    if (agent && agent.arms) odds -= 0.08;
+    var victimManager = biz.managerId ? state.people[biz.managerId] : null;
+    if (victimManager && victimManager.arms) odds += 0.08;
     if (dynastyHoldsOffice(state, biz.ownerId, biz.town, 'guardCaptain')) odds += 0.20;
     if (agent && agent.dynastyId &&
         dynastyHoldsOffice(state, agent.dynastyId, biz.town, 'guardCaptain')) odds -= 0.10;
@@ -214627,6 +214823,7 @@ var GMEngine = (function () {
     if (biz.ownerId === actor.id) return err('That is your own business.');
     var victim = state.dynasties[biz.ownerId];
     if (!victim) return err('No such target.');
+    if (areAllied(state, actor.id, victim.id)) return err('House ' + victim.family + ' is allied by marriage.');
     var agent = state.people[personId];
     if (!agent || !agent.alive || agent.dynastyId !== actor.id) {
       return err('Choose a living family member as your agent.');
@@ -214878,6 +215075,18 @@ var GMEngine = (function () {
       pol.coffers = round2(pol.coffers + npcTax);
       pol.collectedToday = round2((pol.collectedToday || 0) + npcTax);
 
+      /* Mayor regional levy: 1% of the day's collected tax is
+         diverted from coffers to the mayor dynasty (paused while
+         the mayor is jailed). */
+      var mayorDynLevy = mayorActiveDynasty(state);
+      if (mayorDynLevy) {
+        var levy = Math.min(pol.coffers,
+          round2(pol.collectedToday * d.PHASE3.mayorLevyRate));
+        if (levy > 0) {
+          pol.coffers = round2(pol.coffers - levy);
+          mayorDynLevy.gold = round2(mayorDynLevy.gold + levy);
+        }
+      }
       /* Tax collector skims 15% of the day's total collected. */
       var collector = pol.offices.taxCollector;
       if (collector.holderId && collector.dynastyId &&
@@ -214940,9 +215149,11 @@ var GMEngine = (function () {
       }
       if (pol.coffers < 0) pol.coffers = 0;
 
-      /* Tax revolt: squeeze past 1.4x and the mob may rise. */
-      if (pol.taxRate > d.POLITICS.taxRepHighRate &&
-          chance(state, (pol.taxRate - d.POLITICS.taxRepHighRate) / 25)) {
+      /* Tax revolt: squeeze past 1.4x effective (town rate x
+         regional multiplier) and the mob may rise. */
+      var effRate = pol.taxRate * ((state.mayor && state.mayor.regionalTaxMult) || 1);
+      if (effRate > d.POLITICS.taxRepHighRate &&
+          chance(state, (effRate - d.POLITICS.taxRepHighRate) / 25)) {
         state.events = state.events.filter(function (ev) {
           return !(ev.kind === 'revolt' && ev.town === townId);
         });
@@ -214965,7 +215176,8 @@ var GMEngine = (function () {
        heat alive (capped contribution, never an incident). */
     Object.keys(state.feuds).forEach(function (key) {
       var feud = state.feuds[key];
-      feud.heat = round2(feud.heat - d.POLITICS.feudDecayDaily);
+      var decay = d.POLITICS.feudDecayDaily * (areAllied(state, feud.a, feud.b) ? 3 : 1);
+      feud.heat = round2(feud.heat - decay);
       feud.compHeat = Math.max(0, round2((feud.compHeat || 0) - d.POLITICS.feudDecayDaily));
       if (feud.heat <= 0) delete state.feuds[key];
     });
@@ -214991,6 +215203,14 @@ var GMEngine = (function () {
     var d = data();
     /* Expire / fail first so escrow returns before new postings. */
     state.contracts.forEach(function (contract) {
+      if (contract.status === 'taken' && contract.takenBy &&
+          state.dynasties[contract.takenBy] &&
+          state.dynasties[contract.takenBy].extinct) {
+        contract.status = 'failed';
+        var polX = politicsTown(state, contract.town);
+        if (polX) polX.coffers = round2(polX.coffers + contract.reward);
+        return;
+      }
       if (state.day <= contract.deadline) return;
       var pol = politicsTown(state, contract.town);
       if (contract.status === 'open') {
@@ -215103,6 +215323,9 @@ var GMEngine = (function () {
       if (!operates && dynasty.homeTown !== townId) return;
       var adults = eligibleAdults(state, dynasty);
       var officesByTier = d.OFFICE_IDS.slice().sort(function (a, b) {
+        var aOwn = pol.offices[a].dynastyId === dynasty.id ? 1 : 0;
+        var bOwn = pol.offices[b].dynastyId === dynasty.id ? 1 : 0;
+        if (aOwn !== bOwn) return bOwn - aOwn; /* defend incumbents first */
         return d.OFFICES[b].tier - d.OFFICES[a].tier;
       });
       var usedPersons = {};
@@ -215127,8 +215350,8 @@ var GMEngine = (function () {
           if (!person) return;
         }
         usedPersons[person.id] = true;
-        if (dynasty.gold <= 900) return; /* declared interest only when rich */
-        var cap = Math.min(400, dynasty.gold * 0.06);
+        if (dynasty.gold <= 600) return; /* declared interest only when rich */
+        var cap = Math.min(700, dynasty.gold * 0.10);
         var spent = existing ? existing.spent : 0;
         var chunk = Math.max(d.POLITICS.campaignMinSpend, Math.round(cap / 6));
         var spend = Math.min(chunk, Math.floor(cap - spent));
@@ -215231,6 +215454,1553 @@ var GMEngine = (function () {
         doTakeContract(state, dynasty, contract.id);
       }
     });
+
+    tickRivalPhase3(state, dynasty);
+  }
+
+  /* ---------- phase 3: mayor, region, dynasty depth, auctions ----------
+     Same generic-core pattern: player wrappers pick the acting
+     dynasty; rival AI calls the same cores with the same costs. */
+
+  function livingDynasties(state) {
+    return Object.keys(state.dynasties).map(function (id) {
+      return state.dynasties[id];
+    }).filter(function (dyn) { return dyn && !dyn.extinct; });
+  }
+
+  function assignAmbition(state, person) {
+    if (!person || person.ambition) return;
+    person.ambition = pick(state, ['wealth', 'office', 'family', 'trade']);
+    person.ambitionDay = state.day;
+    person.ambitionDone = false;
+  }
+
+  /* Idempotent backfill of all phase-3 state (calls ensurePolitics).
+     Cheap enough as a tickDay guard: existence checks plus a people
+     scan for ambition backfill of newly created adults. */
+  function ensurePhase3(state) {
+    var d = data();
+    if (!state || typeof state !== 'object') return state;
+    ensurePolitics(state);
+    if (!state.mayor || typeof state.mayor !== 'object') {
+      var nextMayor = Math.ceil((state.day + 360) / d.PHASE3.mayorTermDays) *
+        d.PHASE3.mayorTermDays;
+      if (state.day === 0) nextMayor = d.PHASE3.mayorFirstElectionDay;
+      state.mayor = {
+        holderId: null, dynastyId: null, termEnd: 0,
+        nextElectionDay: nextMayor, election: null,
+        regionalTaxMult: 1, regionalTaxCooldownUntil: 0,
+        festivalCooldownUntil: 0, pardonCooldownUntil: 0,
+        charterCooldownUntil: 0
+      };
+    }
+    if (state.mayor.holderId === undefined) state.mayor.holderId = null;
+    if (state.mayor.dynastyId === undefined) state.mayor.dynastyId = null;
+    if (typeof state.mayor.termEnd !== 'number') state.mayor.termEnd = 0;
+    if (typeof state.mayor.nextElectionDay !== 'number') {
+      state.mayor.nextElectionDay = Math.ceil((state.day + 360) / d.PHASE3.mayorTermDays) *
+        d.PHASE3.mayorTermDays;
+    }
+    if (state.mayor.election === undefined) state.mayor.election = null;
+    if (typeof state.mayor.regionalTaxMult !== 'number') state.mayor.regionalTaxMult = 1;
+    ['regionalTaxCooldownUntil', 'festivalCooldownUntil',
+     'pardonCooldownUntil', 'charterCooldownUntil'].forEach(function (f) {
+      if (typeof state.mayor[f] !== 'number') state.mayor[f] = 0;
+    });
+    if (!state.regional || typeof state.regional !== 'object') {
+      state.regional = { banditUntil: 0, bountyTotal: 0,
+        bountyNeeded: d.PHASE3.bountyNeeded, bountyUntil: 0,
+        lastSummonsDay: state.day, bountyContributors: {} };
+    }
+    if (typeof state.regional.banditUntil !== 'number') state.regional.banditUntil = 0;
+    if (typeof state.regional.bountyTotal !== 'number') state.regional.bountyTotal = 0;
+    if (typeof state.regional.bountyNeeded !== 'number') {
+      state.regional.bountyNeeded = d.PHASE3.bountyNeeded;
+    }
+    if (typeof state.regional.bountyUntil !== 'number') state.regional.bountyUntil = 0;
+    if (typeof state.regional.lastSummonsDay !== 'number') {
+      state.regional.lastSummonsDay = state.day;
+    }
+    if (!state.regional.bountyContributors) state.regional.bountyContributors = {};
+    if (!Array.isArray(state.auctions)) state.auctions = [];
+    if (!state.alliances || typeof state.alliances !== 'object') state.alliances = {};
+    if (!state.allianceCooldowns || typeof state.allianceCooldowns !== 'object') {
+      state.allianceCooldowns = {};
+    }
+    if (state.pendingProposal === undefined) state.pendingProposal = null;
+    if (state.pendingSuccession === undefined) state.pendingSuccession = null;
+    if (state.pendingDecision === undefined) state.pendingDecision = null;
+    if (typeof state.nextRivalRiseDay !== 'number') {
+      state.nextRivalRiseDay = d.PHASE3.immigrantRiseEveryDays;
+    }
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    ['mayorTerms', 'auctionsWon', 'mayorElections', 'dynastyMayorCandidates',
+     'auctionsResolved', 'immigrantRises', 'electionSeats', 'contestedSeats']
+      .forEach(function (f) {
+        if (typeof state.stats[f] !== 'number') state.stats[f] = 0;
+      });
+    /* New-good market entries in every town (migrated saves). */
+    if (state.markets) {
+      d.TOWN_IDS.forEach(function (townId) {
+        if (!state.markets[townId]) state.markets[townId] = {};
+        d.GOOD_IDS.forEach(function (goodId) {
+          if (!state.markets[townId][goodId]) {
+            state.markets[townId][goodId] = {
+              stock: targetStock(townId, goodId) * (0.8 + rand(state) * 0.4),
+              price: 0, prevPrice: 0, trend: 0, soldToday: 0
+            };
+          }
+        });
+      });
+    }
+    Object.keys(state.people || {}).forEach(function (id) {
+      var p = state.people[id];
+      if (p.education === undefined) p.education = null;
+      if (typeof p.arms !== 'boolean') p.arms = !!p.arms;
+      if (p.ambition === undefined) p.ambition = null;
+      if (typeof p.ambitionDay !== 'number') p.ambitionDay = state.day;
+      if (typeof p.ambitionDone !== 'boolean') p.ambitionDone = !!p.ambitionDone;
+      if (p.alive && p.dynastyId && !p.ambition && isAdult(p)) {
+        assignAmbition(state, p);
+      }
+    });
+    state.version = d.VERSION;
+    return state;
+  }
+
+  function isMayorDynasty(state, dynastyId) {
+    return !!(state.mayor && dynastyId && dynastyId !== 'crown' &&
+      state.mayor.dynastyId === dynastyId && state.mayor.holderId &&
+      state.mayor.holderId !== 'crown');
+  }
+
+  /* Mayor dynasty whose powers are currently on (holder alive, not
+     jailed, dynasty living). Jailed mayor: paused entirely. */
+  function mayorActiveDynasty(state) {
+    if (!state.mayor || !state.mayor.holderId ||
+        state.mayor.holderId === 'crown' || !state.mayor.dynastyId ||
+        state.mayor.dynastyId === 'crown') return null;
+    var holder = state.people[state.mayor.holderId];
+    var dynasty = state.dynasties[state.mayor.dynastyId];
+    if (!holder || !holder.alive || !dynasty || dynasty.extinct) return null;
+    if (holder.jailedUntil && holder.jailedUntil > state.day) return null;
+    return dynasty;
+  }
+
+  function mayorDynastyEligible(state, dynasty) {
+    if (!dynasty || dynasty.extinct) return false;
+    if (dynasty.rank >= 3) return true;
+    if (dynasty.rank >= 2) {
+      var held = officesHeldBy(state, dynasty.id);
+      var crownOffice = held.some(function (h) { return h.town === 'crownspire'; });
+      return held.length >= 3 && crownOffice &&
+        (dynasty.localRep.crownspire || 0) >= 120;
+    }
+    return false;
+  }
+
+  function mayorEligible(state, personId) {
+    ensurePhase3(state);
+    function no(reason) {
+      return { ok: false, eligible: false, reason: reason, error: reason };
+    }
+    var dynArg = null;
+    if (personId && typeof personId === 'object') dynArg = personId;
+    else if (personId && state.dynasties[personId]) dynArg = state.dynasties[personId];
+    if (dynArg) {
+      if (!mayorDynastyEligible(state, dynArg)) {
+        return no('Needs Noble rank, or Patrician with 3+ offices (one in Crownspire) and 120 Crownspire reputation.');
+      }
+      return { ok: true, eligible: true, reason: null, error: null };
+    }
+    var person = state.people[personId];
+    if (!person || !person.alive) return no('Not a living family member.');
+    if (!person.dynastyId || !state.dynasties[person.dynastyId]) {
+      return no(person.name + ' belongs to no dynasty.');
+    }
+    if (!isAdult(person)) return no(person.name + ' is too young to be Mayor.');
+    if (person.jailedUntil && person.jailedUntil > state.day) {
+      return no(person.name + ' is in jail.');
+    }
+    if (person.officeId && person.officeTown !== 'crownspire') {
+      return no(person.name + ' holds office outside Crownspire and cannot stand for Mayor.');
+    }
+    if (!mayorDynastyEligible(state, state.dynasties[person.dynastyId])) {
+      return no('Needs Noble rank, or Patrician with 3+ offices (one in Crownspire) and 120 Crownspire reputation.');
+    }
+    return { ok: true, eligible: true, reason: null, error: null };
+  }
+
+  function openMayorElectionIfDue(state) {
+    var d = data();
+    if (!state.mayor.election &&
+        state.day >= state.mayor.nextElectionDay - d.PHASE3.mayorCampaignDays &&
+        state.day < state.mayor.nextElectionDay) {
+      state.mayor.election = { day: state.mayor.nextElectionDay,
+        candidates: [{ personId: 'crown', dynastyId: 'crown', spent: 0 }] };
+      alert(state, 'mayor',
+        'Campaigning opens for Mayor of Crownspire — election in ' +
+        (state.mayor.nextElectionDay - state.day) + ' days. The Crown fields its own candidate.', true);
+    }
+    if (!state.mayor.election && state.day >= state.mayor.nextElectionDay) {
+      state.mayor.election = { day: state.mayor.nextElectionDay,
+        candidates: [{ personId: 'crown', dynastyId: 'crown', spent: 0 }] };
+    }
+  }
+
+  function campaignMayorFor(state, dynasty, personId, gold) {
+    var d = data();
+    ensurePhase3(state);
+    openMayorElectionIfDue(state);
+    if (!state.mayor.election || state.day >= state.mayor.election.day) {
+      return err('No mayoral campaign is open.');
+    }
+    gold = Math.floor(gold);
+    if (!(gold >= d.PHASE3.mayorMinSpend)) {
+      return err('Mayoral campaign spending starts at ' + d.PHASE3.mayorMinSpend + ' gold.');
+    }
+    var person = state.people[personId];
+    if (!person || !person.alive || person.dynastyId !== dynasty.id) {
+      return err('Not a living family member.');
+    }
+    var elig = mayorEligible(state, personId);
+    if (!elig.ok) return err(elig.reason);
+    var existing = null, dynastyCand = null;
+    state.mayor.election.candidates.forEach(function (c) {
+      if (c.personId === personId) existing = c;
+      if (c.dynastyId === dynasty.id) dynastyCand = c;
+    });
+    if (dynastyCand && dynastyCand.personId !== personId) {
+      return err('House ' + dynasty.family + ' already fields a mayoral candidate.');
+    }
+    if (dynasty.gold < gold) return err('Not enough gold (need ' + gold + ').');
+    dynasty.gold = round2(dynasty.gold - gold);
+    if (!existing) {
+      existing = { personId: personId, dynastyId: dynasty.id, spent: 0 };
+      state.mayor.election.candidates.push(existing);
+      if (dynasty.id !== state.playerDynastyId) {
+        alert(state, 'mayor',
+          person.name + ' of House ' + dynasty.family +
+          ' stands for Mayor of Crownspire.', true);
+      }
+    }
+    existing.spent += gold;
+    return ok({ spent: existing.spent, totalSpent: existing.spent, personId: personId });
+  }
+
+  function campaignMayor(state, personId, gold) {
+    return campaignMayorFor(state, playerDynasty(state), personId, gold);
+  }
+
+  function mayorVoteScore(state, cand) {
+    if (cand.dynastyId === 'crown') {
+      var crownScore = 90 + Math.min(120, state.day / 144);
+      return crownScore * (1 + (rand(state) * 0.24 - 0.12));
+    }
+    var dynasty = state.dynasties[cand.dynastyId];
+    var person = state.people[cand.personId];
+    if (!dynasty || !person) return -Infinity;
+    var localSum = 0;
+    data().TOWN_IDS.forEach(function (t) { localSum += dynasty.localRep[t] || 0; });
+    var score = 0.5 * localSum + (dynasty.reputation || 0) +
+      dynasty.rank * 40 + officesHeldBy(state, dynasty.id).length * 25 +
+      Math.sqrt(cand.spent || 0) * 3 +
+      (hasTrait(person, 'charming') ? 10 : 0) +
+      (state.mayor.holderId === cand.personId ? 15 : 0);
+    return score * (1 + (rand(state) * 0.24 - 0.12));
+  }
+
+  function resolveMayorElection(state) {
+    var d = data();
+    ensurePhase3(state);
+    if (!state.mayor.election) return null;
+    var electionDay = state.mayor.election.day;
+    var prevDynastyId = state.mayor.dynastyId;
+    var cands = state.mayor.election.candidates.filter(function (c) {
+      if (c.dynastyId === 'crown') return true;
+      var p = state.people[c.personId];
+      var dyn = state.dynasties[c.dynastyId];
+      return p && p.alive && dyn && !dyn.extinct &&
+        !(p.jailedUntil && p.jailedUntil > state.day) &&
+        (!p.officeId || p.officeTown === 'crownspire');
+    });
+    if (!cands.some(function (c) { return c.dynastyId === 'crown'; })) {
+      cands.push({ personId: 'crown', dynastyId: 'crown', spent: 0 });
+    }
+    state.stats.mayorElections += 1;
+    state.stats.dynastyMayorCandidates += cands.filter(function (c) {
+      return c.dynastyId !== 'crown';
+    }).length;
+    var winner = null, winnerScore = -Infinity;
+    cands.forEach(function (c) {
+      var score = mayorVoteScore(state, c);
+      if (score > winnerScore) { winnerScore = score; winner = c; }
+    });
+    state.mayor.election = null;
+    state.mayor.nextElectionDay = electionDay + d.PHASE3.mayorTermDays;
+    while (state.mayor.nextElectionDay <= state.day) {
+      state.mayor.nextElectionDay += d.PHASE3.mayorTermDays;
+    }
+    state.mayor.termEnd = state.day + d.PHASE3.mayorTermDays;
+    if (winner.dynastyId === 'crown') {
+      state.mayor.holderId = 'crown';
+      state.mayor.dynastyId = 'crown';
+      alert(state, 'mayor',
+        "The Crown's candidate is elected Mayor of Crownspire.", true);
+    } else {
+      var holder = state.people[winner.personId];
+      var winDyn = state.dynasties[winner.dynastyId];
+      /* A Crownspire office is vacated on winning the mayoralty. */
+      if (holder.officeId && holder.officeTown === 'crownspire') {
+        var pol = politicsTown(state, 'crownspire');
+        if (pol && pol.offices[holder.officeId] &&
+            pol.offices[holder.officeId].holderId === holder.id) {
+          pol.offices[holder.officeId] = { holderId: null, dynastyId: null, termEnd: 0, unpaidAlerted: false };
+        }
+        holder.officeId = null;
+        holder.officeTown = null;
+      }
+      holder.town = 'crownspire';
+      state.mayor.holderId = winner.personId;
+      state.mayor.dynastyId = winner.dynastyId;
+      alert(state, 'mayor',
+        holder.name + ' of House ' + winDyn.family +
+        ' is elected Mayor of Crownspire!', true);
+      if (winner.dynastyId === state.playerDynastyId) {
+        state.stats.mayorTerms += 1;
+        checkMilestone(state, 'mayor');
+        if (state.stats.mayorTerms >= 2) checkMilestone(state, 'mayor-terms');
+        state.pendingCeremony = { kind: 'mayor', personId: winner.personId };
+      }
+    }
+    if (prevDynastyId && prevDynastyId !== 'crown' &&
+        winner.dynastyId !== 'crown' && prevDynastyId !== winner.dynastyId &&
+        state.dynasties[prevDynastyId] && !state.dynasties[prevDynastyId].extinct) {
+      addHeat(state, prevDynastyId, winner.dynastyId, 10);
+    }
+    return { holderId: state.mayor.holderId, dynastyId: state.mayor.dynastyId, score: winnerScore };
+  }
+
+  function mayorInfo(state) {
+    ensurePhase3(state);
+    openMayorElectionIfDue(state);
+    var m = state.mayor;
+    var holder = m.holderId && m.holderId !== 'crown' ? state.people[m.holderId] : null;
+    var dynasty = m.dynastyId && m.dynastyId !== 'crown' ? state.dynasties[m.dynastyId] : null;
+    var player = playerDynasty(state);
+    return {
+      holderId: m.holderId, dynastyId: m.dynastyId,
+      holderName: m.holderId === 'crown' ? "the Crown's candidate"
+        : (holder ? holder.name : null),
+      family: dynasty ? dynasty.family : (m.dynastyId === 'crown' ? 'the Crown' : null),
+      vacant: !m.holderId,
+      isCrown: m.dynastyId === 'crown',
+      isPlayer: m.dynastyId === state.playerDynastyId,
+      termEnd: m.termEnd, nextElectionDay: m.nextElectionDay,
+      campaignOpen: !!m.election,
+      electionDay: m.election ? m.election.day : m.nextElectionDay,
+      daysUntilElection: (m.election ? m.election.day : m.nextElectionDay) - state.day,
+      election: m.election,
+      candidates: m.election ? m.election.candidates.slice() : [],
+      regionalTaxMult: m.regionalTaxMult,
+      regionalTaxCooldownUntil: m.regionalTaxCooldownUntil,
+      festivalCooldownUntil: m.festivalCooldownUntil,
+      pardonCooldownUntil: m.pardonCooldownUntil,
+      charterCooldownUntil: m.charterCooldownUntil,
+      salary: data().PHASE3.mayorSalaryDaily,
+      eligible: player ? mayorEligible(state, player.id) : null
+    };
+  }
+
+  function mayorPowerGate(state, dynasty) {
+    ensurePhase3(state);
+    if (!isMayorDynasty(state, dynasty.id)) {
+      return err('House ' + dynasty.family + ' does not hold the mayoralty.');
+    }
+    var holder = state.people[state.mayor.holderId];
+    if (!holder || !holder.alive) return err('The mayoralty is vacant.');
+    if (holder.jailedUntil && holder.jailedUntil > state.day) {
+      return err('The Mayor is in jail; mayoral powers are paused.');
+    }
+    return null;
+  }
+
+  function setRegionalTaxFor(state, dynasty, mult) {
+    var d = data();
+    var gate = mayorPowerGate(state, dynasty);
+    if (gate) return gate;
+    if (state.day < state.mayor.regionalTaxCooldownUntil) {
+      return err('The regional tax cannot change for ' +
+        (state.mayor.regionalTaxCooldownUntil - state.day) + ' more days.');
+    }
+    mult = clamp(round2(mult), d.PHASE3.regionalTaxMin, d.PHASE3.regionalTaxMax);
+    state.mayor.regionalTaxMult = mult;
+    state.mayor.regionalTaxCooldownUntil = state.day + d.PHASE3.regionalTaxCooldownDays;
+    alert(state, 'mayor',
+      'House ' + dynasty.family + ' sets the regional tax to ' + mult.toFixed(2) + 'x.', true);
+    return ok({ regionalTaxMult: mult, mult: mult });
+  }
+  function setRegionalTax(state, mult) {
+    return setRegionalTaxFor(state, playerDynasty(state), mult);
+  }
+
+  function callFestivalFor(state, dynasty, townId) {
+    var d = data();
+    var gate = mayorPowerGate(state, dynasty);
+    if (gate) return gate;
+    if (!d.TOWNS[townId]) return err('Unknown town.');
+    if (state.day < state.mayor.festivalCooldownUntil) {
+      return err('A mayoral festival cannot be called for ' +
+        (state.mayor.festivalCooldownUntil - state.day) + ' more days.');
+    }
+    if (dynasty.gold < d.PHASE3.festivalCost) {
+      return err('A festival costs ' + d.PHASE3.festivalCost + ' gold.');
+    }
+    dynasty.gold = round2(dynasty.gold - d.PHASE3.festivalCost);
+    state.mayor.festivalCooldownUntil = state.day + d.PHASE3.festivalCooldownDays;
+    state.events = state.events.filter(function (ev) {
+      return !(ev.kind === 'festival' && ev.town === townId);
+    });
+    state.events.push({ kind: 'festival', town: townId, until: state.day + d.EVENTS.festival.days });
+    dynasty.reputation = round2((dynasty.reputation || 0) + 4);
+    dynasty.localRep[townId] = round2((dynasty.localRep[townId] || 0) + 6);
+    alert(state, 'mayor',
+      'The Mayor calls a grand festival in ' + d.TOWNS[townId].name + '!', true);
+    return ok({ town: townId, cost: d.PHASE3.festivalCost });
+  }
+  function callFestival(state, townId) {
+    return callFestivalFor(state, playerDynasty(state), townId);
+  }
+
+  function pardonFor(state, dynasty, personId) {
+    var d = data();
+    var gate = mayorPowerGate(state, dynasty);
+    if (gate) return gate;
+    var person = state.people[personId];
+    if (!person || !person.alive || person.dynastyId !== dynasty.id) {
+      return err('Not a living family member.');
+    }
+    if (!(person.jailedUntil && person.jailedUntil > state.day)) {
+      return err(person.name + ' is not in jail.');
+    }
+    if (state.day < state.mayor.pardonCooldownUntil) {
+      return err('A pardon cannot be granted for ' +
+        (state.mayor.pardonCooldownUntil - state.day) + ' more days.');
+    }
+    if (dynasty.gold < d.PHASE3.pardonCost) {
+      return err('A pardon costs ' + d.PHASE3.pardonCost + ' gold.');
+    }
+    dynasty.gold = round2(dynasty.gold - d.PHASE3.pardonCost);
+    state.mayor.pardonCooldownUntil = state.day + d.PHASE3.pardonCooldownDays;
+    person.jailedUntil = 0;
+    alert(state, 'mayor',
+      'The Mayor pardons ' + person.name + ' of House ' + dynasty.family + '.', true);
+    return ok({ personId: personId, cost: d.PHASE3.pardonCost });
+  }
+  function pardon(state, personId) {
+    return pardonFor(state, playerDynasty(state), personId);
+  }
+
+  function grantCharterFor(state, dynasty, townId) {
+    var d = data();
+    var gate = mayorPowerGate(state, dynasty);
+    if (gate) return gate;
+    if (!d.TOWNS[townId]) return err('Unknown town.');
+    if (state.day < state.mayor.charterCooldownUntil) {
+      return err('A charter cannot be granted for ' +
+        (state.mayor.charterCooldownUntil - state.day) + ' more days.');
+    }
+    if (dynasty.gold < d.PHASE3.charterCost) {
+      return err('A charter costs ' + d.PHASE3.charterCost + ' gold.');
+    }
+    dynasty.gold = round2(dynasty.gold - d.PHASE3.charterCost);
+    state.mayor.charterCooldownUntil = state.day + d.PHASE3.charterCooldownDays;
+    dynasty.localRep[townId] = round2((dynasty.localRep[townId] || 0) + 10);
+    alert(state, 'mayor',
+      'The Mayor grants House ' + dynasty.family + ' a charter in ' +
+      d.TOWNS[townId].name + '.', dynasty.id === state.playerDynastyId);
+    return ok({ town: townId, cost: d.PHASE3.charterCost });
+  }
+  function grantCharter(state, townId) {
+    return grantCharterFor(state, playerDynasty(state), townId);
+  }
+
+  /* ---------- influence & titles ---------- */
+  function resolveDynasty(state, dynastyOrId) {
+    if (!dynastyOrId) return null;
+    if (typeof dynastyOrId === 'object') return dynastyOrId;
+    return state.dynasties[dynastyOrId] || null;
+  }
+
+  function influenceScore(state, dynastyOrId) {
+    var dynasty = resolveDynasty(state, dynastyOrId);
+    if (!dynasty) return 0;
+    var towns = {};
+    businessesOf(state, dynasty.id).forEach(function (b) { towns[b.town] = true; });
+    var localSum = 0;
+    data().TOWN_IDS.forEach(function (t) { localSum += dynasty.localRep[t] || 0; });
+    return round2(officesHeldBy(state, dynasty.id).length * 10 +
+      Object.keys(towns).length * 8 + 0.2 * localSum +
+      dynasty.rank * 15 + (isMayorDynasty(state, dynasty.id) ? 60 : 0));
+  }
+
+  function regionalTitle(state, dynastyOrId) {
+    var dynasty = resolveDynasty(state, dynastyOrId);
+    if (!dynasty) return null;
+    var influence = influenceScore(state, dynasty);
+    var found = null;
+    data().TITLES.forEach(function (t) {
+      if (influence >= t.influence) found = t;
+    });
+    if (!found) return null;
+    var head = headOf(state, dynasty);
+    var name = head && head.gender === 'Female' ? found.femaleName : found.name;
+    return { id: found.id, name: name, influence: influence };
+  }
+
+  function checkTitles(state) {
+    livingDynasties(state).forEach(function (dynasty) {
+      var title = regionalTitle(state, dynasty);
+      var idx = title ? data().TITLES.findIndex(function (t) {
+        return t.id === title.id;
+      }) : -1;
+      dynasty.titleId = title ? title.id : null;
+      if (idx > (typeof dynasty.titlePeak === 'number' ? dynasty.titlePeak : -1)) {
+        dynasty.titlePeak = idx;
+        if (dynasty.id === state.playerDynastyId) {
+          alert(state, 'regional',
+            'House ' + dynasty.family + ' is now ' + title.name +
+            ' (influence ' + Math.round(title.influence) + ').', true);
+          var hadCeremony = state.pendingCeremony;
+          checkMilestone(state, title.id);
+          if (hadCeremony) state.pendingCeremony = hadCeremony;
+        } else {
+          logOnly(state, 'House ' + dynasty.family + ' is now ' + title.name + '.');
+        }
+      }
+    });
+  }
+
+  /* ---------- regional events ---------- */
+  function contributeBountyFor(state, dynasty, gold) {
+    ensurePhase3(state);
+    if (!(state.regional.banditUntil > state.day)) {
+      return err('No bandit confederation is active.');
+    }
+    gold = Math.floor(gold);
+    if (!(gold > 0)) return err('Contribute at least 1 gold.');
+    if (dynasty.gold < gold) return err('Not enough gold (need ' + gold + ').');
+    dynasty.gold = round2(dynasty.gold - gold);
+    state.regional.bountyTotal = round2(state.regional.bountyTotal + gold);
+    state.regional.bountyContributors[dynasty.id] =
+      round2((state.regional.bountyContributors[dynasty.id] || 0) + gold);
+    var broke = false;
+    if (state.regional.bountyTotal >= state.regional.bountyNeeded) {
+      broke = true;
+      Object.keys(state.regional.bountyContributors).forEach(function (id) {
+        var contributor = state.dynasties[id];
+        if (contributor) {
+          contributor.reputation = round2((contributor.reputation || 0) +
+            state.regional.bountyContributors[id] / 100);
+        }
+      });
+      state.regional.banditUntil = 0;
+      state.regional.bountyTotal = 0;
+      state.regional.bountyContributors = {};
+      alert(state, 'regional',
+        'The bounty is met — the bandit confederation breaks and the roads are safe again!', true);
+    }
+    return ok({ contributed: gold, bountyTotal: state.regional.bountyTotal, broke: broke });
+  }
+  function contributeBounty(state, gold) {
+    return contributeBountyFor(state, playerDynasty(state), gold);
+  }
+
+  function applySummons(state, dynasty, paid) {
+    if (paid) {
+      dynasty.reputation = round2((dynasty.reputation || 0) + 8);
+      dynasty.localRep.crownspire = round2((dynasty.localRep.crownspire || 0) + 10);
+    } else {
+      dynasty.reputation = round2((dynasty.reputation || 0) - 6);
+      dynasty.localRep.crownspire = round2((dynasty.localRep.crownspire || 0) - 8);
+    }
+  }
+
+  function resolveDecision(state, accept) {
+    ensurePhase3(state);
+    var pending = state.pendingDecision;
+    if (!pending || pending.kind !== 'summons') return err('No decision is pending.');
+    var player = playerDynasty(state);
+    if (accept) {
+      if (player.gold < pending.cost) {
+        return err('The royal summons costs ' + pending.cost + ' gold.');
+      }
+      player.gold = round2(player.gold - pending.cost);
+      applySummons(state, player, true);
+      alert(state, 'regional',
+        'You answer the royal summons and are well received at court.', true);
+    } else {
+      applySummons(state, player, false);
+      alert(state, 'regional',
+        'You refuse the royal summons. The court remembers.', true);
+    }
+    state.pendingDecision = null;
+    return ok({ accepted: !!accept });
+  }
+
+  /* ---------- education ---------- */
+  function setEducationFor(state, dynasty, personId, track, bizType) {
+    var d = data();
+    ensurePhase3(state);
+    var person = state.people[personId];
+    if (!person || !person.alive || person.dynastyId !== dynasty.id) {
+      return err('Not a living family member.');
+    }
+    var age = ageYears(person);
+    if (age < 6 || age > 15) return err(person.name + ' must be 6-15 to begin education.');
+    if (person.education) return err(person.name + ' is already in education.');
+    if (['trade', 'letters', 'arms'].indexOf(track) < 0) return err('Unknown education track.');
+    if (track === 'trade' && !d.BUSINESSES[bizType]) {
+      return err('Choose a trade to study.');
+    }
+    if (dynasty.gold < d.PHASE3.educationCost) {
+      return err('Education costs ' + d.PHASE3.educationCost + ' gold.');
+    }
+    dynasty.gold = round2(dynasty.gold - d.PHASE3.educationCost);
+    person.education = { track: track, bizType: track === 'trade' ? bizType : null,
+      untilDay: state.day + d.PHASE3.educationDays };
+    if (dynasty.id === state.playerDynastyId) {
+      alert(state, 'education',
+        person.name + ' begins ' + track + ' education.', false);
+    }
+    return ok({ personId: personId, track: track, untilDay: person.education.untilDay });
+  }
+  function setEducation(state, personId, track, bizType) {
+    return setEducationFor(state, playerDynasty(state), personId, track, bizType);
+  }
+
+  function completeEducations(state) {
+    Object.keys(state.people).forEach(function (id) {
+      var p = state.people[id];
+      if (!p.alive || !p.education || state.day < p.education.untilDay) return;
+      var edu = p.education;
+      p.education = null;
+      var dynasty = state.dynasties[p.dynastyId];
+      var note = '';
+      if (edu.track === 'trade' && edu.bizType) {
+        p.tradeSkill[edu.bizType] = Math.min(5, (p.tradeSkill[edu.bizType] || 0) + 2);
+        note = 'skill in ' + businessDef(edu.bizType).name + ' rises to ' +
+          p.tradeSkill[edu.bizType];
+      } else if (edu.track === 'letters') {
+        if (dynasty) dynasty.reputation = round2((dynasty.reputation || 0) + 5);
+        note = 'letters complete';
+        if (chance(state, 0.6) && p.traits.length < 3) {
+          var options = ['charming', 'shrewd'].filter(function (t) {
+            return p.traits.indexOf(t) < 0;
+          });
+          if (options.length) {
+            var gained = pick(state, options);
+            p.traits.push(gained);
+            note += ', gaining ' + data().TRAITS[gained].name;
+          }
+        }
+      } else if (edu.track === 'arms') {
+        p.arms = true;
+        note = 'arms training complete';
+      }
+      if (p.dynastyId === state.playerDynastyId) {
+        alert(state, 'education', p.name + ' completes education: ' + note + '.', true);
+      }
+    });
+  }
+
+  /* ---------- alliances ---------- */
+  function allianceKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+  function areAllied(state, a, b) {
+    if (!state.alliances || !a || !b || a === b) return false;
+    var alliance = state.alliances[allianceKey(a, b)];
+    return !!(alliance && alliance.untilDay > state.day);
+  }
+  function hasAlliance(state, dynastyId) {
+    if (!state.alliances || !dynastyId) return false;
+    return Object.keys(state.alliances).some(function (key) {
+      var alliance = state.alliances[key];
+      return alliance.untilDay > state.day &&
+        (alliance.a === dynastyId || alliance.b === dynastyId);
+    });
+  }
+
+  /* Detach a person from manager/office/mayor/candidate roles
+     without death semantics (marriage moves, cadet branches). */
+  function detachPerson(state, person) {
+    if (person.managingId && state.businesses[person.managingId]) {
+      if (state.businesses[person.managingId].managerId === person.id) {
+        state.businesses[person.managingId].managerId = null;
+      }
+      person.managingId = null;
+    }
+    if (person.officeId && person.officeTown) {
+      var pol = politicsTown(state, person.officeTown);
+      if (pol && pol.offices[person.officeId] &&
+          pol.offices[person.officeId].holderId === person.id) {
+        pol.offices[person.officeId] = { holderId: null, dynastyId: null, termEnd: 0, unpaidAlerted: false };
+      }
+      person.officeId = null;
+      person.officeTown = null;
+    }
+    if (state.mayor && state.mayor.holderId === person.id) {
+      state.mayor.holderId = null;
+      state.mayor.dynastyId = null;
+      state.mayor.termEnd = 0;
+    }
+    if (state.politics && state.politics.towns) {
+      data().TOWN_IDS.forEach(function (townId) {
+        var townPol = state.politics.towns[townId];
+        if (!townPol || !townPol.election) return;
+        data().OFFICE_IDS.forEach(function (officeId) {
+          townPol.election.candidates[officeId] =
+            (townPol.election.candidates[officeId] || []).filter(function (c) {
+              return c.personId !== person.id;
+            });
+        });
+      });
+    }
+    if (state.mayor && state.mayor.election) {
+      state.mayor.election.candidates = state.mayor.election.candidates
+        .filter(function (c) { return c.personId !== person.id; });
+    }
+    state.suitors = (state.suitors || []).filter(function (id) { return id !== person.id; });
+    person.isSuitor = false;
+  }
+
+  function marryPersons(state, person, spouse, targetDynasty) {
+    detachPerson(state, spouse);
+    spouse.dynastyId = targetDynasty.id;
+    spouse.generation = person.generation;
+    spouse.town = person.town;
+    person.spouseId = spouse.id;
+    spouse.spouseId = person.id;
+    if (!spouse.ambition) assignAmbition(state, spouse);
+  }
+
+  function eldestUnmarriedAdult(state, dynastyId, gender) {
+    var members = dynastyMembers(state, dynastyId).filter(function (p) {
+      return isAdult(p) && !p.spouseId && (!gender || p.gender === gender) &&
+        !(p.jailedUntil && p.jailedUntil > state.day);
+    }).sort(function (a, b) { return b.ageDays - a.ageDays; });
+    return members[0] || null;
+  }
+
+  function formAlliance(state, aId, bId) {
+    var key = allianceKey(aId, bId);
+    var ids = [aId, bId].sort();
+    state.alliances[key] = { a: ids[0], b: ids[1],
+      untilDay: state.day + data().PHASE3.allianceDays };
+    var feud = getFeud(state, aId, bId, false);
+    if (feud && feud.heat > 10) {
+      feud.heat = 10;
+      feud.compHeat = Math.min(feud.compHeat || 0, 10);
+    }
+  }
+
+  function proposeAllianceMarriageFor(state, actor, target, personId, dowry) {
+    var d = data();
+    ensurePhase3(state);
+    if (!target || target.extinct || target.id === actor.id) {
+      return err('No such rival house.');
+    }
+    dowry = Math.floor(dowry || 0);
+    if (dowry < 0 || dowry > d.PHASE3.allianceMaxDowry) {
+      return err('Dowry must be 0-' + d.PHASE3.allianceMaxDowry + ' gold.');
+    }
+    if (areAllied(state, actor.id, target.id)) {
+      return err('House ' + target.family + ' is already allied by marriage.');
+    }
+    var heat = feudHeat(state, actor.id, target.id);
+    if (heat >= 60) return err('Feud heat is too high for a marriage alliance.');
+    var key = allianceKey(actor.id, target.id);
+    var last = state.allianceCooldowns[key];
+    if (typeof last === 'number' && state.day - last < d.PHASE3.allianceCooldownDays) {
+      return err('A marriage proposal was made recently (' +
+        (last + d.PHASE3.allianceCooldownDays - state.day) + ' days).');
+    }
+    var person = state.people[personId];
+    if (!person || !person.alive || person.dynastyId !== actor.id) {
+      return err('Not a living family member.');
+    }
+    if (!isAdult(person) || person.spouseId) {
+      return err(person.name + ' must be an unmarried adult.');
+    }
+    var spouse = eldestUnmarriedAdult(state, target.id,
+      person.gender === 'Male' ? 'Female' : 'Male');
+    if (!spouse) return err('House ' + target.family + ' has no unmarried adult to marry.');
+    if (actor.gold < dowry) return err('Not enough gold for the dowry.');
+    state.allianceCooldowns[key] = state.day;
+    var allyRepFactor = clamp(((actor.reputation || 0) - (target.reputation || 0)) / 400,
+      -0.1, 0.15);
+    var acceptChance = clamp(0.35 + dowry / 2000 * 0.35 - heat / 200 +
+      (actor.rank - target.rank) * 0.08 + allyRepFactor, 0.05, 0.9);
+    if (!chance(state, acceptChance)) {
+      addHeat(state, actor.id, target.id, 5);
+      if (actor.id === state.playerDynastyId || target.id === state.playerDynastyId) {
+        alert(state, 'alliance',
+          'House ' + target.family + ' refuses the marriage alliance with House ' +
+          actor.family + '.', true);
+      }
+      return ok({ accepted: false, spouseId: spouse.id });
+    }
+    actor.gold = round2(actor.gold - dowry);
+    target.gold = round2(target.gold + dowry);
+    marryPersons(state, person, spouse, actor);
+    formAlliance(state, actor.id, target.id);
+    alert(state, 'alliance',
+      person.name + ' of House ' + actor.family + ' marries ' + spouse.name +
+      ' of House ' + target.family + ' — an alliance is sealed!',
+      actor.id === state.playerDynastyId || target.id === state.playerDynastyId);
+    if (actor.id === state.playerDynastyId) checkMilestone(state, 'alliance');
+    return ok({ accepted: true, spouseId: spouse.id, dowry: dowry });
+  }
+
+  function proposeAllianceMarriage(state, rivalDynastyId, personId, dowry) {
+    var target = rivalTarget(state, rivalDynastyId);
+    if (!target) return err('No such rival house.');
+    return proposeAllianceMarriageFor(state, playerDynasty(state), target, personId, dowry);
+  }
+
+  function acceptProposal(state) {
+    ensurePhase3(state);
+    var proposal = state.pendingProposal;
+    if (!proposal) return err('No marriage proposal is pending.');
+    var rival = state.dynasties[proposal.fromDynastyId];
+    var player = playerDynasty(state);
+    var theirs = state.people[proposal.theirPersonId];
+    var yours = state.people[proposal.yourPersonId];
+    if (!rival || rival.extinct || !theirs || !theirs.alive ||
+        theirs.dynastyId !== rival.id || theirs.spouseId ||
+        !yours || !yours.alive || yours.dynastyId !== player.id || yours.spouseId) {
+      state.pendingProposal = null;
+      return err('That proposal is no longer valid.');
+    }
+    var dowry = Math.min(proposal.dowry || 0, Math.max(rival.gold, 0));
+    rival.gold = round2(rival.gold - dowry);
+    player.gold = round2(player.gold + dowry);
+    marryPersons(state, yours, theirs, player);
+    formAlliance(state, player.id, rival.id);
+    state.pendingProposal = null;
+    alert(state, 'alliance',
+      yours.name + ' marries ' + theirs.name + ' of House ' + rival.family +
+      ' — an alliance is sealed!' + (dowry > 0 ? ' Dowry: ' + dowry + ' gold.' : ''), true);
+    checkMilestone(state, 'alliance');
+    return ok({ accepted: true, dowry: dowry });
+  }
+
+  function refuseProposal(state) {
+    ensurePhase3(state);
+    var proposal = state.pendingProposal;
+    if (!proposal) return err('No marriage proposal is pending.');
+    addHeat(state, state.playerDynastyId, proposal.fromDynastyId, 3);
+    state.pendingProposal = null;
+    alert(state, 'alliance', 'You refuse the marriage proposal.', false);
+    return ok({ accepted: false });
+  }
+
+  /* ---------- cadet branches & leaving ---------- */
+  function familyGroup(state, leaver) {
+    var group = [], seen = {};
+    function add(person) {
+      if (!person || !person.alive || seen[person.id]) return;
+      seen[person.id] = true;
+      group.push(person);
+      if (person.spouseId) add(state.people[person.spouseId]);
+      (person.childIds || []).forEach(function (cid) {
+        var child = state.people[cid];
+        if (child && child.dynastyId === leaver.dynastyId) add(child);
+      });
+    }
+    add(leaver);
+    return group;
+  }
+
+  function foundCadetBranch(state, parent, leaver, goldTaken) {
+    ensurePhase3(state);
+    if (livingDynasties(state).length >= data().PHASE3.dynastyCap) return null;
+    var headTown = headOf(state, parent) ? headOf(state, parent).town : parent.homeTown;
+    var branchTown = null;
+    businessesOf(state, parent.id).forEach(function (biz) {
+      if (!branchTown && biz.town !== headTown) branchTown = biz.town;
+    });
+    if (!branchTown) {
+      var others = data().TOWN_IDS.filter(function (t) { return t !== headTown; });
+      branchTown = pick(state, others);
+    }
+    var localRep = {};
+    data().TOWN_IDS.forEach(function (t) {
+      localRep[t] = round2((parent.localRep[t] || 0) * 0.5);
+    });
+    var branch = {
+      id: 'dyn-cadet-' + (state.nextId++), family: parent.family,
+      gold: round2(goldTaken), rank: Math.max(0, parent.rank - 1),
+      reputation: round2((parent.reputation || 0) * 0.4),
+      localRep: localRep, headId: leaver.id, homeTown: branchTown,
+      generation: leaver.generation, extinct: false, isPlayer: false,
+      lastSabotageDay: -999, cadetOf: parent.id, titleId: null, titlePeak: -1
+    };
+    state.dynasties[branch.id] = branch;
+    familyGroup(state, leaver).forEach(function (person) {
+      detachPerson(state, person);
+      person.dynastyId = branch.id;
+      person.town = branchTown;
+    });
+    alert(state, 'succession',
+      leaver.name + ' leaves House ' + parent.family + ' and founds a cadet branch in ' +
+      data().TOWNS[branchTown].name + ' with ' + Math.round(goldTaken) + ' gold.',
+      parent.id === state.playerDynastyId);
+    return branch;
+  }
+
+  /* Leaver takes frac of parent gold; cadet branch if cap allows,
+     else the family simply leaves (gold gone). */
+  function cadetOrLeave(state, parent, leaver, frac) {
+    var taken = round2(Math.max(parent.gold, 0) * frac);
+    parent.gold = round2(parent.gold - taken);
+    var branch = foundCadetBranch(state, parent, leaver, taken);
+    if (!branch) {
+      familyGroup(state, leaver).forEach(function (person) {
+        detachPerson(state, person);
+        person.dynastyId = null;
+      });
+      alert(state, 'succession',
+        leaver.name + ' leaves House ' + parent.family + ' with ' +
+        Math.round(taken) + ' gold.', parent.id === state.playerDynastyId);
+    }
+    return branch;
+  }
+
+  function confirmSuccession(state, personId) {
+    ensurePhase3(state);
+    var pending = state.pendingSuccession;
+    if (!pending) return err('No succession is pending.');
+    if (pending.candidates.indexOf(personId) < 0) {
+      return err('That person is not a succession candidate.');
+    }
+    var player = playerDynasty(state);
+    var chosen = state.people[personId];
+    if (!chosen || !chosen.alive || chosen.dynastyId !== player.id) {
+      return err('Not a living family member.');
+    }
+    var passedOver = pending.candidates.filter(function (id) {
+      return id !== personId;
+    }).map(function (id) { return state.people[id]; })
+      .filter(function (p) { return p && p.alive && p.dynastyId === player.id && isAdult(p); });
+    state.pendingSuccession = null;
+    if (personId === pending.chosenId) {
+      passedOver.forEach(function (p) {
+        if (chance(state, 0.25)) cadetOrLeave(state, player, p, 0.08);
+      });
+      alert(state, 'succession',
+        chosen.name + ' is confirmed as head of House ' + player.family + '.', true);
+      return ok({ headId: personId });
+    }
+    player.headId = personId;
+    player.generation = Math.max(player.generation, chosen.generation);
+    alert(state, 'succession',
+      chosen.name + ' is chosen over the eldest heir to lead House ' +
+      player.family + '.', true);
+    if (passedOver.length) {
+      var eldest = passedOver[0];
+      var taken = round2(Math.max(player.gold, 0) * 0.12);
+      var branch = null;
+      if (livingDynasties(state).length < data().PHASE3.dynastyCap) {
+        player.gold = round2(player.gold - taken);
+        branch = foundCadetBranch(state, player, eldest, taken);
+      }
+      if (!branch) {
+        player.reputation = round2((player.reputation || 0) - 5);
+        alert(state, 'succession',
+          eldest.name + ' stays, resentful at being passed over.', true);
+      }
+    }
+    return ok({ headId: personId });
+  }
+
+  /* ---------- ambitions ---------- */
+  function ambitionFulfilled(state, person, dynasty) {
+    if (person.ambition === 'wealth') return dynasty.gold >= 20000;
+    if (person.ambition === 'office') {
+      return !!person.officeId || (state.mayor && state.mayor.holderId === person.id);
+    }
+    if (person.ambition === 'family') {
+      return !!person.spouseId && (person.childIds || []).some(function (cid) {
+        return state.people[cid] && state.people[cid].alive;
+      });
+    }
+    if (person.ambition === 'trade') {
+      if (person.managingId) return true;
+      return Object.keys(person.tradeSkill || {}).some(function (t) {
+        return person.tradeSkill[t] >= 3;
+      });
+    }
+    return false;
+  }
+
+  function tickAmbitions(state) {
+    if (state.day % 360 !== 0) return;
+    var leavers = [];
+    Object.keys(state.people).forEach(function (id) {
+      var p = state.people[id];
+      if (!p.alive || !p.dynastyId || !p.ambition) return;
+      var dynasty = state.dynasties[p.dynastyId];
+      if (!dynasty || dynasty.extinct) return;
+      if (!p.ambitionDone && ambitionFulfilled(state, p, dynasty)) {
+        p.ambitionDone = true;
+        dynasty.reputation = round2((dynasty.reputation || 0) + 2);
+        if (dynasty.id === state.playerDynastyId) {
+          alert(state, 'regional',
+            p.name + ' fulfills their ambition (' + p.ambition + ').', false);
+        }
+        return;
+      }
+      if (!p.ambitionDone && state.day - (p.ambitionDay || 0) >= 3600 &&
+          dynasty.headId !== p.id) {
+        var head = headOf(state, dynasty);
+        if (head && head.spouseId === p.id) return;
+        var adults = dynastyMembers(state, dynasty.id).filter(isAdult).length;
+        if (adults > 6 && chance(state, 0.08)) leavers.push({ p: p, dynasty: dynasty });
+      }
+    });
+    leavers.forEach(function (entry) {
+      var p = entry.p, dynasty = entry.dynasty;
+      if (!p.alive || p.dynastyId !== dynasty.id) return;
+      var taken = round2(Math.max(dynasty.gold, 0) * 0.03);
+      dynasty.gold = round2(dynasty.gold - taken);
+      var branch = null;
+      if (taken >= 800) branch = foundCadetBranch(state, dynasty, p, taken);
+      if (!branch) {
+        familyGroup(state, p).forEach(function (person) {
+          detachPerson(state, person);
+          person.dynastyId = null;
+        });
+      }
+      if (dynasty.id === state.playerDynastyId) {
+        alert(state, 'succession',
+          p.name + ' leaves House ' + dynasty.family +
+          ', their ambition unfulfilled.', true);
+      }
+    });
+  }
+
+  /* ---------- extinction, auctions, immigrants ---------- */
+  function liquidateDynasty(state, dynasty) {
+    ensurePhase3(state);
+    if (!dynasty || dynasty.id === state.playerDynastyId || dynasty.liquidated) return;
+    dynasty.liquidated = true;
+    var d = data();
+    var townsWithProperty = {};
+    businessesOf(state, dynasty.id).forEach(function (biz) {
+      townsWithProperty[biz.town] = true;
+      biz.frozen = true;
+      var auction = {
+        id: 'au' + (state.nextId++), bizId: biz.id, town: biz.town,
+        type: biz.type, level: biz.level,
+        reserve: Math.round(d.PHASE3.auctionReserveFrac *
+          buyPrice(state, biz.town, biz.type) * biz.level),
+        endsDay: state.day + d.PHASE3.auctionDays, bids: {}
+      };
+      biz.auctionId = auction.id;
+      state.auctions.push(auction);
+    });
+    var goldTowns = Object.keys(townsWithProperty);
+    if (!goldTowns.length) goldTowns = [dynasty.homeTown];
+    var share = dynasty.gold / goldTowns.length;
+    goldTowns.forEach(function (townId) {
+      var pol = politicsTown(state, townId);
+      if (pol) pol.coffers = round2(pol.coffers + share);
+    });
+    dynasty.gold = 0;
+    /* Offices and mayoralty vacated. */
+    d.TOWN_IDS.forEach(function (townId) {
+      var pol = politicsTown(state, townId);
+      if (!pol) return;
+      d.OFFICE_IDS.forEach(function (officeId) {
+        var off = pol.offices[officeId];
+        if (off.dynastyId === dynasty.id) {
+          var holder = off.holderId ? state.people[off.holderId] : null;
+          if (holder && holder.officeTown === townId && holder.officeId === officeId) {
+            holder.officeId = null;
+            holder.officeTown = null;
+          }
+          pol.offices[officeId] = { holderId: null, dynastyId: null, termEnd: 0, unpaidAlerted: false };
+        }
+      });
+    });
+    if (state.mayor && state.mayor.dynastyId === dynasty.id) {
+      state.mayor.holderId = null;
+      state.mayor.dynastyId = null;
+      state.mayor.termEnd = 0;
+    }
+    Object.keys(state.feuds).forEach(function (key) {
+      var feud = state.feuds[key];
+      if (feud.a === dynasty.id || feud.b === dynasty.id) delete state.feuds[key];
+    });
+    Object.keys(state.alliances).forEach(function (key) {
+      var alliance = state.alliances[key];
+      if (alliance.a === dynasty.id || alliance.b === dynasty.id) {
+        delete state.alliances[key];
+      }
+    });
+    Object.keys(state.allianceCooldowns).forEach(function (key) {
+      if (key.split('|').indexOf(dynasty.id) >= 0) delete state.allianceCooldowns[key];
+    });
+    state.caravans = state.caravans.filter(function (cv) {
+      return cv.ownerId !== dynasty.id;
+    });
+    state.contracts.forEach(function (contract) {
+      if (contract.status === 'taken' && contract.takenBy === dynasty.id) {
+        contract.status = 'failed';
+        var pol2 = politicsTown(state, contract.town);
+        if (pol2) pol2.coffers = round2(pol2.coffers + contract.reward);
+      }
+    });
+    if (state.pendingProposal &&
+        state.pendingProposal.fromDynastyId === dynasty.id) {
+      state.pendingProposal = null;
+    }
+    state.nextRivalRiseDay = state.day + d.PHASE3.immigrantRiseEveryDays;
+    alert(state, 'auction',
+      'House ' + dynasty.family + ' is extinct. Its businesses go to estate auction.', true);
+  }
+
+  function auctionHighBid(auction) {
+    var high = 0, bidder = null;
+    Object.keys(auction.bids || {}).forEach(function (id) {
+      if (auction.bids[id] > high) { high = auction.bids[id]; bidder = id; }
+    });
+    return { amount: high, dynastyId: bidder };
+  }
+
+  function placeBidFor(state, dynasty, auctionId, amount) {
+    ensurePhase3(state);
+    var auction = null;
+    state.auctions.forEach(function (a) { if (a.id === auctionId) auction = a; });
+    if (!auction) return err('No such auction.');
+    amount = Math.floor(amount);
+    var high = auctionHighBid(auction);
+    if (!(amount > high.amount)) {
+      return err('Bid must beat the current high bid of ' + high.amount + ' gold.');
+    }
+    if (amount > dynasty.gold) return err('Bid cannot exceed your gold.');
+    auction.bids[dynasty.id] = amount;
+    return ok({ auctionId: auctionId, amount: amount, highBid: amount });
+  }
+  function placeBid(state, auctionId, amount) {
+    return placeBidFor(state, playerDynasty(state), auctionId, amount);
+  }
+
+  function auctionInfo(state, auctionId) {
+    ensurePhase3(state);
+    function enrich(auction) {
+      var high = auctionHighBid(auction);
+      var highDyn = high.dynastyId ? state.dynasties[high.dynastyId] : null;
+      return {
+        id: auction.id, bizId: auction.bizId, town: auction.town,
+        townId: auction.town, type: auction.type, level: auction.level,
+        reserve: auction.reserve, endsDay: auction.endsDay,
+        daysLeft: auction.endsDay - state.day, bids: auction.bids,
+        highBid: high.amount, highBidderId: high.dynastyId,
+        highBidderFamily: highDyn ? highDyn.family : null,
+        yourBid: auction.bids[state.playerDynastyId] || null
+      };
+    }
+    if (auctionId) {
+      var found = null;
+      state.auctions.forEach(function (a) { if (a.id === auctionId) found = a; });
+      return found ? enrich(found) : null;
+    }
+    return state.auctions.map(enrich);
+  }
+
+  function resolveAuction(state, auction) {
+    var d = data();
+    ensurePhase3(state);
+    var biz = state.businesses[auction.bizId];
+    state.auctions = state.auctions.filter(function (a) { return a.id !== auction.id; });
+    state.stats.auctionsResolved += 1;
+    if (!biz) return null;
+    var bids = Object.keys(auction.bids || {}).map(function (id) {
+      return { dynastyId: id, amount: auction.bids[id] };
+    }).sort(function (a, b) { return b.amount - a.amount; });
+    var winner = null;
+    for (var i = 0; i < bids.length; i++) {
+      var dyn = state.dynasties[bids[i].dynastyId];
+      if (bids[i].amount >= auction.reserve && dyn && !dyn.extinct &&
+          dyn.gold >= bids[i].amount) {
+        winner = bids[i];
+        break;
+      }
+    }
+    var pol = politicsTown(state, auction.town);
+    if (winner) {
+      var winDyn = state.dynasties[winner.dynastyId];
+      winDyn.gold = round2(winDyn.gold - winner.amount);
+      if (pol) pol.coffers = round2(pol.coffers + winner.amount);
+      if (biz.managerId && state.people[biz.managerId]) {
+        state.people[biz.managerId].managingId = null;
+      }
+      biz.ownerId = winner.dynastyId;
+      biz.frozen = false;
+      biz.auctionId = null;
+      biz.managerId = null;
+      biz.guards = 0;
+      biz.damagedUntil = 0;
+      biz.orders = { enabled: false, buyBelow: null, sellAbove: null,
+        inputTarget: 40, good: null };
+      if (winner.dynastyId === state.playerDynastyId) {
+        state.stats.auctionsWon += 1;
+      }
+      alert(state, 'auction',
+        'House ' + winDyn.family + ' wins the ' + businessDef(biz.type).name +
+        ' in ' + d.TOWNS[auction.town].name + ' at auction for ' +
+        winner.amount + ' gold.', true);
+      return { winnerId: winner.dynastyId, amount: winner.amount };
+    }
+    var salvage = Math.round(d.PHASE3.auctionSalvageFrac *
+      buyPrice(state, auction.town, auction.type) * auction.level);
+    if (pol) pol.coffers = round2(pol.coffers + salvage);
+    if (biz.managerId && state.people[biz.managerId]) {
+      state.people[biz.managerId].managingId = null;
+    }
+    delete state.businesses[biz.id];
+    alert(state, 'auction',
+      'No qualifying bid for the ' + businessDef(auction.type).name + ' in ' +
+      d.TOWNS[auction.town].name + '; it is sold for salvage (' + salvage + ' gold).', false);
+    return { winnerId: null, salvage: salvage };
+  }
+
+  function spawnImmigrantRival(state) {
+    var d = data();
+    ensurePhase3(state);
+    if (livingDynasties(state).length >= d.PHASE3.dynastyCap) return null;
+    var usedFamilies = {};
+    Object.keys(state.dynasties).forEach(function (id) {
+      usedFamilies[state.dynasties[id].family] = true;
+    });
+    var families = d.FAMILY_NAMES.filter(function (f) { return !usedFamilies[f]; });
+    var family = families.length ? pick(state, families) : pick(state, d.FAMILY_NAMES);
+    var homeCounts = {};
+    d.TOWN_IDS.forEach(function (t) { homeCounts[t] = 0; });
+    livingDynasties(state).forEach(function (dyn) {
+      if (!dyn.isPlayer) homeCounts[dyn.homeTown] += 1;
+    });
+    var homeTown = d.TOWN_IDS.slice().sort(function (a, b) {
+      return homeCounts[a] - homeCounts[b];
+    })[0];
+    var localRep = {};
+    d.TOWN_IDS.forEach(function (t) { localRep[t] = t === homeTown ? 30 : 0; });
+    var dynasty = {
+      id: 'dyn-immigrant-' + (state.nextId++), family: family,
+      gold: d.PHASE3.immigrantGold, rank: 1, reputation: 20,
+      localRep: localRep, headId: null, homeTown: homeTown,
+      generation: 1, extinct: false, isPlayer: false,
+      lastSabotageDay: -999, titleId: null, titlePeak: -1
+    };
+    state.dynasties[dynasty.id] = dynasty;
+    var gender = chance(state, 0.5) ? 'Male' : 'Female';
+    var portraits = gender === 'Male'
+      ? ['rival-m1.webp', 'rival-m2.webp'] : ['rival-f1.webp', 'rival-f3.webp'];
+    var head = makePerson(state, {
+      gender: gender, portrait: pick(state, portraits),
+      age: randInt(state, 24, 34), traits: randomTraits(state, 1),
+      dynastyId: dynasty.id, town: homeTown, generation: 1
+    });
+    dynasty.headId = head.id;
+    var spouse = makePerson(state, {
+      gender: gender === 'Male' ? 'Female' : 'Male',
+      age: randInt(state, 24, 34), traits: randomTraits(state, 1),
+      dynastyId: dynasty.id, town: homeTown, generation: 1
+    });
+    head.spouseId = spouse.id;
+    spouse.spouseId = head.id;
+    assignAmbition(state, head);
+    assignAmbition(state, spouse);
+    state.nextRivalRiseDay = state.day + d.PHASE3.immigrantRiseEveryDays;
+    state.stats.immigrantRises += 1;
+    alert(state, 'regional',
+      'A new house rises: House ' + family + ' settles in ' +
+      d.TOWNS[homeTown].name + '.', true);
+    return dynasty;
+  }
+
+  /* ---------- daily phase-3 tick ---------- */
+  function tickPhase3(state) {
+    var d = data();
+    ensurePhase3(state);
+
+    /* Mayor election window / resolution + salary. */
+    openMayorElectionIfDue(state);
+    if (state.mayor.election && state.day >= state.mayor.election.day) {
+      resolveMayorElection(state);
+    }
+    var mayorDyn = mayorActiveDynasty(state);
+    if (mayorDyn) {
+      var pol = politicsTown(state, 'crownspire');
+      if (pol) {
+        var paid = Math.min(pol.coffers, d.PHASE3.mayorSalaryDaily);
+        if (paid > 0) {
+          pol.coffers = round2(pol.coffers - paid);
+          mayorDyn.gold = round2(mayorDyn.gold + paid);
+        }
+      }
+    }
+
+    /* Bandit confederation: monthly check, ~every 900 days. */
+    if (state.regional.banditUntil && state.day >= state.regional.banditUntil) {
+      state.regional.banditUntil = 0;
+      state.regional.bountyTotal = 0;
+      state.regional.bountyContributors = {};
+      alert(state, 'regional', 'The bandit confederation disperses.', false);
+    }
+    if (state.day % d.PHASE3.banditCheckDays === 0 &&
+        !(state.regional.banditUntil > state.day) &&
+        chance(state, d.PHASE3.banditChance)) {
+      state.regional.banditUntil = state.day + d.PHASE3.banditDays;
+      state.regional.bountyUntil = state.regional.banditUntil;
+      state.regional.bountyTotal = 0;
+      state.regional.bountyContributors = {};
+      alert(state, 'regional',
+        'A bandit confederation plagues the roads! Caravan robbery risk soars for ' +
+        d.PHASE3.banditDays + ' days. A bounty of ' + state.regional.bountyNeeded +
+        ' gold would break them.', true);
+    }
+
+    /* Royal summons every ~720 days. */
+    if (state.day - state.regional.lastSummonsDay >= d.PHASE3.summonsEveryDays) {
+      state.regional.lastSummonsDay = state.day;
+      livingDynasties(state).forEach(function (dynasty) {
+        if (dynasty.rank < 2 && !isMayorDynasty(state, dynasty.id)) return;
+        if (dynasty.id === state.playerDynastyId) {
+          if (!state.pendingDecision) {
+            state.pendingDecision = { kind: 'summons', cost: d.PHASE3.summonsCost,
+              expiresDay: state.day + d.PHASE3.summonsWindowDays };
+            alert(state, 'regional',
+              'A royal summons arrives: attend court for ' + d.PHASE3.summonsCost +
+              ' gold within ' + d.PHASE3.summonsWindowDays + ' days, or refuse.', true);
+          }
+        } else {
+          var pays = dynasty.gold > 3000;
+          if (pays) dynasty.gold = round2(dynasty.gold - d.PHASE3.summonsCost);
+          applySummons(state, dynasty, pays);
+        }
+      });
+    }
+    if (state.pendingDecision && state.day > state.pendingDecision.expiresDay) {
+      applySummons(state, playerDynasty(state), false);
+      state.pendingDecision = null;
+      alert(state, 'regional',
+        'The royal summons expires unanswered. The court remembers.', true);
+    }
+    if (state.pendingProposal && state.day > state.pendingProposal.expiresDay) {
+      addHeat(state, state.playerDynastyId, state.pendingProposal.fromDynastyId, 3);
+      state.pendingProposal = null;
+      alert(state, 'alliance', 'The marriage proposal expires unanswered.', true);
+    }
+    if (state.pendingSuccession && state.day > state.pendingSuccession.expiresDay) {
+      var chosenId = state.pendingSuccession.chosenId;
+      confirmSuccession(state, chosenId);
+    }
+    Object.keys(state.alliances).forEach(function (key) {
+      var alliance = state.alliances[key];
+      if (state.day >= alliance.untilDay) {
+        delete state.alliances[key];
+        if (alliance.a === state.playerDynastyId ||
+            alliance.b === state.playerDynastyId) {
+          var otherId = alliance.a === state.playerDynastyId ? alliance.b : alliance.a;
+          var other = state.dynasties[otherId];
+          alert(state, 'alliance',
+            'Your marriage alliance with House ' + (other ? other.family : '?') +
+            ' expires. The marriage remains.', true);
+        }
+      }
+    });
+
+    /* Auctions resolve at endsDay. */
+    state.auctions.slice().forEach(function (auction) {
+      if (state.day >= auction.endsDay) resolveAuction(state, auction);
+    });
+
+    /* Immigrant house rises when rivals run thin. */
+    var living = livingDynasties(state);
+    var livingRivals = living.filter(function (dyn) { return !dyn.isPlayer; }).length;
+    if (livingRivals < 4 && living.length < d.PHASE3.dynastyCap &&
+        state.day >= state.nextRivalRiseDay) {
+      spawnImmigrantRival(state);
+    }
+
+    checkTitles(state);
+    tickAmbitions(state);
+  }
+
+  /* ---------- rival phase-3 AI (weekly, from tickRivalPolitics) ---------- */
+  function tickRivalPhase3(state, dynasty) {
+    var d = data();
+    ensurePhase3(state);
+    var mine = businessesOf(state, dynasty.id);
+
+    /* Mayor campaign. */
+    if (state.mayor.election && dynasty.gold > 3000 &&
+        mayorDynastyEligible(state, dynasty)) {
+      var adults = eligibleAdults(state, dynasty);
+      var existing = null;
+      state.mayor.election.candidates.forEach(function (c) {
+        if (c.dynastyId === dynasty.id) existing = c;
+      });
+      var person = existing ? state.people[existing.personId] : null;
+      if (!person) {
+        for (var i = 0; i < adults.length; i++) {
+          if (mayorEligible(state, adults[i].id).ok) { person = adults[i]; break; }
+        }
+      }
+      if (person && person.alive) {
+        var cap = Math.min(1500, dynasty.gold * 0.08);
+        var spent = existing ? existing.spent : 0;
+        var chunk = Math.max(d.PHASE3.mayorMinSpend, Math.round(cap / 6));
+        var spend = Math.min(chunk, Math.floor(cap - spent));
+        if (spend >= d.PHASE3.mayorMinSpend) {
+          campaignMayorFor(state, dynasty, person.id, spend);
+        }
+      }
+    }
+
+    /* Mayor powers. */
+    if (isMayorDynasty(state, dynasty.id)) {
+      var target = mine.length >= 4 ? 0.95 : 1.1;
+      if (Math.abs(state.mayor.regionalTaxMult - target) > 0.01) {
+        setRegionalTaxFor(state, dynasty, target);
+      }
+      if (dynasty.gold > 4000) callFestivalFor(state, dynasty, dynasty.homeTown);
+      var head = headOf(state, dynasty);
+      if (head && head.jailedUntil && head.jailedUntil > state.day &&
+          dynasty.gold >= d.PHASE3.pardonCost) {
+        pardonFor(state, dynasty, head.id);
+      }
+      if (dynasty.gold > 3000 && chance(state, 0.1)) {
+        var weakest = d.TOWN_IDS.slice().sort(function (a, b) {
+          return (dynasty.localRep[a] || 0) - (dynasty.localRep[b] || 0);
+        })[0];
+        grantCharterFor(state, dynasty, weakest);
+      }
+    }
+
+    /* Auction bids. */
+    state.auctions.slice().forEach(function (auction) {
+      if (mine.length >= data().PHASE3.rivalExpansionCap) return;
+      if (!canBuyProperty(state, dynasty, auction.town)) return;
+      if (expectedProfit(state, auction.town, auction.type) <= 0) return;
+      var capBid = Math.min(dynasty.gold * 0.5, auction.reserve * 1.8);
+      var high = auctionHighBid(auction);
+      if (high.dynastyId === dynasty.id || high.amount >= capBid) return;
+      if (!chance(state, 0.6)) return;
+      var bid = Math.floor(Math.min(capBid,
+        Math.max(auction.reserve, high.amount * 1.1 + 10)));
+      if (bid > high.amount) placeBidFor(state, dynasty, auction.id, bid);
+    });
+
+    /* Bounty contribution. */
+    if (state.regional.banditUntil > state.day && dynasty.gold > 2000) {
+      var towns = {};
+      mine.forEach(function (b) { towns[b.town] = true; });
+      var runsCaravans = state.caravans.some(function (cv) {
+        return cv.ownerId === dynasty.id;
+      });
+      if ((runsCaravans || Object.keys(towns).length >= 2) && chance(state, 0.5)) {
+        var need = state.regional.bountyNeeded - state.regional.bountyTotal;
+        if (need > 0) contributeBountyFor(state, dynasty, Math.min(200, need));
+      }
+    }
+
+    /* Family: all unmarried adults court suitors (gift when rich).
+       Low weekly chance + household cap keep upkeep sane. */
+    if (dynasty.gold > 800 && dynastyMembers(state, dynasty.id).length < 8) {
+      dynastyMembers(state, dynasty.id).filter(function (p) {
+        return isAdult(p) && !p.spouseId && ageYears(p) >= 18 && ageYears(p) <= 45 &&
+          !(p.jailedUntil && p.jailedUntil > state.day);
+      }).forEach(function (p) {
+        if (!chance(state, 0.015) || dynasty.gold <= 800) return;
+        dynasty.gold = round2(dynasty.gold - d.ECON.courtGift);
+        var spouse = makePerson(state, {
+          gender: p.gender === 'Male' ? 'Female' : 'Male',
+          age: randInt(state, 18, 32), traits: randomTraits(state, 1),
+          dynastyId: dynasty.id, town: p.town, generation: p.generation
+        });
+        p.spouseId = spouse.id;
+        spouse.spouseId = p.id;
+        assignAmbition(state, spouse);
+      });
+    }
+
+    /* Educate children 6-12 when rich. */
+    if (dynasty.gold > 1500 && chance(state, 0.1)) {
+      var kids = dynastyMembers(state, dynasty.id).filter(function (p) {
+        var age = ageYears(p);
+        return age >= 6 && age <= 12 && !p.education;
+      });
+      if (kids.length) {
+        var kid = pick(state, kids);
+        var head2 = headOf(state, dynasty);
+        var track = 'letters', bizType = null;
+        if (head2 && (hasTrait(head2, 'shrewd') || hasTrait(head2, 'diligent'))) {
+          track = 'trade';
+          bizType = mine.length ? mine[0].type : 'merchant';
+        } else if (head2 && hasTrait(head2, 'hale')) {
+          track = 'arms';
+        } else if (head2 && hasTrait(head2, 'charming')) {
+          track = 'letters';
+        } else {
+          track = pick(state, ['trade', 'letters', 'arms']);
+          if (track === 'trade') bizType = mine.length ? mine[0].type : 'merchant';
+        }
+        setEducationFor(state, dynasty, kid.id, track, bizType);
+      }
+    }
+
+    /* Alliance proposals: rival-rival occasionally; rival->player
+       at most yearly, heat < 40, one pending at a time. */
+    if (dynasty.gold > 2000 && chance(state, 0.01)) {
+      var others = livingDynasties(state).filter(function (other) {
+        return !other.isPlayer && other.id !== dynasty.id &&
+          feudHeat(state, dynasty.id, other.id) < 60 &&
+          !areAllied(state, dynasty.id, other.id);
+      });
+      if (others.length) {
+        var targetDyn = pick(state, others);
+        var myAdult = eldestUnmarriedAdult(state, dynasty.id, null);
+        if (myAdult) {
+          proposeAllianceMarriageFor(state, dynasty, targetDyn, myAdult.id,
+            Math.min(500, Math.floor(dynasty.gold * 0.03)));
+        }
+      }
+    }
+    if (!state.pendingProposal && chance(state, 0.02) &&
+        feudHeat(state, dynasty.id, state.playerDynastyId) < 40 &&
+        !areAllied(state, dynasty.id, state.playerDynastyId) &&
+        state.day - (dynasty.lastProposalDay || -9999) >= 360) {
+      var player = playerDynasty(state);
+      var theirAdult = eldestUnmarriedAdult(state, dynasty.id, null);
+      var yourAdult = theirAdult ? eldestUnmarriedAdult(state, player.id,
+        theirAdult.gender === 'Male' ? 'Female' : 'Male') : null;
+      if (theirAdult && yourAdult && !player.extinct) {
+        dynasty.lastProposalDay = state.day;
+        var dowry = Math.round(Math.min(1000, dynasty.gold * 0.05) / 50) * 50;
+        state.pendingProposal = {
+          fromDynastyId: dynasty.id, theirPersonId: theirAdult.id,
+          yourPersonId: yourAdult.id, dowry: dowry,
+          expiresDay: state.day + d.PHASE3.proposalWindowDays
+        };
+        alert(state, 'alliance',
+          'House ' + dynasty.family + ' proposes a marriage alliance: ' +
+          theirAdult.name + ' to wed ' + yourAdult.name +
+          (dowry > 0 ? ', dowry ' + dowry + ' gold' : '') + '.', true);
+      }
+    }
   }
 
   return {
@@ -215261,12 +217031,28 @@ var GMEngine = (function () {
     abandonContract: abandonContract,
     officesHeldBy: officesHeldBy, officeTitle: officeTitle,
     electionInfo: electionInfo,
+    /* Phase 3 */
+    ensurePhase3: ensurePhase3, campaignMayor: campaignMayor,
+    mayorInfo: mayorInfo, mayorEligible: mayorEligible,
+    setRegionalTax: setRegionalTax, callFestival: callFestival,
+    pardon: pardon, grantCharter: grantCharter,
+    influenceScore: influenceScore, regionalTitle: regionalTitle,
+    contributeBounty: contributeBounty, resolveDecision: resolveDecision,
+    setEducation: setEducation,
+    proposeAllianceMarriage: proposeAllianceMarriage,
+    acceptProposal: acceptProposal, refuseProposal: refuseProposal,
+    areAllied: areAllied, confirmSuccession: confirmSuccession,
+    placeBid: placeBid, auctionInfo: auctionInfo,
     _internals: { rand: rand, killPerson: killPerson, succeed: succeed,
       marketBuy: marketBuy, marketSell: marketSell, alert: alert,
       resolveElection: resolveElection, applySabotage: applySabotage,
       tickPolitics: tickPolitics, tickBusiness: tickBusiness, tickEvents: tickEvents,
       priceWarFactor: priceWarFactor, addHeat: addHeat,
-      contractStock: contractStock }
+      contractStock: contractStock,
+      resolveMayorElection: resolveMayorElection,
+      liquidateDynasty: liquidateDynasty, resolveAuction: resolveAuction,
+      spawnImmigrantRival: spawnImmigrantRival,
+      foundCadetBranch: foundCadetBranch }
   };
 })();
 
@@ -215314,11 +217100,14 @@ var GMSave = (function () {
       state.caravans = state.caravans || [];
       state.events = state.events || [];
       state.suitors = state.suitors || [];
-      /* Phase 2 politics backfill (additive; phase-1 saves gain
-         offices/feuds/contracts here). Guarded: load never throws
+      /* Phase 3 backfill (additive; phase-1/2 saves gain
+         offices/feuds/contracts/mayor/region here). Guarded: load never throws
          even if the engine segment is absent. */
       try {
         if (typeof GMEngine !== 'undefined' && GMEngine &&
+            typeof GMEngine.ensurePhase3 === 'function') {
+          GMEngine.ensurePhase3(state);
+        } else if (typeof GMEngine !== 'undefined' && GMEngine &&
             typeof GMEngine.ensurePolitics === 'function') {
           GMEngine.ensurePolitics(state);
         }
@@ -215453,6 +217242,23 @@ var GMAudio = (function () {
       });
     },
     bell: function () { tone(1046, 0.5, 'sine', 0.05); tone(1568, 0.4, 'sine', 0.03, 0.02); },
+    /* Mayor won: a fuller fanfare crowned with a gavel knock. */
+    mayorFanfare: function () {
+      [523, 659, 784, 1046, 1318].forEach(function (f, i) {
+        tone(f, 0.26, 'triangle', 0.06, i * 0.12);
+      });
+      tone(190, 0.07, 'square', 0.07, 0.66);
+      tone(120, 0.1, 'triangle', 0.09, 0.67);
+    },
+    /* Auction won: gavel knocks, then coins. */
+    auctionWin: function () {
+      tone(190, 0.07, 'square', 0.07);
+      tone(120, 0.09, 'triangle', 0.09, 0.01);
+      tone(165, 0.1, 'square', 0.08, 0.16);
+      tone(105, 0.13, 'triangle', 0.1, 0.17);
+      tone(1180, 0.09, 'square', 0.03, 0.34);
+      tone(1560, 0.14, 'square', 0.03, 0.41);
+    },
     /* Three wooden knocks — elections, tax decrees, campaigns. */
     gavel: function () {
       tone(190, 0.07, 'square', 0.07);
@@ -215508,6 +217314,13 @@ var GuildmasterGame = (function () {
   var caravanForm = { from: 'millbrook', to: 'crownspire', good: 'grain', guards: 1, recurring: true };
   var campaignPick = {};     /* 'town|office' -> personId chosen to run */
   var lastAlertSeen = 0;
+  /* Phase 3 picker state (survives the per-tick re-render). */
+  var mayorPick = null;      /* personId chosen to run for mayor */
+  var festivalTown = 'crownspire';
+  var charterTown = 'crownspire';
+  var marryPick = {};        /* dynastyId -> personId offered in marriage */
+  var marryDowry = {};       /* dynastyId -> dowry gold */
+  var eduPick = {};          /* personId -> business type for trade track */
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -215546,7 +217359,10 @@ var GuildmasterGame = (function () {
   ];
   function ensurePol() {
     try {
-      if (state && E && typeof E.ensurePolitics === 'function') E.ensurePolitics(state);
+      if (!state || !E) return;
+      /* ensurePhase3 backfills phase 3 and calls ensurePolitics. */
+      if (typeof E.ensurePhase3 === 'function') E.ensurePhase3(state);
+      else if (typeof E.ensurePolitics === 'function') E.ensurePolitics(state);
     } catch (e) { /* rendering defaults below cover a missing backfill */ }
   }
   var OFFICE_ICONS = {
@@ -215734,6 +217550,225 @@ var GuildmasterGame = (function () {
     return date.season + ' ' + date.year + ' (in ' + d + 'd)';
   }
 
+  /* ---------- phase 3 helpers (same defensive pattern: every engine
+     call and state access is guarded so a partial/old state renders
+     defaults instead of throwing) ---------- */
+  function mayorState() {
+    var m = state && state.mayor ? state.mayor : null;
+    return m || { holderId: null, dynastyId: null, termEnd: null,
+      nextElectionDay: null, election: null, regionalTaxMult: 1,
+      regionalTaxCooldownUntil: 0, festivalCooldownUntil: 0,
+      pardonCooldownUntil: 0, charterCooldownUntil: 0 };
+  }
+  function isMayorDynasty() {
+    var m = mayorState();
+    return !!(m.dynastyId && player() && m.dynastyId === player().id);
+  }
+  function mayorPerson() {
+    var m = mayorState();
+    if (!m.holderId || m.holderId === 'crown') return null;
+    return state.people[m.holderId] || null;
+  }
+  function mayorDynasty() {
+    var m = mayorState();
+    if (!m.dynastyId || m.dynastyId === 'crown') return null;
+    return state.dynasties[m.dynastyId] || null;
+  }
+  /* Adults who may stand for mayor: living, not jailed, and holding no
+     office outside Crownspire (a Crownspire office is vacated on
+     winning). */
+  function mayorAdults() {
+    return E.dynastyMembers(state, player().id).filter(function (person) {
+      if (!person.alive || !E.isAdult(person) || isJailed(person)) return false;
+      if (person.officeId && person.officeTown &&
+          person.officeTown !== 'crownspire') return false;
+      return true;
+    });
+  }
+  function pickedMayorCandidate(adults) {
+    var i;
+    for (i = 0; i < adults.length; i++) {
+      if (adults[i].id === mayorPick) return adults[i];
+    }
+    var own = ownMayorCandidate();
+    if (own) {
+      for (i = 0; i < adults.length; i++) {
+        if (adults[i].id === own.personId) return adults[i];
+      }
+    }
+    var h = head();
+    if (h) {
+      for (i = 0; i < adults.length; i++) {
+        if (adults[i].id === h.id) return adults[i];
+      }
+    }
+    return adults[0] || null;
+  }
+  function ownMayorCandidate() {
+    var election = mayorState().election;
+    if (!election || !Array.isArray(election.candidates)) return null;
+    var p = player();
+    for (var i = 0; i < election.candidates.length; i++) {
+      var c = election.candidates[i];
+      if (c && c.dynastyId === p.id) return c;
+    }
+    return null;
+  }
+  /* Eligibility per spec, with the engine's word preferred when it
+     gives one. Noble rank, or Patrician + 3 offices incl. Crownspire
+     + Crownspire local reputation 120. */
+  function mayorEligibility() {
+    var p = player();
+    var local = null;
+    if (p.rank >= 3) local = { ok: true, reason: '' };
+    else if (p.rank >= 2) {
+      var held = myOffices();
+      var hasCapital = held.some(function (h) { return h.town === 'crownspire'; });
+      var rep = Math.floor(p.localRep.crownspire || 0);
+      if (held.length >= 3 && hasCapital && rep >= 120) {
+        local = { ok: true, reason: '' };
+      } else {
+        local = { ok: false, reason: 'A Patrician may stand only with ' +
+          '3+ offices including one in Crownspire and Crownspire ' +
+          'reputation 120 (yours: ' + held.length + ' offices' +
+          (hasCapital ? ', incl. Crownspire' : ', none in Crownspire') +
+          ', reputation ' + rep + '). Noble rank always qualifies.' };
+      }
+    } else {
+      local = { ok: false, reason: 'Only a Noble house may stand for ' +
+        'Mayor — or a Patrician holding 3+ offices including one in ' +
+        'Crownspire with Crownspire reputation 120.' };
+    }
+    try {
+      if (E && typeof E.mayorEligible === 'function') {
+        var args = [p, p.id];
+        for (var i = 0; i < args.length; i++) {
+          var r = E.mayorEligible(state, args[i]);
+          if (r && typeof r === 'object' && typeof r.ok === 'boolean') {
+            if (r.ok) return { ok: true, reason: '' };
+            if (r.reason || r.error) {
+              return { ok: false, reason: r.reason || r.error };
+            }
+          } else if (r === true) return { ok: true, reason: '' };
+        }
+        /* Engine said no (or nothing usable): trust it only when the
+           local reading also says no, so a signature mismatch can
+           never lock an eligible house out of its own UI. */
+        if (!local.ok) return local;
+      }
+    } catch (e) { /* local reading stands */ }
+    return local;
+  }
+  function influenceOf(dyn) {
+    try {
+      if (E && typeof E.influenceScore === 'function') {
+        var args = [dyn, dyn.id];
+        for (var i = 0; i < args.length; i++) {
+          var v = E.influenceScore(state, args[i]);
+          if (typeof v === 'number' && isFinite(v)) return v;
+        }
+      }
+    } catch (e) { /* estimate below */ }
+    var offices = 0, towns = {}, rep = 0;
+    D.TOWN_IDS.forEach(function (tid) {
+      rep += dyn.localRep[tid] || 0;
+      OFFICE_IDS.forEach(function (oid) {
+        var seat = officeSeat(tid, oid);
+        if (seat && seat.dynastyId === dyn.id) offices += 1;
+      });
+    });
+    E.businessesOf(state, dyn.id).forEach(function (b) { towns[b.town] = true; });
+    var m = mayorState();
+    return offices * 10 + Object.keys(towns).length * 8 + rep * 0.2 +
+      dyn.rank * 15 + (m.dynastyId === dyn.id ? 60 : 0);
+  }
+  function titleOf(dyn) {
+    try {
+      if (E && typeof E.regionalTitle === 'function') {
+        var args = [dyn, dyn.id];
+        for (var i = 0; i < args.length; i++) {
+          var t = E.regionalTitle(state, args[i]);
+          if (t && typeof t === 'object' && t.name) return t;
+          if (typeof t === 'string' && t) return { name: t };
+        }
+      }
+    } catch (e) { /* thresholds below */ }
+    var influence = influenceOf(dyn);
+    var dynHead = E.headOf(state, dyn);
+    var female = dynHead && dynHead.gender === 'Female';
+    if (influence >= 150) {
+      return { id: 'paramount', influence: influence,
+        name: female ? 'Lady Paramount' : 'Lord Paramount' };
+    }
+    if (influence >= 90) {
+      return { id: 'trade-prince', influence: influence,
+        name: female ? 'Trade Princess' : 'Trade Prince' };
+    }
+    if (influence >= 40) {
+      return { id: 'regional-power', influence: influence,
+        name: 'Regional Power' };
+    }
+    return null;
+  }
+  function nextTitleText(influence) {
+    if (influence < 40) return 'Regional Power at 40 influence';
+    if (influence < 90) return 'Trade Prince/Princess at 90 influence';
+    if (influence < 150) return 'Lord/Lady Paramount at 150 influence';
+    return 'the highest regional title';
+  }
+  function allianceWith(dynastyId) {
+    var alliances = (state && state.alliances) || {};
+    var a = player().id, b = dynastyId;
+    var rec = alliances[a + '|' + b] || alliances[b + '|' + a] || null;
+    if (rec && rec.untilDay != null && rec.untilDay <= state.day) rec = null;
+    if (rec) return rec;
+    try {
+      if (E && typeof E.areAllied === 'function' &&
+          E.areAllied(state, a, b)) {
+        return { a: a, b: b, untilDay: null };
+      }
+    } catch (e) { /* no alliance */ }
+    return null;
+  }
+  function allianceCooldownLeft(dynastyId) {
+    var cds = (state && state.allianceCooldowns) || {};
+    var a = player().id, b = dynastyId;
+    var until = cds[a + '|' + b];
+    if (until == null) until = cds[b + '|' + a];
+    if (until && typeof until === 'object') until = until.untilDay;
+    return until && until > state.day ? daysUntil(until) : 0;
+  }
+  function yearsLeftText(untilDay) {
+    if (untilDay == null) return '';
+    var years = Math.max(0, (untilDay - state.day) / 360);
+    return years >= 1 ? years.toFixed(1) + ' years left'
+      : daysUntil(untilDay) + 'd left';
+  }
+  function cooldownNote(untilDay) {
+    return untilDay && untilDay > state.day
+      ? 'again in ' + daysUntil(untilDay) + 'd' : 'ready now';
+  }
+  function auctionHighBid(auction) {
+    var bids = (auction && auction.bids) || {};
+    var best = null;
+    Object.keys(bids).forEach(function (dynId) {
+      var amount = bids[dynId];
+      if (typeof amount === 'number' && (!best || amount > best.amount)) {
+        best = { dynastyId: dynId, amount: amount };
+      }
+    });
+    return best;
+  }
+  var AMBITION_LABELS = {
+    wealth: '💰 Dreams of wealth (house gold 20,000)',
+    office: '🏛️ Dreams of office',
+    family: '👨‍👩‍👧 Dreams of a family of their own',
+    trade: '⚖️ Dreams of mastering a trade'
+  };
+  var EDU_LABELS = {
+    trade: 'Trade', letters: 'Letters', arms: 'Arms'
+  };
+
   /* ---------- clock ---------- */
   function startClock() {
     stopClock();
@@ -215758,7 +217793,9 @@ var GuildmasterGame = (function () {
     if (state && state.pendingCeremony && !modal) {
       modal = { kind: 'ceremony', ceremony: state.pendingCeremony };
       state.pendingCeremony = null;
-      if (A) A.fanfare();
+      if (A && modal.ceremony.kind === 'mayor' &&
+          typeof A.mayorFanfare === 'function') A.mayorFanfare();
+      else if (A) A.fanfare();
       if (modal.ceremony.kind === 'election') {
         setTimeout(gavel, 420);
       }
@@ -215768,8 +217805,16 @@ var GuildmasterGame = (function () {
     if (!state) return;
     var fresh = state.alerts.filter(function (a) { return a.important && !a.read; });
     if (fresh.length && fresh.length !== lastAlertSeen) {
-      toast = fresh[fresh.length - 1].text;
-      if (A) A.alert();
+      var newest = fresh[fresh.length - 1];
+      toast = newest.text;
+      if (A) {
+        if (newest.kind === 'auction' &&
+            typeof A.auctionWin === 'function') A.auctionWin();
+        else if (newest.kind === 'auction') gavel();
+        else if ((newest.kind === 'mayor' || newest.kind === 'alliance') &&
+            typeof A.bell === 'function') A.bell();
+        else A.alert();
+      }
       setTimeout(function () { toast = null; render(); }, 4200);
     }
     lastAlertSeen = fresh.length;
@@ -215875,6 +217920,8 @@ var GuildmasterGame = (function () {
         '<span class="gm-pin-name">' + esc(D.TOWNS[tid].name) + '</span>' +
         (count ? '<span class="gm-pin-count">' + count + ' 🏭</span>' : '') +
         (holdsOfficeIn(tid) ? '<span class="gm-pin-office">🏛️ Office</span>' : '') +
+        (tid === 'crownspire' && isMayorDynasty()
+          ? '<span class="gm-pin-mayor">👑 Mayor</span>' : '') +
         (ev ? '<span class="gm-pin-event">' + esc(D.EVENTS[ev.kind].name) + '</span>' : '') +
         '</button>';
     });
@@ -216264,7 +218311,65 @@ var GuildmasterGame = (function () {
       (isJailed(person)
         ? '<small class="gm-jailed-badge">⛓️ Jailed — ' +
           daysUntil(person.jailedUntil) + 'd left</small>' : '') +
+      (mayorState().holderId === person.id
+        ? '<small class="gm-mayor-badge">👑 Mayor of Crownspire</small>' : '') +
+      (person.arms
+        ? '<small class="gm-arms-badge">⚔️ Arms-trained</small>' : '') +
+      (person.education
+        ? '<small class="gm-edu-badge">🎓 Studying ' +
+          esc(EDU_LABELS[person.education.track] ||
+            person.education.track || '') +
+          (person.education.track === 'trade' && person.education.bizType &&
+            D.BUSINESSES[person.education.bizType]
+            ? ' (' + esc(D.BUSINESSES[person.education.bizType].name) + ')'
+            : '') +
+          (person.education.untilDay != null
+            ? ' · done in ' + daysUntil(person.education.untilDay) + 'd'
+            : '') + '</small>' : '') +
+      (person.ambition && !person.ambitionDone &&
+        AMBITION_LABELS[person.ambition]
+        ? '<small>' + esc(AMBITION_LABELS[person.ambition]) + '</small>'
+        : '') +
+      (person.ambition && person.ambitionDone &&
+        AMBITION_LABELS[person.ambition]
+        ? '<small>✅ Ambition fulfilled</small>' : '') +
+      educationPicker(person) +
       '</div></div>';
+  }
+  /* Education for children 6–15: Trade (+2 skill in a business type),
+     Letters (traits + reputation) or Arms (harder to catch, better
+     guard against dirty deeds). 250 gold, two years. */
+  function educationPicker(person) {
+    var p = player();
+    if (!p || person.dynastyId !== p.id) return '';
+    var age = E.ageYears(person);
+    if (age < 6 || age > 15 || person.education) return '';
+    var types = D.BUSINESS_IDS || Object.keys(D.BUSINESSES);
+    var picked = eduPick[person.id] && D.BUSINESSES[eduPick[person.id]]
+      ? eduPick[person.id] : types[0];
+    return '<div class="gm-edu"><small>🎓 Educate ' + esc(person.name) +
+      ' · 250 🪙 · 2 years</small>' +
+      '<select id="gm-edu-type-' + esc(person.id) +
+      '" class="gm-select gm-select-small" data-person="' +
+      esc(person.id) + '">' + types.map(function (type) {
+        return '<option value="' + type + '"' +
+          (picked === type ? ' selected' : '') + '>' +
+          D.BUSINESSES[type].icon + ' ' + esc(D.BUSINESSES[type].name) +
+          '</option>';
+      }).join('') + '</select>' +
+      '<div class="gm-row">' +
+      '<button type="button" class="gm-minibtn" data-act="edu" ' +
+      'data-person="' + person.id + '" data-v="trade"' +
+      (p.gold < 250 ? ' disabled' : '') + '>Trade</button>' +
+      '<button type="button" class="gm-minibtn" data-act="edu" ' +
+      'data-person="' + person.id + '" data-v="letters"' +
+      (p.gold < 250 ? ' disabled' : '') + '>Letters</button>' +
+      '<button type="button" class="gm-minibtn" data-act="edu" ' +
+      'data-person="' + person.id + '" data-v="arms"' +
+      (p.gold < 250 ? ' disabled' : '') + '>Arms</button>' +
+      '</div><small>Trade: +2 skill in the chosen business. Letters: ' +
+      'charming or shrewd, +reputation. Arms: harder to catch at dirty ' +
+      'deeds, likelier to catch others.</small></div>';
   }
   function renderFamily() {
     var p = player();
@@ -216330,12 +218435,77 @@ var GuildmasterGame = (function () {
   }
 
   /* ---------- dynasty ---------- */
+  function renderSuccessionCard() {
+    var pending = state.pendingSuccession;
+    if (!pending || !Array.isArray(pending.candidates) ||
+        !pending.candidates.length) return '';
+    var p = player();
+    var html = '<div class="gm-card gm-succession-card"><h3>🏰 ' +
+      'Succession in dispute</h3>' +
+      '<p class="gm-note">More than one heir has a claim. ' +
+      esc((state.people[pending.chosenId] || {}).name || 'The eldest') +
+      ' leads for now — confirm them, or name another heir. Passed-over ' +
+      'heirs may leave to found a cadet branch with a share of the gold.' +
+      (pending.expiresDay != null
+        ? ' Decide within ' + daysUntil(pending.expiresDay) +
+          'd, or the eldest simply stays.'
+        : '') + '</p>';
+    pending.candidates.forEach(function (personId) {
+      var person = state.people[personId];
+      if (!person) return;
+      var isChosen = pending.chosenId === personId;
+      var isHead = p.headId === personId;
+      html += '<div class="gm-person"><img src="' +
+        personPortrait(person) + '" alt="">' +
+        '<div class="gm-personinfo"><b>' + esc(person.name) + '</b>' +
+        (isHead ? ' <span class="gm-role">Head of house (interim)</span>'
+          : '') +
+        '<small>Age ' + E.ageYears(person) + ' · ' +
+        esc(D.TOWNS[person.town] ? D.TOWNS[person.town].name : '') +
+        (person.traits && person.traits.length
+          ? ' · ' + esc(traitNames(person)) : '') + '</small>' +
+        '<div class="gm-row"><button type="button" class="gm-btn" ' +
+        'data-act="succession-confirm" data-v="' + person.id + '">' +
+        (isChosen ? 'Confirm ' : 'Name ') + esc(person.name) +
+        ' as heir</button></div></div></div>';
+    });
+    html += '</div>';
+    return html;
+  }
   function renderDynasty() {
     var p = player();
     var next = D.RANKS[p.rank + 1];
-    var html = '<div class="gm-card"><h3>House ' + esc(p.family) + '</h3>' +
+    var influence = Math.round(influenceOf(p));
+    var title = titleOf(p);
+    var m = mayorState();
+    var holder = mayorPerson();
+    var html = renderSuccessionCard();
+    html += '<div class="gm-card"><h3>House ' + esc(p.family) + '</h3>' +
       '<p>Rank: <b>' + esc(D.RANKS[p.rank].name) + '</b> · Reputation ' +
       Math.floor(p.reputation) + ' · Net worth ' + fmt(E.netWorth(state, p)) + ' gold</p>' +
+      '<p>Regional influence: <b>' + influence + '</b>' +
+      (title ? ' · <b class="gm-title-name">' + esc(title.name) + '</b>'
+        : ' · next title: ' + esc(nextTitleText(influence))) + '</p>' +
+      '<p class="gm-note">' +
+      (isMayorDynasty()
+        ? '👑 ' + esc(holder ? holder.name : 'Your house') +
+          ' holds the mayoralty of Crownspire' +
+          (m.termEnd != null
+            ? ' (' + daysUntil(m.termEnd) + 'd of term left)' : '') + '.'
+        : m.dynastyId === 'crown' || m.holderId === 'crown'
+          ? '👑 The Crown\'s candidate is Mayor of Crownspire' +
+            (m.nextElectionDay != null
+              ? '; next election ' + whenText(m.nextElectionDay) : '') + '.'
+          : holder
+            ? '👑 ' + esc(holder.name) + ' of House ' +
+              esc(mayorDynasty() ? mayorDynasty().family : '') +
+              ' is Mayor of Crownspire' +
+              (m.nextElectionDay != null
+                ? '; next election ' + whenText(m.nextElectionDay) : '') + '.'
+            : '👑 The mayoralty of Crownspire is vacant' +
+              (m.nextElectionDay != null
+                ? '; next election ' + whenText(m.nextElectionDay) : '') +
+              '.') + '</p>' +
       '<p class="gm-note">Local reputation: ' + D.TOWN_IDS.map(function (tid) {
         return esc(D.TOWNS[tid].name) + ' ' + Math.floor(p.localRep[tid] || 0);
       }).join(' · ') + '</p>';
@@ -216366,6 +218536,17 @@ var GuildmasterGame = (function () {
     } else {
       html += '<p class="gm-note">No town offices held. Campaigns open ' +
         '60 days before each election — see the Politics tab.</p>';
+    }
+    var alliances = rivals().map(function (dyn) {
+      return { dyn: dyn, rec: allianceWith(dyn.id) };
+    }).filter(function (a) { return !!a.rec; });
+    if (alliances.length) {
+      html += alliances.map(function (a) {
+        return '<p class="gm-line gm-ally-badge">💍 Allied with House ' +
+          esc(a.dyn.family) +
+          (a.rec.untilDay != null
+            ? ' · ' + yearsLeftText(a.rec.untilDay) : '') + '</p>';
+      }).join('');
     }
     if (hotFeuds.length) {
       html += hotFeuds.map(function (f) {
@@ -216426,6 +218607,18 @@ var GuildmasterGame = (function () {
       'workers and sabotage raise feud heat, gifts and reconciliation cool ' +
       'it, and guards protect your shops from dirty deeds. Caught saboteurs ' +
       'go to jail — choose your agent well.</p>' +
+      '<p class="gm-note">Beyond the towns: every four years Crownspire ' +
+      'elects a Mayor — a Noble house (or a powerful Patrician) can ' +
+      'challenge the Crown\'s own candidate for a salary, a regional ' +
+      'levy, regional taxes, festivals, pardons and charters. Offices, ' +
+      'property and reputation build regional influence toward titles ' +
+      'like Trade Prince and Lord Paramount. Educate children aged 6–15 ' +
+      'in a trade, letters or arms; marry into rival houses to seal ' +
+      'five-year alliances; bid at estate auctions when a house falls; ' +
+      'fund the bounty when bandits close the roads; and when a head of ' +
+      'house dies with several heirs, choose wisely — the passed-over ' +
+      'may found a cadet branch of their own. New trades await too: ' +
+      'breweries, fisheries, mines, scriptoriums and jewelers.</p>' +
       '<button type="button" class="gm-btn gm-danger" data-act="delete-save">Delete save &amp; start over</button>' +
       '</div>';
     return html;
@@ -216434,10 +218627,300 @@ var GuildmasterGame = (function () {
   /* ---------- politics ---------- */
   function renderPolitics() {
     var html = '';
+    html += renderMayorCard();
+    html += renderProposalCard();
+    html += renderRegionalCard();
+    html += renderAuctionsCard();
     html += renderMyOffices();
     D.TOWN_IDS.forEach(function (tid) { html += renderTownPolitics(tid); });
     html += renderContracts();
     html += renderFeuds();
+    return html;
+  }
+
+  function townPickerChips(act, picked) {
+    return '<div class="gm-row">' + D.TOWN_IDS.map(function (tid) {
+      return '<button type="button" class="gm-chip' +
+        (picked === tid ? ' on' : '') + '" data-act="' + act +
+        '" data-v="' + tid + '">' + esc(D.TOWNS[tid].name) +
+        '</button>';
+    }).join('') + '</div>';
+  }
+
+  function renderMayorCard() {
+    var p = player();
+    var m = mayorState();
+    var holder = mayorPerson();
+    var holderDyn = mayorDynasty();
+    var mine = isMayorDynasty();
+    var html = '<div class="gm-card gm-mayor-card"><h3>👑 Mayor of Crownspire</h3>';
+    if (m.dynastyId === 'crown' || m.holderId === 'crown') {
+      html += '<p class="gm-line">Held by <b>the Crown\'s candidate</b>' +
+        (m.termEnd != null ? ' · term ' + daysUntil(m.termEnd) + 'd left' : '') +
+        '</p>';
+    } else if (holder) {
+      html += '<p class="gm-line' + (mine ? ' gm-mayor-mine' : '') + '">' +
+        (mine ? '👑 ' : '') + '<b>' + esc(holder.name) + '</b>' +
+        (holderDyn ? ' (House ' + esc(holderDyn.family) + ')' : '') +
+        (m.termEnd != null ? ' · term ' + daysUntil(m.termEnd) + 'd left' : '') +
+        (isJailed(holder) ? ' · ⛓️ jailed — powers paused' : '') + '</p>';
+    } else {
+      html += '<p class="gm-line">The mayoralty is <b>vacant</b> — a Crown ' +
+        'caretaker minds the capital until the next election.</p>';
+    }
+    if (typeof m.regionalTaxMult === 'number' && m.regionalTaxMult !== 1) {
+      html += '<p class="gm-note">Regional tax is ×' +
+        m.regionalTaxMult.toFixed(2) + ' in every town.</p>';
+    }
+    var election = m.election;
+    var campaignOpen = !!election ||
+      (m.nextElectionDay != null && state.day >= m.nextElectionDay - 90);
+    if (election) {
+      html += '<p class="gm-line"><span class="gm-campaign-badge">🗳️ ' +
+        'Mayoral campaign open — election in ' +
+        daysUntil(election.day) + 'd</span></p>';
+      (election.candidates || []).forEach(function (c) {
+        if (!c) return;
+        var isCrown = c.dynastyId === 'crown' || c.personId === 'crown';
+        var person = !isCrown && c.personId ? state.people[c.personId] : null;
+        var dyn = !isCrown && c.dynastyId ? state.dynasties[c.dynastyId] : null;
+        var isMine = c.dynastyId === p.id;
+        html += '<p class="gm-line gm-candidate' + (isMine ? ' mine' : '') +
+          '">🗳️ ' + esc(isCrown ? 'the Crown\'s candidate'
+            : (person ? person.name : 'Unknown')) +
+          (dyn ? ' (House ' + esc(dyn.family) + ')' : '') +
+          (isCrown ? '' : ' · spent ' + fmt(c.spent || 0) + ' 🪙') +
+          (isMine ? ' · yours' : '') + '</p>';
+      });
+    } else if (m.nextElectionDay != null) {
+      html += '<p class="gm-note">Next mayoral election ' +
+        whenText(m.nextElectionDay) + '; campaigns open 90 days before ' +
+        '(in ' + Math.max(0, daysUntil(m.nextElectionDay) - 90) + 'd). ' +
+        'The Crown always fields a candidate — beat them with reputation, ' +
+        'offices and campaign gold.</p>';
+    }
+    var elig = mayorEligibility();
+    if (!elig.ok) {
+      html += '<p class="gm-note">🔒 ' + esc(elig.reason) + '</p>';
+    } else if (campaignOpen) {
+      var adults = mayorAdults();
+      if (!adults.length) {
+        html += '<p class="gm-note">🔒 No eligible candidate: your mayor ' +
+          'must be a grown, free adult holding no office outside ' +
+          'Crownspire.</p>';
+      } else {
+        var pick = pickedMayorCandidate(adults);
+        var own = ownMayorCandidate();
+        if (adults.length > 1) {
+          html += '<div class="gm-row">' + adults.map(function (person) {
+            return '<button type="button" class="gm-chip' +
+              (pick && pick.id === person.id ? ' on' : '') +
+              '" data-act="mayor-pick" data-v="' + person.id + '">' +
+              esc(person.name) + '</button>';
+          }).join('') + '</div>';
+        } else {
+          html += '<p class="gm-note">Candidate: ' + esc(pick.name) + '</p>';
+        }
+        html += '<div class="gm-row gm-spendrow"><span class="gm-note">' +
+          (own ? 'Add campaign gold:' : 'Declare &amp; campaign:') +
+          '</span>' + [50, 150, 400].map(function (amount) {
+            return '<button type="button" class="gm-minibtn" ' +
+              'data-act="mayor-campaign" data-v="' + amount + '"' +
+              (p.gold < amount ? ' disabled' : '') + '>' + amount +
+              ' 🪙</button>';
+          }).join('') + '</div>';
+      }
+    } else {
+      html += '<p class="gm-note">✅ Your house may stand when the ' +
+        'campaign opens.</p>';
+    }
+    if (mine) html += renderMayorPowers(m, holder);
+    html += '</div>';
+    return html;
+  }
+
+  function renderMayorPowers(m, holder) {
+    var p = player();
+    var html = '<div class="gm-office-block"><h4>👑 Mayoral powers</h4>' +
+      '<p class="gm-note">Salary 12 🪙/day from Crownspire\'s coffers ' +
+      'plus a 1% regional levy on every town\'s tax. Your house may buy ' +
+      'property anywhere and gains +10 in every town election.</p>';
+    if (holder && isJailed(holder)) {
+      html += '<p class="gm-note">⛓️ The mayor is jailed — salary, levy ' +
+        'and powers are paused until release.</p></div>';
+      return html;
+    }
+    var rate = typeof m.regionalTaxMult === 'number' ? m.regionalTaxMult : 1;
+    var taxCd = m.regionalTaxCooldownUntil &&
+      m.regionalTaxCooldownUntil > state.day;
+    html += '<div class="gm-stepper"><span>Regional tax (all towns)</span>' +
+      '<button type="button" data-act="mayor-tax" data-delta="-0.05"' +
+      (taxCd || rate <= 0.8 ? ' disabled' : '') + '>−</button>' +
+      '<b>×' + rate.toFixed(2) + '</b>' +
+      '<button type="button" data-act="mayor-tax" data-delta="0.05"' +
+      (taxCd || rate >= 1.25 ? ' disabled' : '') + '>+</button></div>' +
+      '<p class="gm-note">Multiplies every town\'s tax rate (×0.80–×1.25), ' +
+      cooldownNote(m.regionalTaxCooldownUntil) + '.</p>';
+    html += '<p class="gm-line"><b>🎉 Call a festival</b> · 800 🪙 · ' +
+      '+reputation and local goodwill · ' +
+      cooldownNote(m.festivalCooldownUntil) + '</p>' +
+      townPickerChips('mayor-festival-town', festivalTown) +
+      '<button type="button" class="gm-btn" data-act="mayor-festival"' +
+      (p.gold < 800 || (m.festivalCooldownUntil &&
+        m.festivalCooldownUntil > state.day) ? ' disabled' : '') +
+      '>Festival in ' + esc(D.TOWNS[festivalTown].name) +
+      ' · 800 🪙</button>';
+    var jailed = E.dynastyMembers(state, p.id).filter(function (person) {
+      return person.alive && isJailed(person);
+    });
+    html += '<p class="gm-line"><b>🕊️ Pardon kin</b> · 300 🪙 · ' +
+      cooldownNote(m.pardonCooldownUntil) + '</p>';
+    if (!jailed.length) {
+      html += '<p class="gm-note">No family member is in jail.</p>';
+    } else {
+      html += '<div class="gm-row">' + jailed.map(function (person) {
+        return '<button type="button" class="gm-minibtn" ' +
+          'data-act="mayor-pardon" data-v="' + person.id + '"' +
+          (p.gold < 300 || (m.pardonCooldownUntil &&
+            m.pardonCooldownUntil > state.day) ? ' disabled' : '') +
+          '>Pardon ' + esc(person.name) + ' (' +
+          daysUntil(person.jailedUntil) + 'd left) · 300 🪙</button>';
+      }).join('') + '</div>';
+    }
+    html += '<p class="gm-line"><b>📜 Grant a charter</b> · 500 🪙 · ' +
+      '+10 local reputation · ' + cooldownNote(m.charterCooldownUntil) +
+      '</p>' + townPickerChips('mayor-charter-town', charterTown) +
+      '<button type="button" class="gm-btn" data-act="mayor-charter"' +
+      (p.gold < 500 || (m.charterCooldownUntil &&
+        m.charterCooldownUntil > state.day) ? ' disabled' : '') +
+      '>Charter for ' + esc(D.TOWNS[charterTown].name) +
+      ' · 500 🪙</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function renderProposalCard() {
+    var prop = state.pendingProposal;
+    if (!prop) return '';
+    var from = state.dynasties[prop.fromDynastyId];
+    var theirs = prop.theirPersonId ? state.people[prop.theirPersonId] : null;
+    var yours = prop.yourPersonId ? state.people[prop.yourPersonId] : null;
+    var html = '<div class="gm-card gm-proposal-card"><h3>💍 Marriage proposal</h3>' +
+      '<p class="gm-line">House <b>' + esc(from ? from.family : 'unknown') +
+      '</b> proposes ' + esc(theirs ? theirs.name : 'their kin') +
+      ' marry your ' + esc(yours ? yours.name : 'kin') +
+      ', sealing a five-year alliance. Dowry to your house: <b>' +
+      fmt(prop.dowry || 0) + ' 🪙</b>.</p>' +
+      '<p class="gm-note">While allied, neither house may insult, rumor, ' +
+      'poach or sabotage the other; caravans travel safer and feud heat ' +
+      'cools fast.' +
+      (prop.expiresDay != null
+        ? ' Answer within ' + daysUntil(prop.expiresDay) +
+          'd or the offer lapses.' : '') + '</p>' +
+      '<div class="gm-row">' +
+      '<button type="button" class="gm-btn" data-act="proposal-accept">' +
+      '💍 Accept</button>' +
+      '<button type="button" class="gm-btn gm-danger" ' +
+      'data-act="proposal-refuse">Refuse</button></div></div>';
+    return html;
+  }
+
+  function renderRegionalCard() {
+    var p = player();
+    var influence = Math.round(influenceOf(p));
+    var title = titleOf(p);
+    var regional = state.regional || {};
+    var html = '<div class="gm-card"><h3>🗺️ Regional standing</h3>' +
+      '<p class="gm-line">Influence <b>' + influence + '</b>' +
+      (title ? ' · <b class="gm-title-name">' + esc(title.name) + '</b>'
+        : ' · no regional title yet') + '</p>' +
+      '<p class="gm-note">Offices, property across towns, local ' +
+      'reputation, rank and the mayoralty build influence. Next: ' +
+      esc(nextTitleText(influence)) + '. Regional Power makes caravans ' +
+      'safer; Trade Prince/Princess wins 2% better prices everywhere.</p>';
+    if (regional.banditUntil && regional.banditUntil > state.day) {
+      var needed = regional.bountyNeeded || 1200;
+      var raised = regional.bountyTotal || 0;
+      html += '<div class="gm-damaged">🏴‍☠️ <b>Bandit confederation</b> — ' +
+        'caravan robbery risk is way up for ' +
+        daysUntil(regional.banditUntil) + ' more days. Bounty raised: ' +
+        '<b>' + fmt(raised) + ' / ' + fmt(needed) + ' 🪙</b>. ' +
+        'Fund it and the roads clear early.</div>' +
+        '<div class="gm-row gm-spendrow"><span class="gm-note">' +
+        'Contribute:</span>' + [100, 400].map(function (amount) {
+          return '<button type="button" class="gm-minibtn" ' +
+            'data-act="bounty" data-v="' + amount + '"' +
+            (p.gold < amount ? ' disabled' : '') + '>' + amount +
+            ' 🪙</button>';
+        }).join('') + '</div>';
+    }
+    var decision = state.pendingDecision;
+    if (decision && decision.kind === 'summons') {
+      var cost = typeof decision.cost === 'number' ? decision.cost : 500;
+      html += '<div class="gm-office-block"><p class="gm-line">👑 ' +
+        '<b>Royal summons</b> — the Crown expects your house at court. ' +
+        'Attend for ' + fmt(cost) + ' 🪙 and win royal favor, or refuse ' +
+        'and be remembered for it.' +
+        (decision.expiresDay != null
+          ? ' Answer within ' + daysUntil(decision.expiresDay) + 'd.'
+          : '') + '</p><div class="gm-row">' +
+        '<button type="button" class="gm-btn" data-act="summons" ' +
+        'data-v="pay"' + (p.gold < cost ? ' disabled' : '') +
+        '>Attend · ' + fmt(cost) + ' 🪙</button>' +
+        '<button type="button" class="gm-btn gm-danger" ' +
+        'data-act="summons" data-v="refuse">Refuse</button>' +
+        '</div></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderAuctionsCard() {
+    var auctions = Array.isArray(state.auctions) ? state.auctions : [];
+    if (!auctions.length) return '';
+    var p = player();
+    var html = '<div class="gm-card"><h3>🔨 Estate auctions</h3>' +
+      '<p class="gm-note">A fallen house\'s businesses go under the ' +
+      'hammer. Bid now, pay only if you win — keep the gold ready.</p>';
+    auctions.forEach(function (auction) {
+      if (!auction) return;
+      var def = D.BUSINESSES[auction.type] || {};
+      var high = auctionHighBid(auction);
+      var highDyn = high ? state.dynasties[high.dynastyId] : null;
+      var myBid = auction.bids && typeof auction.bids[p.id] === 'number'
+        ? auction.bids[p.id] : null;
+      var reserve = auction.reserve || 0;
+      var steps = [Math.max(reserve, high ? high.amount + 1 : 0),
+        Math.ceil(reserve * 1.25), Math.ceil(reserve * 1.5)];
+      var seen = {};
+      steps = steps.filter(function (amount) {
+        if (!amount || seen[amount]) return false;
+        seen[amount] = true;
+        return !high || amount > high.amount || amount === myBid;
+      });
+      html += '<div class="gm-office-block"><p class="gm-line">' +
+        (def.icon || '🏭') + ' <b>' + esc(def.name || auction.type) +
+        '</b> Lv' + (auction.level || 1) + ' · ' +
+        esc(D.TOWNS[auction.town] ? D.TOWNS[auction.town].name
+          : auction.town) +
+        (auction.endsDay != null
+          ? ' · ends in ' + daysUntil(auction.endsDay) + 'd' : '') +
+        '</p><p class="gm-note">Reserve ' + fmt(reserve) + ' 🪙 · ' +
+        (high
+          ? 'high bid <b>' + fmt(high.amount) + ' 🪙</b> by House ' +
+            esc(highDyn ? highDyn.family : 'unknown')
+          : 'no bids yet') +
+        (myBid != null ? ' · your bid <b>' + fmt(myBid) + ' 🪙</b>' : '') +
+        '</p><div class="gm-row gm-spendrow"><span class="gm-note">' +
+        'Bid:</span>' + steps.map(function (amount) {
+          return '<button type="button" class="gm-minibtn" ' +
+            'data-act="auction-bid" data-v="' + esc(auction.id) +
+            '" data-amount="' + amount + '"' +
+            (p.gold < amount || (myBid != null && amount <= myBid)
+              ? ' disabled' : '') + '>' + fmt(amount) + ' 🪙</button>';
+        }).join('') + '</div></div>';
+    });
+    html += '</div>';
     return html;
   }
 
@@ -216646,24 +219129,33 @@ var GuildmasterGame = (function () {
             (!poachTarget || b.workers > poachTarget.workers)) poachTarget = b;
       });
       var reconcileCost = Math.ceil(heat * 4);
+      var alliance = allianceWith(dyn.id);
       html += '<div class="gm-office-block"><p class="gm-line"><b>House ' +
         esc(dyn.family) + '</b> · ' + esc(D.TOWNS[dyn.homeTown].name) +
         ' · ' + esc(D.RANKS[dyn.rank].name) + ' · ' + biz.length +
         ' businesses · worth ' + fmt(E.netWorth(state, dyn)) + ' 🪙</p>' +
+        (alliance
+          ? '<p class="gm-line gm-ally-badge">💍 Allied by marriage' +
+            (alliance.untilDay != null
+              ? ' · ' + yearsLeftText(alliance.untilDay) : '') + '</p>'
+          : '') +
         '<div class="gm-heat"><div class="gm-heatbar gm-heat-' + esc(level) +
         '" style="width:' + Math.round(heat) + '%"></div></div>' +
         '<p class="gm-note">' + esc(level.charAt(0).toUpperCase() +
           level.slice(1)) + ' · heat ' + Math.round(heat) + ' / 100</p>' +
         '<div class="gm-row gm-feud-actions">' +
         '<button type="button" class="gm-minibtn" data-act="feud-insult" ' +
-        'data-v="' + dyn.id + '">Insult · free</button>' +
+        'data-v="' + dyn.id + '"' + (alliance ? ' disabled' : '') +
+        '>Insult · free</button>' +
         '<button type="button" class="gm-minibtn" data-act="feud-rumor" ' +
-        'data-v="' + dyn.id + '"' + (p.gold < 60 ? ' disabled' : '') +
+        'data-v="' + dyn.id + '"' +
+        (alliance || p.gold < 60 ? ' disabled' : '') +
         '>Rumor · 60 🪙</button>' +
         (poachTarget
           ? '<button type="button" class="gm-minibtn" data-act="feud-poach" ' +
             'data-v="' + poachTarget.id + '"' +
-            (p.gold < 120 ? ' disabled' : '') + '>Poach worker · 120 🪙 · ' +
+            (alliance || p.gold < 120 ? ' disabled' : '') +
+            '>Poach worker · 120 🪙 · ' +
             esc(D.TOWNS[poachTarget.town].name) + '</button>'
           : '<button type="button" class="gm-minibtn" disabled>' +
             'Poach worker</button>') +
@@ -216676,23 +219168,84 @@ var GuildmasterGame = (function () {
         '>Reconcile · ' + fmt(reconcileCost) + ' 🪙</button>' +
         (biz.length
           ? '<button type="button" class="gm-minibtn gm-danger-btn" ' +
-            'data-act="sab-open" data-v="' + dyn.id + '">Sabotage…</button>'
+            'data-act="sab-open" data-v="' + dyn.id + '"' +
+            (alliance ? ' disabled' : '') + '>Sabotage…</button>'
           : '<button type="button" class="gm-minibtn" disabled>' +
             'Sabotage…</button>') +
         '</div>' +
+        (alliance
+          ? '<p class="gm-note">💍 Allied by marriage — insults, rumors, ' +
+            'poaching and sabotage between your houses are off the table ' +
+            'until the alliance ends.</p>'
+          : '') +
         (poachTarget ? '' : '<p class="gm-note">Poaching needs a rival ' +
           'business with at least 2 workers.</p>') +
         (biz.length ? '' : '<p class="gm-note">No businesses to sabotage.</p>') +
+        (alliance ? '' : renderMarriageProposal(dyn, heat)) +
         '</div>';
     });
     html += '</div>';
     return html;
   }
 
+  function renderMarriageProposal(dyn, heat) {
+    var p = player();
+    var html = '<div class="gm-marry"><p class="gm-line">💍 <b>Propose ' +
+      'marriage</b> — seal a five-year alliance with House ' +
+      esc(dyn.family) + '.</p>';
+    if (heat >= 60) {
+      return html + '<p class="gm-note">🔒 Too much bad blood (heat ' +
+        Math.round(heat) + '). Cool the feud below 60 first — gifts and ' +
+        'reconciliation help.</p></div>';
+    }
+    var cooldown = allianceCooldownLeft(dyn.id);
+    if (cooldown) {
+      return html + '<p class="gm-note">🔒 A recent proposal still ' +
+        'stings. You may propose again in ' + cooldown + 'd.</p></div>';
+    }
+    var singles = E.dynastyMembers(state, p.id).filter(function (person) {
+      return person.alive && E.isAdult(person) && !person.spouseId;
+    });
+    if (!singles.length) {
+      return html + '<p class="gm-note">🔒 No unmarried adult in your ' +
+        'house to offer.</p></div>';
+    }
+    var pick = null;
+    singles.forEach(function (person) {
+      if (person.id === marryPick[dyn.id]) pick = person;
+    });
+    if (!pick) pick = singles[0];
+    var dowry = typeof marryDowry[dyn.id] === 'number'
+      ? marryDowry[dyn.id] : 500;
+    html += '<div class="gm-row">' + singles.map(function (person) {
+      return '<button type="button" class="gm-chip' +
+        (pick.id === person.id ? ' on' : '') + '" data-act="marry-pick" ' +
+        'data-v="' + person.id + '" data-dyn="' + dyn.id + '">' +
+        esc(person.name) + '</button>';
+    }).join('') + '</div>' +
+      '<div class="gm-row gm-spendrow"><span class="gm-note">Dowry:</span>' +
+      [0, 250, 500, 1000, 2000].map(function (amount) {
+        return '<button type="button" class="gm-chip' +
+          (dowry === amount ? ' on' : '') + '" data-act="marry-dowry" ' +
+          'data-v="' + amount + '" data-dyn="' + dyn.id + '">' +
+          fmt(amount) + ' 🪙</button>';
+      }).join('') + '</div>' +
+      '<p class="gm-note">House ' + esc(dyn.family) + ' chooses their ' +
+      'eldest unmarried adult of the opposite gender. A bigger dowry ' +
+      'and a cooler feud raise the odds; a refusal stings (+5 heat).</p>' +
+      '<button type="button" class="gm-btn" data-act="marry-propose" ' +
+      'data-v="' + dyn.id + '"' + (p.gold < dowry ? ' disabled' : '') +
+      '>💍 Propose ' + esc(pick.name) + ' · dowry ' + fmt(dowry) +
+      ' 🪙</button></div>';
+    return html;
+  }
+
   /* ---------- modals ---------- */
   var ALERT_ICONS = {
     election: '🗳️', office: '🏛️', tax: '🪙', feud: '⚔️',
-    sabotage: '🔥', contract: '📜', revolt: '✊', royal: '👑'
+    sabotage: '🔥', contract: '📜', revolt: '✊', royal: '👑',
+    mayor: '👑', auction: '🔨', alliance: '💍', succession: '🏰',
+    regional: '🗺️', education: '🎓'
   };
   function renderSabotageModal() {
     var p = player();
@@ -216795,6 +219348,16 @@ var GuildmasterGame = (function () {
           (c.town && D.TOWNS[c.town]
             ? ' of ' + esc(D.TOWNS[c.town].name) : '') +
           '. A salary, real influence — and rivals\' envy — follow.</p>';
+      } else if (c.kind === 'mayor') {
+        var mayor = (c.personId && state.people[c.personId]) || mayorPerson();
+        title = '👑 Mayor of Crownspire!';
+        body = (mayor ? '<img class="gm-ceremony-img" src="' +
+            personPortrait(mayor) + '" alt="">' : '') +
+          '<p><b>' + esc(mayor ? mayor.name : 'Your house') +
+          '</b> has won the mayoralty of Crownspire — a four-year term ' +
+          'with a salary, a regional levy, and the power to set regional ' +
+          'taxes, call festivals, pardon kin and grant charters. ' +
+          'Use them from the Politics tab.</p>';
       } else if (c.kind === 'milestone') {
         var def = null;
         D.MILESTONES.forEach(function (m) { if (m.id === c.milestoneId) def = m; });
@@ -217214,6 +219777,210 @@ var GuildmasterGame = (function () {
       }
       return;
     }
+    /* Phase 3: mayor, region, auctions, alliances, succession, school */
+    if (act === 'mayor-pick') { mayorPick = v; render(); return; }
+    if (act === 'mayor-campaign') {
+      if (typeof E.campaignMayor !== 'function') return;
+      var mPick = pickedMayorCandidate(mayorAdults());
+      if (!mPick) {
+        showToast('No eligible adult can stand for mayor.');
+        render(); return;
+      }
+      var mAmount = parseInt(v, 10) || 0;
+      var mmr = E.campaignMayor(state, mPick.id, mAmount);
+      if (!fail(mmr)) {
+        gavel();
+        if (A) A.coin();
+        showToast('👑 ' + mPick.name + '\'s mayoral campaign gains ' +
+          fmt(mAmount) + ' gold. The Crown\'s candidate will not ' +
+          'yield cheaply.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'mayor-tax') {
+      if (typeof E.setRegionalTax !== 'function') return;
+      var curMult = typeof mayorState().regionalTaxMult === 'number'
+        ? mayorState().regionalTaxMult : 1;
+      var newMult = Math.round((curMult +
+        parseFloat(el.getAttribute('data-delta') || '0')) * 100) / 100;
+      newMult = Math.max(0.8, Math.min(1.25, newMult));
+      var mtr = E.setRegionalTax(state, newMult);
+      if (!fail(mtr)) {
+        gavel();
+        showToast('👑 Regional tax is now ×' + newMult.toFixed(2) +
+          ' in every town.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'mayor-festival-town') { festivalTown = v; render(); return; }
+    if (act === 'mayor-charter-town') { charterTown = v; render(); return; }
+    if (act === 'mayor-festival') {
+      if (typeof E.callFestival !== 'function') return;
+      var mfr = E.callFestival(state, festivalTown);
+      if (!fail(mfr)) {
+        if (A) A.fanfare();
+        showToast('🎉 A festival lights up ' +
+          D.TOWNS[festivalTown].name + ' — your house is toasted ' +
+          'in every tavern.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'mayor-pardon') {
+      if (typeof E.pardon !== 'function') return;
+      var pardoned = state.people[v];
+      var mpr = E.pardon(state, v);
+      if (!fail(mpr)) {
+        if (A) A.bell();
+        showToast('🕊️ ' + (pardoned ? pardoned.name : 'Your kin') +
+          ' walks free by mayoral pardon.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'mayor-charter') {
+      if (typeof E.grantCharter !== 'function') return;
+      var mcr = E.grantCharter(state, charterTown);
+      if (!fail(mcr)) {
+        gavel();
+        showToast('📜 Charter granted in ' + D.TOWNS[charterTown].name +
+          ' — your standing there rises.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'bounty') {
+      if (typeof E.contributeBounty !== 'function') return;
+      var bAmount = parseInt(v, 10) || 0;
+      var bbr = E.contributeBounty(state, bAmount);
+      if (!fail(bbr)) {
+        if (A) A.coin();
+        showToast('🏴‍☠️ ' + fmt(bAmount) + ' gold added to the bandit ' +
+          'bounty. The roads thank you.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'summons') {
+      if (typeof E.resolveDecision !== 'function') return;
+      var sdr = E.resolveDecision(state, v === 'pay');
+      if (!fail(sdr)) {
+        if (v === 'pay') {
+          if (A) A.bell();
+          showToast('👑 You attend the Crown — favor and standing follow.');
+        } else {
+          if (A) A.bad();
+          showToast('👑 You refuse the summons. The Crown remembers.');
+        }
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'auction-bid') {
+      if (typeof E.placeBid !== 'function') return;
+      var bidAmount = parseInt(el.getAttribute('data-amount') || '0', 10);
+      var abr = E.placeBid(state, v, bidAmount);
+      if (!fail(abr)) {
+        gavel();
+        showToast('🔨 Bid of ' + fmt(bidAmount) + ' gold placed. ' +
+          'You pay only if you win — keep it ready.');
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'marry-pick') {
+      marryPick[el.getAttribute('data-dyn')] = v;
+      render(); return;
+    }
+    if (act === 'marry-dowry') {
+      marryDowry[el.getAttribute('data-dyn')] = parseInt(v, 10) || 0;
+      render(); return;
+    }
+    if (act === 'marry-propose') {
+      if (typeof E.proposeAllianceMarriage !== 'function') return;
+      var mDyn = state.dynasties[v];
+      var singles = E.dynastyMembers(state, player().id)
+        .filter(function (person) {
+          return person.alive && E.isAdult(person) && !person.spouseId;
+        });
+      var offer = null;
+      singles.forEach(function (person) {
+        if (person.id === marryPick[v]) offer = person;
+      });
+      if (!offer) offer = singles[0] || null;
+      if (!offer) {
+        showToast('No unmarried adult in your house to offer.');
+        render(); return;
+      }
+      var dowry = typeof marryDowry[v] === 'number' ? marryDowry[v] : 500;
+      var mar = E.proposeAllianceMarriage(state, v, offer.id, dowry);
+      if (!fail(mar)) {
+        if (mar.accepted === false) {
+          if (A) A.bad();
+          showToast('💔 House ' + (mDyn ? mDyn.family : '') +
+            ' refuses the match. The slight stings.', 4200);
+        } else {
+          if (A) A.fanfare();
+          showToast('💍 House ' + (mDyn ? mDyn.family : '') +
+            ' accepts! A marriage alliance is sealed for five years.',
+            4600);
+        }
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'proposal-accept' || act === 'proposal-refuse') {
+      var pFn = act === 'proposal-accept' ? E.acceptProposal
+        : E.refuseProposal;
+      if (typeof pFn !== 'function') return;
+      var par = pFn(state);
+      if (!fail(par)) {
+        if (act === 'proposal-accept') {
+          if (A) A.fanfare();
+          showToast('💍 The marriage is sealed — a five-year alliance ' +
+            'begins.', 4600);
+        } else {
+          showToast('💔 You refuse the proposal. Tempers cool slowly.');
+        }
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'succession-confirm') {
+      if (typeof E.confirmSuccession !== 'function') return;
+      var heir = state.people[v];
+      var sur = E.confirmSuccession(state, v);
+      if (!fail(sur)) {
+        if (A) A.fanfare();
+        showToast('🏰 ' + (heir ? heir.name : 'Your heir') +
+          ' is confirmed as head of house.', 4400);
+        afterAction(true);
+      }
+      return;
+    }
+    if (act === 'edu') {
+      if (typeof E.setEducation !== 'function') return;
+      var eduPersonId = el.getAttribute('data-person');
+      var eduChild = state.people[eduPersonId];
+      var eduSel = document.getElementById('gm-edu-type-' + eduPersonId);
+      var eduType = v === 'trade'
+        ? (eduSel ? eduSel.value
+          : (eduPick[eduPersonId] || (D.BUSINESS_IDS || [])[0]))
+        : null;
+      var edr = E.setEducation(state, eduPersonId, v, eduType);
+      if (!fail(edr)) {
+        if (A) A.bell();
+        showToast('🎓 ' + (eduChild ? eduChild.name : 'Your child') +
+          ' begins studying ' + (EDU_LABELS[v] || v).toLowerCase() +
+          (eduType && D.BUSINESSES[eduType]
+            ? ' (' + D.BUSINESSES[eduType].name + ')' : '') +
+          ' — done in two years.', 4400);
+        afterAction(true);
+      }
+      return;
+    }
     if (act === 'buy-rank') {
       var rr = E.buyRank(state);
       if (!fail(rr)) { if (A) A.fanfare(); afterAction(true); }
@@ -217263,6 +220030,9 @@ var GuildmasterGame = (function () {
         }
         var r = E.setOrders(state, biz.id, orders);
         if (!fail(r)) afterAction(true);
+      }
+      if (el.id && el.id.indexOf('gm-edu-type-') === 0) {
+        eduPick[el.getAttribute('data-person')] = el.value;
       }
       if (el.id === 'cv-from' || el.id === 'cv-to' || el.id === 'cv-good') {
         readCaravanForm();
