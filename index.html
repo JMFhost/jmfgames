@@ -532,7 +532,11 @@ body {
      keeps its proportions at every size. */
   width: calc(var(--icon-base) * var(--icon-scale, 1));
   height: calc(var(--icon-base) * var(--icon-scale, 1));
-  border-radius: calc(17px * var(--icon-scale, 1));
+  /* Space batch 4 (Dec 12, 2026): --icon-boost is the tall-tier tile
+     enlargement factor (1 everywhere else); the radius and the inner
+     glyphs multiply by it too so the tile keeps its proportions. It
+     composes with --icon-scale, never replaces it. */
+  border-radius: calc(17px * var(--icon-scale, 1) * var(--icon-boost, 1));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -556,7 +560,7 @@ body {
 .ph-icon > .ph-fan,
 .ph-icon > .ph-fall-stack,
 .ph-icon > .ph-knight {
-  transform: scale(var(--icon-scale, 1));
+  transform: scale(calc(var(--icon-scale, 1) * var(--icon-boost, 1)));
 }
 
 /* Ember Math home icon (Nov 26, 2026): the tile is a real image
@@ -887,7 +891,7 @@ body {
   background-position: center center;
   /* Icon resize (Nov 25, 2026): the knight glyph scales with the
      separate Icon size setting, like the other tiles' inner art. */
-  background-size: calc(38px * var(--icon-scale, 1)) calc(38px * var(--icon-scale, 1)), cover;
+  background-size: calc(38px * var(--icon-scale, 1) * var(--icon-boost, 1)) calc(38px * var(--icon-scale, 1) * var(--icon-boost, 1)), cover;
 }
 
 /* ---------- Home edit mode ---------- */
@@ -1024,6 +1028,82 @@ body {
   .ph-home-footer-settings,
   .ph-home-footer-sep {
     font-size: 13px;
+  }
+}
+
+@media (max-width: 340px) {
+  /* Space batch 4 (Dec 12, 2026): at 320 wide the five-link footer row
+     measured 290px in a 276px grid — the nowrap row overflowed the
+     scroll container sideways. 12px text + tighter separators fit it
+     on one row with room to spare. */
+  .ph-home-footer-sep {
+    margin: 0 3px;
+  }
+  .ph-home-footer-links a,
+  .ph-home-footer-settings,
+  .ph-home-footer-sep {
+    font-size: 12px;
+  }
+}
+
+/* Tall home tier (Dec 12, 2026 — space batch 4, Jesse's no-wasted-space
+   rule): on tall full-bleed phones (412x915 S24 Ultra class, 430x932)
+   the grid ended ~112-144px short of the bottom with the footer hidden
+   below the fold behind its 152px margin. This tier fills the screen:
+   - padding 64/22/48 -> 56/14/16 (8px under the 48px status bar,
+     14px sides, 16px breathing room at the bottom);
+   - tiles 62 -> 64px (68px at 400px wide and up, where the track
+     still fits the 125% icon size: 68 x 1.25 = 85px in an 87px track
+     at 412 wide; 64 x 1.25 = 80px in an 81.5px track at 390 wide),
+     via the same --icon-* bases the compact tiers override, plus
+     --icon-boost so glyphs/radius keep tile proportions — the Icon
+     size setting (--icon-scale) still multiplies everything;
+   - the footer's 152px below-the-fold margin is reclaimed (the grid
+     row gap separates it), so the footer sits in the first view;
+   - align-content: space-between distributes any remaining slack
+     between the rows, pinning the footer at the real bottom when
+     the content is shorter than the screen (100% and smaller icon
+     sizes) and doing nothing when the content overflows (125%/150%
+     icon sizes, or 860-900px heights) — then the grid scrolls
+     exactly as before. The grid's 16px inner bottom padding goes to
+     0 here: the 16px #ph-home bottom padding is the breathing room,
+     and keeping both left a 34px dead band under the footer.
+   Gated to max-width 560px (the full-bleed phone layout) so the
+   desktop framed phone (390x844 screen in a tall window) is
+   untouched, and min-height 860px so 390x844 and every short phone
+   keep today's geometry byte-for-byte. Placed after the footer
+   rules so the margin override wins the cascade. */
+@media (min-height: 860px) and (max-width: 560px) {
+  #ph-home { padding: 56px 14px 16px; }
+  .ph-home-grid {
+    --icon-base: 64px;
+    --icon-cell: 90px;
+    --icon-label: 13px;
+    --icon-boost: 1.032;
+    align-content: space-between;
+    padding-bottom: 0;
+  }
+  .ph-home-footer { margin-top: 0; }
+}
+
+@media (min-height: 860px) and (min-width: 400px) and (max-width: 560px) {
+  .ph-home-grid {
+    --icon-base: 68px;
+    --icon-cell: 94px;
+    --icon-boost: 1.097;
+  }
+}
+
+@media (max-width: 340px) {
+  /* Space batch 4 (Dec 12, 2026): at 320 wide the longest one-word
+     labels ("Summoner's", "Guildmaster") are wider than their 63px
+     track at the compact tier's 12px and bleed past the grid edge,
+     where overflow-x: hidden clips them ("Summoner'" in the render).
+     10px labels fit the track unclipped. After the tall tier so a
+     narrow tall phone gets it too; icon sizes above 100% still scale
+     the label up from here, as everywhere. */
+  .ph-home-grid {
+    --icon-label: 10px;
   }
 }
 
@@ -14565,36 +14645,79 @@ button.mr-setup-preview:focus-visible {
 .cl-tourn-progress .cl-big { font-size: 26px; font-weight: 900; color: var(--cl-gold-soft); }
 
 /* ------------------------------------------------------------ shift */
-.cl-shift { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+/* Drink-service shift fills the screen: the 3x3 floor grid grows to
+   the available height so every order is tappable with no scrolling,
+   short phones included. */
+.cl-shift { display: flex; flex-direction: column; gap: 8px; align-items: stretch; height: 100%; min-height: 0; }
+.cl-shift h2 { margin-bottom: 0; }
+.cl-shift-copy { margin: 0; }
 .cl-shift-timer {
   text-align: center;
-  font-size: 44px;
+  font-size: 40px;
+  line-height: 1.1;
   font-weight: 900;
   color: var(--cl-gold-soft);
+  font-variant-numeric: tabular-nums;
 }
-.cl-shift-score { text-align: center; font-size: 15px; color: var(--cl-muted); }
+.cl-shift-score { text-align: center; font-size: 15px; font-weight: 800; color: var(--cl-text); }
+.cl-shift-last { text-align: center; font-size: 13px; min-height: 18px; color: var(--cl-gold-soft); }
 .cl-shift-floor {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  min-height: 0;
   gap: 8px;
 }
 .cl-shift-table {
-  min-height: 84px;
-  font-size: 30px;
+  min-height: 72px;
+  overflow: hidden;
+  font-size: 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
+  padding: 6px 4px;
 }
-.cl-shift-table .cl-shift-label { font-size: 12px; font-weight: 700; }
+.cl-shift-table .cl-shift-label { font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2; }
+.cl-shift-table .cl-shift-sub { font-size: 11px; font-weight: 800; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
 .cl-shift-table.ringing {
   border-color: var(--cl-gold);
   background: #4e3f1a;
   box-shadow: 0 0 0 2px var(--cl-gold);
   animation: cl-ring 0.5s ease-in-out infinite alternate;
 }
-@keyframes cl-ring { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes cl-ring {
+  from { box-shadow: 0 0 0 2px var(--cl-gold); }
+  to { box-shadow: 0 0 0 3px var(--cl-gold), 0 0 18px rgba(212,175,55,.8); }
+}
+.cl-shift-table.ringing .cl-shift-sub { color: var(--cl-gold-soft); }
+.cl-shift-table.served { border-color: var(--cl-win); background: #1e4630; }
+.cl-shift-orderbar {
+  display: block; width: 84%; height: 6px; margin-top: 3px;
+  border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden;
+}
+.cl-shift-orderbar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--cl-gold); }
+.cl-shift-foot { margin: 0; }
+@media (max-height: 640px) {
+  .cl-shift { gap: 5px; }
+  .cl-shift-timer { font-size: 30px; }
+  .cl-shift-copy { font-size: 12.5px; }
+  .cl-shift-foot { display: none; }
+  .cl-shift-table { min-height: 0; font-size: 22px; padding: 4px 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-shift-table.ringing { animation: none; }
+}
+/* Staff area on the floor scene: broke rivals working a shift. */
+.cl-staff { display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  border-radius: 16px; border: 1px solid rgba(212,175,55,.35);
+  background: linear-gradient(180deg, rgba(212,175,55,.10), rgba(0,0,0,.25)); }
+.cl-staff-line { font-size: 12.5px; color: var(--cl-muted); }
+.cl-rival-chip.staff { border-color: var(--cl-gold-deep); }
+.cl-staff-tag { font-size: 10px; font-weight: 900; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--cl-gold-soft); }
 
 /* ----------------------------------------------------------- picker */
 .cl-picker { display: flex; flex-direction: column; gap: 12px; }
@@ -15438,7 +15561,8 @@ button.mr-setup-preview:focus-visible {
 }
 
 /* ---------------------------------------------------------------
-   Dec 12, 2026 (Jesse): use the whole screen + 20s turn clock.
+   Dec 12, 2026 (Jesse): use the whole screen + turn clock
+   (10s maximum since that evening).
    Game column fills the screen height, the table/play area grows,
    the dock pins to the real bottom — no dead zone under the dock
    on tall phones. Cards/boards scale up in tall tiers; short
@@ -15545,6 +15669,7 @@ button.mr-setup-preview:focus-visible {
     linear-gradient(180deg, #3d1420, #2a0e18 55%, #1d0a12);
   box-shadow: inset 0 0 40px rgba(0,0,0,.55), var(--cl-shadow-lg); }
 .cl-zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  min-width: 0;
   min-height: 132px; padding: 10px 8px 9px; border-radius: 16px; text-align: center;
   background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.35));
   border: 1px solid rgba(240,216,120,.35);
@@ -15564,8 +15689,9 @@ button.mr-setup-preview:focus-visible {
   border: 1px solid rgba(255,255,255,.25); }
 .cl-zone-dot.lit { background: var(--cl-gold); box-shadow: 0 0 6px rgba(212,175,55,.9); }
 /* machine bank */
-.cl-scene-bank { display: flex; gap: 5px; justify-content: center; }
-.cl-scene-machine { width: 30px; height: 46px; border-radius: 6px 6px 3px 3px; position: relative;
+.cl-scene-bank { display: flex; gap: 5px; justify-content: center; max-width: 100%; }
+.cl-scene-machine { width: 30px; height: 46px; flex: 0 1 30px; min-width: 0;
+  border-radius: 6px 6px 3px 3px; position: relative;
   background: linear-gradient(180deg, #4a2a6d, #2c1845); border: 1px solid rgba(240,216,120,.55);
   box-shadow: 0 4px 10px rgba(0,0,0,.5); }
 .cl-scene-screen { position: absolute; left: 4px; right: 4px; top: 5px; height: 16px; border-radius: 3px;
@@ -15728,6 +15854,21 @@ button.mr-setup-preview:focus-visible {
   .cl-table .cl-bj-ai-cards > * + * { margin-left: -24px; }
   .cl-table .cl-bj-ai-sub { font-size: 9.5px; line-height: 1.25; }
   .cl-bj-order-chip { font-size: 9.5px; padding: 2px 6px; }
+}
+
+/* Narrow topbar (space4 verify, 360px): the later max-width:430 tier
+   above re-widens Back/toggles, leaving the bank column ~68px —
+   "BANKROLL" clipped behind Music and "$50,000" ellipsized (label
+   still 3px clipped at 390px). This block is last so it wins the
+   cascade at <=400px; the value is never abbreviated. */
+@media (max-width: 400px) {
+  .cl-topbar { gap: 4px; padding: 8px 6px 4px; }
+  /* .cl-root button (0,1,1) outranks bare .cl-back/.cl-toggle font
+     sizes, so qualify with button to actually shrink them. */
+  .cl-root button.cl-back { font-size: 12.5px; padding: 8px 2px; }
+  .cl-root button.cl-toggle { font-size: 11.5px; padding: 8px 4px; }
+  .cl-bank-label { font-size: 8.5px; letter-spacing: .5px; }
+  .cl-bank-val { font-size: 15px; }
 }
 </style>
 <style>
@@ -140561,7 +140702,8 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
    * 0.96) — so expected net is e-1 per bet and the mean matches the
    * published edge. (An earlier draft used (1+e)/3, which treated the
    * return as a net edge and paid slots players +96% a round.)
-   * A rival who goes broke works a shift (+$50) once, like the player.
+   * A rival who goes broke works a drink-service shift once, like
+   * the player: $50 base + tips (mean ~$34, cl-floor shiftTipsFor).
    * Returns NEW records; input rivals are not mutated. */
   /* New-game expected returns per unit bet (rival-day drift sim only;
      never a payout — payouts live in the engines). Values are the
@@ -140608,7 +140750,7 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
         var n = 5 + Math.floor(rng() * 16);
         for (var i = 0; i < n; i++) {
           if (bankroll < 1) {
-            if (!workedShift) { bankroll += 50; workedShift = true; }
+            if (!workedShift) { bankroll += 84; workedShift = true; }
             else { break; }
           }
           bankroll = playRound(rival, game, bankroll, rng);
@@ -140915,8 +141057,9 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
    * - Even-money outcome model per round: win +bet with probability
    *   (1+edge)/2, else lose the bet. Mean matches the edge.
    * - Bets are 1–3% of the bankroll (risk-scaled), so ruin is rare
-   *   but real; a broke player ALWAYS works a shift (+$50, 1 minute)
-   *   and is back to playable — that is the no-soft-lock proof.
+   *   but real; a broke player ALWAYS works a drink-service shift
+   *   ($50 base + ~$34 mean tips, 1 minute) and is back to playable
+   *   — that is the no-soft-lock proof.
    * Returns {medianHoursToGoal, brokeRate, maxHours, noSoftLock, ...}. */
   var ECON_MIX = [
     { game: 'holdem', w: 0.65, edge: 0.04 },
@@ -140942,8 +141085,8 @@ if (typeof window !== 'undefined') window.CLEngine = CLEngine;
       while (rounds < maxRounds) {
         rounds++;
         if (br < 1) {
-          // Broke: work a shift, always recoverable, always +$50.
-          br += 50; shifts++; broke = true;
+          // Broke: work a shift, always recoverable, $50 + mean tips.
+          br += 84; shifts++; broke = true;
           brokeEvents++; recoveredEvents++;
           continue;
         }
@@ -145653,12 +145796,19 @@ if (typeof window !== 'undefined') {
 // Money: integer dollars everywhere. Bets are deducted up front, returns are
 // floored. houseLedger is the house's net profit from AI play (an AI delta
 // of +d moves houseLedger by -d). Hold'em is AI-vs-AI, so the house takes 0
-// and money only moves between rivals. Broke rivals work a ~30-tick shift
-// for +$50, tracked in shiftPayouts. Conservation invariant, at all times:
+// and money only moves between rivals. A rival who cannot afford to sit
+// anywhere (bankroll below the cheapest seat requirement) leaves play and
+// works a drink-service shift on the same terms as the player: one minute
+// (24 floor ticks at the UI's 2.5s tick) for $50 base pay PLUS tips for
+// every table served on time (see shiftTipsFor below). shiftPayouts tracks
+// base + tips together; tipPayouts is the tips-only subset. Conservation
+// invariant, at all times:
 //   sum(rival bankrolls) + pendingStakes + houseLedger - shiftPayouts
 //     == sum(rival bankrolls at create())
-// pendingStakes is the total of AI bets deducted by preparePlayerRound but
-// not yet settled/refunded; snapshot() exposes it so callers can assert.
+// (shiftPayouts includes tips, so tips are a documented money source, never
+// created silently.) pendingStakes is the total of AI bets deducted by
+// preparePlayerRound but not yet settled/refunded; snapshot() exposes it
+// so callers can assert.
 //
 // The player's venue never auto-plays and never churns on tick(); the parent
 // drives it via preparePlayerRound / settlePlayerRound / churnPlayerVenue.
@@ -145772,8 +145922,63 @@ var CLFloor = (function () {
     VENUE_COUNT[d.game] = (VENUE_COUNT[d.game] || 0) + 1;
   });
 
-  var SHIFT_TICKS = 30;
+  /* Drink-service shift (Jesse, Dec 12 evening): same terms as the
+     player's shift — one minute, $50 base, plus a tip for every table
+     served on time. The UI ticks the floor every 2.5s, so 24 ticks is
+     one minute. Tip formula (mirrored in cl-game.js for the player's
+     own shift — keep the two in sync):
+       tip per table served on time = tierTip(table minimum) + speed
+       tierTip(min) = clamp(round(min * 0.2), 1, 10)
+         ($1/$5 tables tip $1, $25 -> $5, $100+ -> $10)
+       speed = 0..3, faster service tips more.
+     An order that expires pays no tip and carries no other penalty.
+     AI shifts simulate the same minute: 12-16 drink orders arrive,
+     each is served on time with a trait-based probability (hustle =
+     aggression, care = tightness, risk-takers work pricier tables but
+     dawdle a little), and every on-time table tips by the formula
+     above. Measured over the roster (7,960 shifts): mean ~$34 tips,
+     median $33, p95 ~$57; ~8.5 of ~14 orders served on time. */
+  var SHIFT_TICKS = 24;
   var SHIFT_PAY = 50;
+  /* Cheapest bankroll that can sit anywhere: the $1 venues ask for two
+     minimum bets (seatRequirement), so below $2 a rival cannot afford
+     any venue and must work a shift instead of wandering forever. */
+  var MIN_SEAT_BANK = VENUES.reduce(function (m, d) {
+    var req = d.minBet <= 10 ? d.minBet * 2 : d.minBet * 6;
+    return req < m ? req : m;
+  }, Infinity);
+  function tierTip(minBet) {
+    var t = Math.round((minBet || 1) * 0.2);
+    return t < 1 ? 1 : (t > 10 ? 10 : t);
+  }
+  function traitOf(rival, key) {
+    var v = rival ? rival[key] : null;
+    return clamp(typeof v === 'number' ? v : 0.5, 0, 1);
+  }
+  /* Pure: one simulated AI drink-service shift. Returns
+     { orders, served, tips } with integer-dollar tips. */
+  function shiftTipsFor(rival, rng) {
+    var aggression = traitOf(rival, 'aggression');
+    var tightness = traitOf(rival, 'tightness');
+    var risk = traitOf(rival, 'risk');
+    var orders = 12 + Math.floor(rng() * 5); // 12-16 orders in the minute
+    var onTimeP = clamp(0.38 + 0.32 * aggression + 0.18 * tightness -
+      0.10 * risk, 0.30, 0.90);
+    var served = 0;
+    var tips = 0;
+    for (var i = 0; i < orders; i++) {
+      if (rng() >= onTimeP) continue; // expired order: no tip, no penalty
+      served++;
+      /* Table tier: risk-takers gravitate to pricier tables. */
+      var roll = rng();
+      var minBet = roll < 0.55 - 0.25 * risk ? 1
+        : roll < 0.82 - 0.15 * risk ? 5
+        : roll < 0.95 - 0.05 * risk ? 25 : 100;
+      var speed = Math.min(3, Math.floor(rng() * 3 + aggression));
+      tips += tierTip(minBet) + speed;
+    }
+    return { orders: orders, served: served, tips: tips };
+  }
   /* Seated target scales with roster: ~50% of 199 = ~100 of 228 spots,
    busy floor, open seats/machines still findable. */
   function targetSeated(n) { return clamp(Math.round(n * 0.50), 64, 105); }
@@ -145817,7 +146022,8 @@ var CLFloor = (function () {
     // ---- state ------------------------------------------------------------
     var tickCount = 0;
     var houseLedger = 0;
-    var shiftPayouts = 0;
+    var shiftPayouts = 0; /* base pay + tips */
+    var tipPayouts = 0;   /* tips-only subset of shiftPayouts */
     var roundsTotal = 0;
     var playerVenueId = null;
 
@@ -145839,6 +146045,7 @@ var CLFloor = (function () {
     function bank(agent) {
       return Math.floor(getBankroll(agent.rival) || 0);
     }
+    function isBroke(agent) { return bank(agent) < MIN_SEAT_BANK; }
     function addBank(agent, delta) {
       setBankroll(agent.rival, bank(agent) + Math.round(delta));
     }
@@ -145913,7 +146120,7 @@ var CLFloor = (function () {
       agent.state = 'shift';
       agent.timer = SHIFT_TICKS;
       agent.lastBetLabel = '';
-      agent.lastResult = 'Working a shift';
+      agent.lastResult = 'Working a shift \u2014 serving drinks';
     }
     function leaveVenue(agent, rng) {
       if (rng() < 0.4) sendBreak(agent, rng);
@@ -146727,7 +146934,7 @@ var CLFloor = (function () {
       }
       agents.forEach(function (agent) {
         if (agent.state === 'seated') return;
-        if (bank(agent) < 1) sendShift(agent);
+        if (isBroke(agent)) sendShift(agent);
         else if (rng() < 0.45) sendBreak(agent, rng);
         else sendWander(agent, rng);
       });
@@ -146743,7 +146950,8 @@ var CLFloor = (function () {
       var c = countStates();
       return { tick: tickCount, seated: c.seated, wander: c.wander,
         break: c.break, shift: c.shift, rounds: roundsTotal,
-        houseLedger: houseLedger, shiftPayouts: shiftPayouts };
+        houseLedger: houseLedger, shiftPayouts: shiftPayouts,
+        tipPayouts: tipPayouts };
     }
     function tickOnce() {
       tickCount++;
@@ -146752,17 +146960,23 @@ var CLFloor = (function () {
         if (agent.pendingBet) return; // never churn mid-round
         if (agent.state === 'shift') {
           if (--agent.timer <= 0) {
-            addBank(agent, SHIFT_PAY);
-            shiftPayouts += SHIFT_PAY;
+            /* Shift complete: $50 base + drink-service tips, same
+               terms as the player's shift. Tips are a documented
+               money source, booked in shiftPayouts/tipPayouts. */
+            var shift = shiftTipsFor(agent.rival, stream('shift-tips'));
+            addBank(agent, SHIFT_PAY + shift.tips);
+            shiftPayouts += SHIFT_PAY + shift.tips;
+            tipPayouts += shift.tips;
             agent.state = 'wander';
             agent.timer = 1 + Math.floor(rng() * 4);
             agent.lastResult = 'Earned ' + money(SHIFT_PAY) +
+              (shift.tips > 0 ? ' + ' + money(shift.tips) + ' tips' : '') +
               ' working a shift';
           }
           return;
         }
         if (agent.state === 'break' || agent.state === 'wander') {
-          if (bank(agent) < 1) { sendShift(agent); return; }
+          if (isBroke(agent)) { sendShift(agent); return; }
           if (--agent.timer > 0) return;
           if (agent.state === 'break') {
             agent.state = 'wander';
@@ -146807,7 +147021,7 @@ var CLFloor = (function () {
         if (agent.venueId === playerVenueId) return;
         var venue = venueById[agent.venueId];
         if (venue && bank(agent) < venue.def.minBet) {
-          if (bank(agent) < 1) sendShift(agent);
+          if (isBroke(agent)) sendShift(agent);
           else leaveVenue(agent, rng);
         }
       });
@@ -146834,7 +147048,7 @@ var CLFloor = (function () {
         if (pending.picks) pending.picks = pending.picks.slice();
       }
       return { id: agent.id, rival: agent.rival, state: agent.state,
-        venueId: agent.venueId, seat: agent.seat,
+        venueId: agent.venueId, seat: agent.seat, timer: agent.timer,
         sessionLeft: agent.sessionLeft, lastBetLabel: agent.lastBetLabel,
         lastResult: agent.lastResult, pendingBet: pending,
         bankroll: bank(agent) };
@@ -146943,7 +147157,7 @@ var CLFloor = (function () {
       seatedAgents(venue).forEach(function (agent) {
         if (bank(agent) < venue.def.minBet) {
           result.left.push(agent.id);
-          if (bank(agent) < 1) sendShift(agent);
+          if (isBroke(agent)) sendShift(agent);
           else leaveVenue(agent, rng);
         }
       });
@@ -147000,7 +147214,8 @@ var CLFloor = (function () {
       targets.forEach(function (venue) {
         while (openSeats(venue) > 0) {
           var pool = agents.filter(function (a) {
-            return !a.pendingBet && a.venueId !== venue.def.id &&
+            return !a.pendingBet && a.state !== 'shift' &&
+              a.venueId !== venue.def.id &&
               !(playerVenueId && a.venueId === playerVenueId);
           });
           if (!pool.length) break;
@@ -147071,6 +147286,7 @@ var CLFloor = (function () {
         return { tick: tickCount, seated: c.seated, wander: c.wander,
           break: c.break, shift: c.shift, rounds: roundsTotal,
           houseLedger: houseLedger, shiftPayouts: shiftPayouts,
+          tipPayouts: tipPayouts,
           pendingStakes: pendingStakes(),
           totalRivalBankroll: agents.reduce(function (s, a) {
             return s + bank(a);
@@ -147103,7 +147319,10 @@ var CLFloor = (function () {
     };
   }
 
-  return { create: create, VENUES: VENUES, GAMES: GAMES.slice() };
+  return { create: create, VENUES: VENUES, GAMES: GAMES.slice(),
+    SHIFT_TICKS: SHIFT_TICKS, SHIFT_PAY: SHIFT_PAY,
+    MIN_SEAT_BANK: MIN_SEAT_BANK, tierTip: tierTip,
+    shiftTipsFor: shiftTipsFor };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -147153,6 +147372,14 @@ var CLGame = (function () {
   var GOAL = 10000;
   var SHIFT_PAY = 50;
   var SHIFT_SECONDS = 60;
+  /* Turn clock (Jesse, Dec 12 evening: 20s -> 10s maximum). Every
+     poker/blackjack turn — player and AI alike — shows a visible
+     10-second countdown; expiry folds in poker (even if a check was
+     available) and stands in blackjack. AI think is human-like:
+     min ~800ms, median a few seconds, rare tanks cap at the 10s
+     clock and time out. */
+  var TURN_SECONDS = 10;
+  var TURN_MS = TURN_SECONDS * 1000;
   var SPLASH_MS = 3000;
 
   var GAME_IDS = ['slots', 'blackjack', 'holdem', 'rocket', 'roulette',
@@ -147595,8 +147822,8 @@ var CLGame = (function () {
   ];
 
   var HOST_LINES_BROKE = [
-    'Out of chips? It happens to the best of us. Work a one-minute shift and I will hand you $50 to get back in the game.',
-    'No chips, no problem — the shift is always there when you are broke. One minute of serving drinks, $50 in your pocket.'
+    'Out of chips? It happens to the best of us. Work a one-minute drink-service shift: $50 base, plus a tip for every table you serve on time.',
+    'No chips, no problem — the shift is always there when you are broke. One minute of serving drinks, $50 plus tips in your pocket.'
   ];
 
   var HOST_LINES_CHAMPION = [
@@ -148729,9 +148956,11 @@ var CLGame = (function () {
     if (!f) return '';
     var snap;
     try { snap = f.snapshot(); } catch (e) { return ''; }
-    return '<b>' + snap.seated + ' rivals</b> are playing right now • ' +
-      snap.wander + ' wandering • ' + snap['break'] + ' on a break' +
-      (snap.shift > 0 ? ' • ' + snap.shift + ' working a shift' : '') +
+    /* All four states, always: playing + wandering + break + working
+       a shift accounts for every one of the 199 rivals. */
+    return '<b>' + snap.seated + ' rivals</b> are playing right now \u2022 ' +
+      snap.wander + ' wandering \u2022 ' + snap['break'] + ' on a break \u2022 ' +
+      snap.shift + ' working a shift' +
       '. Pick a game, then pick your table.';
   }
 
@@ -148747,6 +148976,47 @@ var CLGame = (function () {
       out.push(pool[(_rivalSampleOffset + i) % pool.length].rival);
     }
     return out;
+  }
+
+  /* Staff area: rivals who went broke do not vanish — they work a
+     drink-service shift in plain sight by the host stand, on the same
+     terms as the player ($50 base + tips per table served on time),
+     then return to the floor with money to re-seat. */
+  function _staffAgents() {
+    var f = _ensureFloor();
+    if (!f) return [];
+    try {
+      return f.agents().filter(function (a) { return a.state === 'shift'; });
+    } catch (e) { return []; }
+  }
+  function _staffLineText(total) {
+    if (total > 0) {
+      return total + (total === 1 ? ' rival is' : ' rivals are') +
+        ' working a shift \u2014 serving drinks for ' + _fmt(SHIFT_PAY) +
+        ' + tips, same as you.';
+    }
+    return 'Nobody is working a shift right now. Broke rivals serve ' +
+      'drinks here for ' + _fmt(SHIFT_PAY) + ' + tips to get back in the game.';
+  }
+  function _staffChipHTML(rival) {
+    return '<button type="button" class="cl-rival-chip staff" data-cl-action="rival-profile" data-rival="' + _esc(rival.id) + '">' +
+      _portraitHTML(_rivalPortraitFile(rival), rival.name) +
+      '<span>' + _esc(rival.name.split(' ')[0]) + '</span>' +
+      '<span class="cl-staff-tag">working a shift</span></button>';
+  }
+  function _rivalStateText(rival) {
+    var f = _floor;
+    var agent = null;
+    try { agent = f ? f.agent(rival.id) : null; } catch (e) { agent = null; }
+    if (!agent) return '';
+    if (agent.state === 'shift') return 'Working a shift \u2014 serving drinks';
+    if (agent.state === 'break') return 'On a break';
+    if (agent.state === 'seated' && agent.venueId) {
+      var v = null;
+      try { v = f.venue(agent.venueId); } catch (e2) { v = null; }
+      return 'Playing at ' + (v ? v.name : 'a table');
+    }
+    return 'Wandering the floor';
   }
 
   function _seatChipHTML(rival) {
@@ -148903,6 +149173,15 @@ var CLGame = (function () {
         summary.setAttribute('data-cl-html', html);
         summary.innerHTML = html;
       }
+    }
+    var staffRow = _screenEl.querySelector('[data-cl-staff-row]');
+    if (staffRow) {
+      var staff = _staffAgents();
+      _guardedText(_screenEl.querySelector('[data-cl-staff-line]'),
+        _staffLineText(staff.length));
+      _syncChips(staffRow,
+        staff.slice(0, 12).map(function (a) { return a.rival; }),
+        _staffChipHTML);
     }
     var row = _screenEl.querySelector('[data-cl-rival-row]');
     if (row) _syncChips(row, _floorRivalSample(), function (rival) {
@@ -149299,8 +149578,8 @@ var CLGame = (function () {
     }
     var workHtml = '';
     if (_isBroke()) {
-      workHtml = '<div class="cl-work-banner"><b>Out of chips?</b> Work a one-minute shift serving drinks and earn ' +
-        _fmt(SHIFT_PAY) + '.<br><button type="button" class="cl-btn gold" data-cl-action="start-shift" style="margin-top:8px;">Work a shift \u2014 60 seconds</button></div>';
+      workHtml = '<div class="cl-work-banner"><b>Out of chips?</b> Work a one-minute drink-service shift: ' +
+        _fmt(SHIFT_PAY) + ' base, plus a tip for every table you serve on time.<br><button type="button" class="cl-btn gold" data-cl-action="start-shift" style="margin-top:8px;">Work a shift \u2014 60 seconds</button></div>';
     }
     var champBadge = _profile.champion
       ? '<div class="cl-trophy">Casino Champion' + (_profile.defenses > 0 ? ' \u2022 ' + _profile.defenses + ' title defense' + (_profile.defenses === 1 ? '' : 's') : '') + '</div>'
@@ -149315,6 +149594,10 @@ var CLGame = (function () {
         '</div>' +
         champBadge + workHtml +
         '<div class="cl-scene">' + zones + lockHtml + '</div>' +
+        '<div class="cl-staff" data-cl-staff>' +
+        '<div class="cl-rivals-title">Staff area \u2014 drink service</div>' +
+        '<div class="cl-staff-line" data-cl-staff-line></div>' +
+        '<div class="cl-rival-row" data-cl-staff-row></div></div>' +
         '<div class="cl-rivals"><div class="cl-rivals-title">On the floor now \u2014 tap a rival</div>' +
         '<div class="cl-rival-row" data-cl-rival-row>' + rivalChips + '</div>' +
         '<button type="button" class="cl-btn ghost" data-cl-action="rotate-rivals">See other rivals</button></div>' +
@@ -149360,6 +149643,7 @@ var CLGame = (function () {
         _portraitHTML(_rivalPortraitFile(rival), rival.name, 'lg') +
         '<div><h3>' + _esc(rival.name) + (rival.isChampion ? ' \uD83C\uDFC6' : '') + '</h3>' +
         '<div class="cl-muted">' + _esc(rival.archetype) + ' \u2022 Favorite: ' + _esc(favName) + '</div>' +
+        '<div class="cl-muted" data-cl-rival-state>' + _esc(_rivalStateText(rival)) + '</div>' +
         '<div style="font-weight:800;color:var(--cl-gold-soft);">' + _fmt(bank) + '</div></div>' +
       '</div>' +
       '<p><i>\u201C' + _esc(line) + '\u201D</i></p>' +
@@ -149524,85 +149808,232 @@ var CLGame = (function () {
   }
 
   /* --------------------------------------------------------- work shift */
+  /* Drink-service shift (Jesse, Dec 12 evening): one real minute,
+     $50 base pay PLUS a tip for every table served on time. Drink
+     orders ring at tables/machines around the floor; tap to serve
+     before the order timer expires. Tip formula (mirrored in
+     cl-floor.js shiftTipsFor for AI shifts — keep the two in sync):
+       tip = tierTip(table minimum) + speed bonus
+       tierTip(min) = clamp(round(min * 0.2), 1, 10)
+         ($1/$5 tables tip $1, $25 -> $5, $100+ -> $10)
+       speed bonus = round(3 * fraction of the order window left),
+         so instant service adds $3 and last-second service adds $0.
+     An expired order pays no tip and carries no other penalty.
+     Orders arrive every ~3-4.8s (max 3 ringing at once), each with an
+     8-second window. The grid is rendered once and synced in place
+     with guarded writes — no innerHTML churn while tapping. */
+
+  var SHIFT_SPOTS = [
+    { name: 'Slots bank', minBet: 1 },
+    { name: 'Video Poker', minBet: 1 },
+    { name: 'Scratch Counter', minBet: 1 },
+    { name: 'Blackjack', minBet: 5 },
+    { name: 'Roulette', minBet: 5 },
+    { name: "Hold'em", minBet: 10 },
+    { name: 'Baccarat', minBet: 25 },
+    { name: 'Craps', minBet: 25 },
+    { name: 'Diamond Blackjack', minBet: 100 }
+  ];
+  var SHIFT_ORDER_WINDOW_MS = 8000;
+  var SHIFT_TICK_MS = 200;
+  var SHIFT_MAX_ORDERS = 3;
+
+  function _shiftTierTip(minBet) {
+    var t = Math.round((minBet || 1) * 0.2);
+    return t < 1 ? 1 : (t > 10 ? 10 : t);
+  }
+  function _shiftTipFor(minBet, fracLeft) {
+    var speed = Math.round(3 * Math.max(0, Math.min(1, fracLeft)));
+    return _shiftTierTip(minBet) + speed;
+  }
 
   function startShift() {
     if (!_isBroke()) {
-      _showToast('The shift is only for broke players — you still have chips.');
+      _showToast('The shift is only for broke players \u2014 you still have chips.');
       return false;
     }
     _stopRoundTimers();
     _screen = 'shift';
     _screenArg = null;
     _game = null;
-    _shiftState = { left: SHIFT_SECONDS, served: 0, ringing: -1 };
+    _shiftState = {
+      leftMs: SHIFT_SECONDS * 1000, served: 0, missed: 0, tips: 0,
+      orders: [null, null, null, null, null, null, null, null, null],
+      flash: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      nextSpawnMs: 700, paused: false,
+      lastText: 'Waiting for the first order\u2026'
+    };
     _renderShift();
-    var win = _win();
-    if (win) {
-      _shiftTimer = win.setInterval(function () { _shiftTick(); }, 1000);
-    }
+    _startShiftTimer();
     return true;
+  }
+
+  /* Tick chain (not an interval) so the proof clock hook
+     __CL_HE_TIME_SCALE__ applies the same way it does to turn clocks;
+     at scale 1 the minute is real time and cannot be skipped. */
+  function _startShiftTimer() {
+    var win = _win();
+    _shiftTimer = _clearTimer(_shiftTimer);
+    if (!win) return;
+    _shiftTimer = win.setTimeout(function () { _shiftTick(); },
+      Math.max(30, SHIFT_TICK_MS / _heTimeScale()));
+  }
+
+  function _shiftScoreText() {
+    var st = _shiftState;
+    return 'Served: ' + st.served + ' \u2022 Tips: ' + _fmt(st.tips) +
+      ' \u2022 Missed: ' + st.missed;
   }
 
   function _renderShift() {
     if (!_screenEl || !_shiftState) return;
     var cells = '';
-    for (var i = 0; i < 9; i++) {
-      var ringing = _shiftState.ringing === i;
-      cells += '<button type="button" class="cl-shift-table' + (ringing ? ' ringing' : '') + '" data-cl-action="shift-serve" data-table="' + i + '">' +
-        '<span>' + (ringing ? '\uD83D\uDD14' : '\uD83C\uDF79') + '</span>' +
-        '<span class="cl-shift-label">Table ' + (i + 1) + (ringing ? ' — serve!' : '') + '</span></button>';
+    for (var i = 0; i < SHIFT_SPOTS.length; i++) {
+      var spot = SHIFT_SPOTS[i];
+      cells += '<button type="button" class="cl-shift-table" data-cl-action="shift-serve" data-table="' + i +
+        '" aria-label="Serve ' + _esc(spot.name) + '">' +
+        '<span class="cl-shift-icon">\uD83C\uDF79</span>' +
+        '<span class="cl-shift-label">' + _esc(spot.name) + '</span>' +
+        '<span class="cl-shift-sub">min ' + _fmt(spot.minBet) + '</span>' +
+        '<span class="cl-shift-orderbar"><i></i></span></button>';
     }
     _screenEl.innerHTML =
       '<div class="cl-shift">' +
-        '<h2>Work a Shift</h2>' +
-        '<p class="cl-muted">One real minute. Tap the ringing table to serve a drink. The $' + SHIFT_PAY + ' lands when the minute ends — the score is just for fun.</p>' +
-        '<div class="cl-shift-timer" id="cl-shift-timer">' + _shiftState.left + 's</div>' +
-        '<div class="cl-shift-score" id="cl-shift-score">Drinks served: ' + _shiftState.served + '</div>' +
+        '<h2>Work a Shift \u2014 Drink Service</h2>' +
+        '<p class="cl-muted cl-shift-copy">Tap a ringing table to serve before its order timer runs out. ' +
+          _fmt(SHIFT_PAY) + ' base + a tip per table served on time \u2014 pricier tables and faster service tip more.</p>' +
+        '<div class="cl-shift-timer" id="cl-shift-timer">' +
+          Math.ceil(_shiftState.leftMs / 1000) + 's</div>' +
+        '<div class="cl-shift-score" id="cl-shift-score">' + _esc(_shiftScoreText()) + '</div>' +
+        '<div class="cl-shift-last" id="cl-shift-last">' + _esc(_shiftState.lastText) + '</div>' +
         '<div class="cl-shift-floor">' + cells + '</div>' +
-        '<p class="cl-muted">The timer runs in real time. It cannot be skipped or sped up.</p>' +
+        '<p class="cl-muted cl-shift-foot">The minute runs in real time and cannot be skipped. ' +
+          'An expired order pays no tip \u2014 no other penalty. Pay lands when the minute ends.</p>' +
       '</div>';
+    _syncShiftUI();
+  }
+
+  /* Guarded in-place sync: class/text/bar writes only on change, so a
+     tap target never moves or rebuilds under the player's finger. */
+  function _syncShiftUI() {
+    if (!_screenEl || !_shiftState) return;
+    var st = _shiftState;
+    var doc = _doc();
+    if (!doc) return;
+    _guardedText(doc.getElementById('cl-shift-timer'),
+      Math.ceil(Math.max(0, st.leftMs) / 1000) + 's');
+    _guardedText(doc.getElementById('cl-shift-score'), _shiftScoreText());
+    _guardedText(doc.getElementById('cl-shift-last'), st.lastText);
+    var cells = _screenEl.querySelectorAll('.cl-shift-table');
+    for (var i = 0; i < cells.length && i < SHIFT_SPOTS.length; i++) {
+      var spot = SHIFT_SPOTS[i];
+      var order = st.orders[i];
+      var cls = 'cl-shift-table' + (order ? ' ringing' : '') +
+        (st.flash[i] > 0 ? ' served' : '');
+      if (cells[i].className !== cls) cells[i].className = cls;
+      var icon = cells[i].querySelector('.cl-shift-icon');
+      _guardedText(icon, order ? '\uD83D\uDD14' : '\uD83C\uDF79');
+      var label = cells[i].querySelector('.cl-shift-label');
+      _guardedText(label, spot.name + (order ? ' \u2014 serve!' : ''));
+      var sub = cells[i].querySelector('.cl-shift-sub');
+      _guardedText(sub, order
+        ? 'tip ' + _fmt(_shiftTierTip(spot.minBet)) + '+ \u2022 ' +
+          Math.ceil(order.leftMs / 1000) + 's'
+        : 'min ' + _fmt(spot.minBet));
+      var bar = cells[i].querySelector('.cl-shift-orderbar i');
+      if (bar) {
+        var pct = order
+          ? Math.max(0, Math.min(100, order.leftMs / order.windowMs * 100))
+          : 0;
+        var w = pct.toFixed(1) + '%';
+        if (bar.style.width !== w) bar.style.width = w;
+        var bg = pct < 25 ? 'var(--cl-red-soft)' : 'var(--cl-gold)';
+        if (bar.style.background !== bg) bar.style.background = bg;
+      }
+    }
   }
 
   function _shiftTick() {
-    if (!_shiftState || _screen !== 'shift') { _shiftTimer = _clearTimer(_shiftTimer); return; }
-    _shiftState.left--;
-    var rng = _nextRng('shift-ring');
-    _shiftState.ringing = Math.floor(rng() * 9);
-    if (_shiftState.left <= 0) {
-      _shiftTimer = _clearTimer(_shiftTimer);
+    _shiftTimer = _clearTimer(_shiftTimer);
+    if (!_shiftState || _screen !== 'shift' || _shiftState.paused) return;
+    var st = _shiftState;
+    st.leftMs -= SHIFT_TICK_MS;
+    var i, order;
+    for (i = 0; i < st.orders.length; i++) {
+      order = st.orders[i];
+      if (st.flash[i] > 0) st.flash[i]--;
+      if (!order) continue;
+      order.leftMs -= SHIFT_TICK_MS;
+      if (order.leftMs <= 0) {
+        st.orders[i] = null;
+        st.missed++;
+        st.lastText = 'Order expired at ' + SHIFT_SPOTS[i].name +
+          ' \u2014 no tip.';
+      }
+    }
+    /* New orders ring in while there is time to serve them. */
+    st.nextSpawnMs -= SHIFT_TICK_MS;
+    if (st.nextSpawnMs <= 0 && st.leftMs > 1500) {
+      var rng = _nextRng('shift-ring');
+      var ringing = st.orders.filter(Boolean).length;
+      if (ringing < SHIFT_MAX_ORDERS) {
+        var free = [];
+        for (i = 0; i < st.orders.length; i++) {
+          if (!st.orders[i]) free.push(i);
+        }
+        if (free.length) {
+          var pickIdx = free[Math.floor(rng() * free.length)];
+          st.orders[pickIdx] = {
+            leftMs: SHIFT_ORDER_WINDOW_MS, windowMs: SHIFT_ORDER_WINDOW_MS
+          };
+        }
+      }
+      st.nextSpawnMs = 3000 + Math.floor(rng() * 1800);
+    }
+    if (st.leftMs <= 0) {
       _finishShift();
       return;
     }
-    var timerEl = _doc() ? _doc().getElementById('cl-shift-timer') : null;
-    if (timerEl) timerEl.textContent = _shiftState.left + 's';
-    // Re-render the floor so the ringing table moves; the timer
-    // text is re-applied above on the next tick's render.
-    _renderShift();
+    _syncShiftUI();
+    _startShiftTimer();
   }
 
   function _shiftServe(tableIdx) {
-    if (!_shiftState || _screen !== 'shift') return;
-    if (_shiftState.ringing === tableIdx) {
-      _shiftState.served++;
-      _shiftState.ringing = -1;
-      var scoreEl = _doc() ? _doc().getElementById('cl-shift-score') : null;
-      if (scoreEl) scoreEl.textContent = 'Drinks served: ' + _shiftState.served;
-      _renderShift();
-    }
+    if (!_shiftState || _screen !== 'shift' || _shiftState.paused) return;
+    var st = _shiftState;
+    var order = st.orders[tableIdx];
+    if (!order || order.leftMs <= 0) return; /* idle table: no penalty */
+    var spot = SHIFT_SPOTS[tableIdx];
+    var tip = _shiftTipFor(spot.minBet, order.leftMs / order.windowMs);
+    st.orders[tableIdx] = null;
+    st.served++;
+    st.tips += tip;
+    st.flash[tableIdx] = 4; /* ~0.8s served flash */
+    st.lastText = '+' + _fmt(tip) + ' tip \u2014 ' + spot.name +
+      ' served on time.';
+    _syncShiftUI();
   }
 
   function _finishShift() {
     if (!_profile) return;
-    _profile.bankroll = Math.max(0, _profile.bankroll + SHIFT_PAY);
+    var st = _shiftState || { served: 0, missed: 0, tips: 0 };
+    var total = SHIFT_PAY + st.tips;
+    _profile.bankroll = Math.max(0, _profile.bankroll + total);
     _profile.stats.shiftsWorked++;
-    var served = _shiftState ? _shiftState.served : 0;
     _shiftState = null;
     saveNow();
     _updateBankroll();
     _openModal(
       '<h3>Shift complete</h3>' +
-      '<p>You served ' + served + ' drink' + (served === 1 ? '' : 's') + ' in one minute.</p>' +
-      '<p><b>Pay: ' + _fmt(SHIFT_PAY) + '.</b> Back to the tables — spend it wisely.</p>' +
+      '<p>You served ' + st.served + ' table' + (st.served === 1 ? '' : 's') +
+        ' on time in one minute' +
+        (st.missed > 0
+          ? ' (' + st.missed + ' order' + (st.missed === 1 ? '' : 's') +
+            ' expired \u2014 no tip for those)'
+          : '') + '.</p>' +
+      '<p data-cl-shift-summary><b>Base pay ' + _fmt(SHIFT_PAY) +
+        ' + tips ' + _fmt(st.tips) + ' = ' + _fmt(total) +
+        ' total.</b> Back to the tables \u2014 spend it wisely.</p>' +
       '<button type="button" class="cl-btn gold big" data-cl-action="close-modal-floor">Back to the floor</button>'
     );
   }
@@ -149736,12 +150167,12 @@ var CLGame = (function () {
     var iWin = activeOpps.length === 0 || _compareHoldem(myBest, bestOpp) >= 0;
     var swing = iWin ? pot : -myBet * 3;
     /* Human-like think beat: rivals take a variable few seconds
-       before the hand resolves (20s clock shown; this auto-resolved
+       before the hand resolves (10s clock shown; this auto-resolved
        hand always lands well inside it). State applies only when
        the result lands, so leaving mid-think voids the hand cleanly
        with no orphan timers. */
     var tournRef = _tourn;
-    var thinkMs = 1800 + Math.pow(rng(), 1.5) * 4200;
+    var thinkMs = 1200 + Math.pow(rng(), 1.5) * 3000;
     try {
       var tw = _win();
       if (tw && typeof tw.__CL_HE_FORCE_THINK_MS__ === 'number') thinkMs = tw.__CL_HE_FORCE_THINK_MS__;
@@ -149760,11 +150191,11 @@ var CLGame = (function () {
         '<p class="cl-muted">' + _esc(firstName) + ' first to act. The table is thinking\u2026</p></div>' +
         '<div class="cl-dock"><div class="cl-he-count"><span class="cl-he-count-label">Table thinking\u2026</span>' +
         '<span class="cl-he-count-barwrap"><span id="cl-he-count-bar" class="cl-he-count-bar"></span></span>' +
-        '<span id="cl-he-count-num" class="cl-he-count-num">20s</span></div></div></div>';
+        '<span id="cl-he-count-num" class="cl-he-count-num">' + TURN_SECONDS + 's</span></div></div></div>';
     }
     var scale = _heTimeScale();
     var started = Date.now();
-    var limitMs = 20000 / scale;
+    var limitMs = TURN_MS / scale;
     _heCountTimer = _clearTimer(_heCountTimer);
     var win = _win();
     if (win) {
@@ -149798,7 +150229,7 @@ var CLGame = (function () {
           bigBlind: tPos.bigBlind, preflopFirst: tPos.preflopFirst
         });
         _checkTournEnd();
-      }, Math.max(30, Math.min(thinkMs, 20000) / scale));
+      }, Math.max(30, Math.min(thinkMs, TURN_MS) / scale));
     }
   }
 
@@ -151252,7 +151683,7 @@ var CLGame = (function () {
           (g.phase === 'play' ? 'Your turn'
             : _esc(g._bjActingHand.rival.name.split(' ')[0]) + ' is thinking\u2026') +
           '</span><span class="cl-he-count-barwrap"><span id="cl-he-count-bar" class="cl-he-count-bar"></span></span>' +
-          '<span id="cl-he-count-num" class="cl-he-count-num">20s</span></div>'
+          '<span id="cl-he-count-num" class="cl-he-count-num">' + TURN_SECONDS + 's</span></div>'
         : '') +
       hintHtml + _resultElHTML(g.resultText) +
       (g.phase === 'play' || g.phase === 'wait' ? '' :
@@ -151374,7 +151805,7 @@ var CLGame = (function () {
     _bjNextSeat();
   }
 
-  /* Seat-by-seat play: each AI thinks (human-like, 20s clock,
+  /* Seat-by-seat play: each AI thinks (human-like, 10s clock,
      expiry = stand), then acts one card at a time; the player's
      turn comes in seat order with the same clock (expiry = stand);
      dealer plays last, card by card. */
@@ -151388,9 +151819,9 @@ var CLGame = (function () {
     var v = _bjValue(hand.cards);
     var hard = (v.total >= 12 && v.total <= 16) || v.soft ||
       (hand.cards.length === 2 && hand.cards[0].r === hand.cards[1].r);
-    var ms = 900 + Math.pow(rng(), 1.6) * 3800 + (hard ? rng() * 2600 : 0);
-    if (rng() < 0.02) ms += 9000 + rng() * 9000;
-    ms = Math.max(800, Math.min(28000, ms));
+    var ms = 800 + Math.pow(rng(), 1.6) * 3000 + (hard ? rng() * 1800 : 0);
+    if (rng() < 0.02) ms += 4500 + rng() * 4500; /* rare tank, may time out */
+    ms = Math.max(800, Math.min(TURN_MS, ms));
     try {
       var w2 = _win();
       if (w2) {
@@ -151406,7 +151837,7 @@ var CLGame = (function () {
     _bjStageTimer = _clearTimer(_bjStageTimer);
     _heCountTimer = _clearTimer(_heCountTimer);
     var scale = _heTimeScale();
-    var limitMs = 20000 / scale;
+    var limitMs = TURN_MS / scale;
     var started = Date.now();
     if (!win) { onExpire(false); return; }
     _heCountTimer = win.setInterval(function () {
@@ -151429,7 +151860,7 @@ var CLGame = (function () {
       _bjStageTimer = _clearTimer(_bjStageTimer);
       _heCountTimer = _clearTimer(_heCountTimer);
       if (_game !== g) return;
-      onExpire(delayMs != null && delayMs >= 20000);
+      onExpire(delayMs != null && delayMs >= TURN_MS);
     }, Math.max(30, fireMs));
   }
   function _bjNextSeat() {
@@ -151451,7 +151882,7 @@ var CLGame = (function () {
       _renderBlackjack();
       _bjStartClock(g, function () {
         for (var i = 0; i < g.hands.length; i++) g.hands[i].done = true;
-        _showToast('Time! 20 seconds up \u2014 you stand.');
+        _showToast('Time! ' + TURN_SECONDS + ' seconds up \u2014 you stand.');
         g._bjSeatIdx++;
         g.phase = 'wait';
         _bjNextSeat();
@@ -151552,7 +151983,7 @@ var CLGame = (function () {
     _renderBlackjack();
     _bjStartClock(g, function () {
       for (var i = 0; i < g.hands.length; i++) g.hands[i].done = true;
-      _showToast('Time! 20 seconds up \u2014 you stand.');
+      _showToast('Time! ' + TURN_SECONDS + ' seconds up \u2014 you stand.');
       g._bjSeatIdx++;
       g.phase = 'wait';
       _bjNextSeat();
@@ -151691,7 +152122,7 @@ var CLGame = (function () {
       _renderBlackjack();
       _bjStartClock(g, function () {
         for (var i = 0; i < g.hands.length; i++) g.hands[i].done = true;
-        _showToast('Time! 20 seconds up \u2014 you stand.');
+        _showToast('Time! ' + TURN_SECONDS + ' seconds up \u2014 you stand.');
         g._bjSeatIdx++;
         g.phase = 'wait';
         _bjNextSeat();
@@ -151740,7 +152171,7 @@ var CLGame = (function () {
     _renderBlackjack();
     _bjStartClock(g, function () {
       for (var i = 0; i < g.hands.length; i++) g.hands[i].done = true;
-      _showToast('Time! 20 seconds up \u2014 you stand.');
+      _showToast('Time! ' + TURN_SECONDS + ' seconds up \u2014 you stand.');
       g._bjSeatIdx++;
       g.phase = 'wait';
       _bjNextSeat();
@@ -151879,7 +152310,7 @@ var CLGame = (function () {
         : h.opponents[h.turnSeat - 1].rival.name.split(' ')[0] + ' is thinking\u2026';
       countHtml = '<div class="cl-he-count"><span class="cl-he-count-label">' + _esc(countLabel) +
         '</span><span class="cl-he-count-barwrap"><span id="cl-he-count-bar" class="cl-he-count-bar"></span></span>' +
-        '<span id="cl-he-count-num" class="cl-he-count-num">20s</span></div>';
+        '<span id="cl-he-count-num" class="cl-he-count-num">' + TURN_SECONDS + 's</span></div>';
     }
     _screenEl.innerHTML =
       '<div class="cl-game cl-game-holdem' + (g.hand ? ' cl-he-hand' : '') + '">' + _gameHeadHTML('holdem', _practiceBanner()) +
@@ -152016,11 +152447,13 @@ var CLGame = (function () {
   function _heActiveOpponents(h) {
     return h.opponents.filter(function (o) { return !o.folded; });
   }
-  /* Human-like think time + 20-second turn clock (Jesse, Dec 12):
-     every turn \u2014 AI and player \u2014 gets a visible 20s countdown;
-     expiry is a FOLD, even if a check was available. AI think a
-     variable few seconds (harder spots longer, rare long tank that
-     can time out), never instant, never a fixed interval. Proof
+  /* Human-like think time + 10-second turn clock (Jesse, Dec 12;
+     cap lowered 20s -> 10s that evening): every turn \u2014 AI and
+     player \u2014 gets a visible 10s countdown; expiry is a FOLD, even
+     if a check was available. AI think a variable few seconds
+     (min ~800ms, median ~3s, harder spots longer, rare tank capped
+     at the 10s clock that times out), never instant, never a fixed
+     interval. Proof
      hooks: window.__CL_HE_TIME_SCALE__ speeds the clock;
      __CL_HE_FORCE_THINK_MS__ forces an AI think length. */
   function _heTimeScale() {
@@ -152043,12 +152476,12 @@ var CLGame = (function () {
     var ev = _evalHoldem(o.cards.concat(h.community));
     var strength = ev.rank / 8;
     var closeness = 1 - Math.min(1, Math.abs(strength - 0.45) * 2);
-    var ms = 900 + Math.pow(rng(), 1.6) * 5200; /* median ~2.6s */
-    if (toCall > 0) ms += Math.min(6000, (toCall / Math.max(1, h.tier.bb)) * 320) * (0.4 + rng());
-    ms += closeness * rng() * 3200;
-    if (rng() < 0.03) ms += 9000 + rng() * 9000; /* rare tank, may time out */
+    var ms = 800 + Math.pow(rng(), 1.6) * 3800;
+    if (toCall > 0) ms += Math.min(3000, (toCall / Math.max(1, h.tier.bb)) * 160) * (0.4 + rng());
+    ms += closeness * rng() * 1800;
+    if (rng() < 0.03) ms += 4500 + rng() * 4500; /* rare tank, may time out */
     if (ms < 800) ms = 800;
-    if (ms > 28000) ms = 28000;
+    if (ms > TURN_MS) ms = TURN_MS;
     try {
       var w2 = _win();
       if (w2) {
@@ -152068,7 +152501,7 @@ var CLGame = (function () {
     _heClearTurnTimers();
     h.turnSeat = seat;
     var scale = _heTimeScale();
-    var limitMs = 20000 / scale;
+    var limitMs = TURN_MS / scale;
     var started = Date.now();
     h.turnDeadline = started + limitMs;
     function paint() {
@@ -152093,7 +152526,7 @@ var CLGame = (function () {
       _heTurnTimer = win.setTimeout(function () {
         _heClearTurnTimers();
         if (_game !== g || g.hand !== h || g.phase === 'done') return;
-        onExpire(delayMs != null && delayMs >= 20000);
+        onExpire(delayMs != null && delayMs >= TURN_MS);
       }, Math.max(30, fireMs));
     }
     paint();
@@ -152289,7 +152722,7 @@ var CLGame = (function () {
       h.playerFolded = true;
       g._hePlayerFolded = true;
       _holdemEndHand(false, h.timedOut
-        ? 'Time! 20 seconds up \u2014 you fold. The pot goes to the table.'
+        ? 'Time! ' + TURN_SECONDS + ' seconds up \u2014 you fold. The pot goes to the table.'
         : 'You folded. The pot goes to the table.');
       return;
     }
@@ -154362,11 +154795,8 @@ var CLGame = (function () {
       // A shift cannot be backgrounded away: resume its timer.
       if (_screen === 'shift' && _shiftState && _shiftState.paused) {
         _shiftState.paused = false;
-        var win = _win();
-        if (win && !_shiftTimer) {
-          _shiftTimer = win.setInterval(function () { _shiftTick(); }, 1000);
-        }
         _renderShift();
+        if (!_shiftTimer) _startShiftTimer();
       }
       _startMusicIfEnabled();
       return true;
@@ -154575,7 +155005,10 @@ var CLGame = (function () {
     // drives these directly — no DOM, no timers, no settlement. The
     // wheel HTML generator is exposed too, so the test parses the
     // --wheel-end / --ball-end values the real render emits.
-    _internals: { _rouletteSpinAngles: _rouletteSpinAngles, _rouletteRestAngles: _rouletteRestAngles, _roulettePocketAtAngle: _roulettePocketAtAngle, _rouletteOrder: _rouletteOrder, _rouletteWheelHTML: _rouletteWheelHTML }
+    _internals: { _rouletteSpinAngles: _rouletteSpinAngles, _rouletteRestAngles: _rouletteRestAngles, _roulettePocketAtAngle: _roulettePocketAtAngle, _rouletteOrder: _rouletteOrder, _rouletteWheelHTML: _rouletteWheelHTML,
+      /* Turn clock + drink-service tip formula (node tests). */
+      turnSeconds: TURN_SECONDS, shiftTipFor: _shiftTipFor,
+      shiftTierTip: _shiftTierTip, shiftSpots: SHIFT_SPOTS }
   };
 
   try {
