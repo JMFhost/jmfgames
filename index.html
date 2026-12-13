@@ -2039,7 +2039,15 @@ body {
      is exactly 390px, centered, as before. Same pattern as the other
      three games. */
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap raised 390 -> 430 (casino
+     pattern) so 412/430px phones use their full width; the root also
+     fills the section height as a flex column, so the board/tray
+     margins below absorb tall-screen space instead of leaving a dead
+     band under the tray. <=390px widths are unchanged. */
+  max-width: 430px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   margin: 0 auto;
   /* P3 fix: clear the 48px shell status bar, which overlays the top of the
      screen. Without this the game header sits under the clock/signal icons.
@@ -2311,6 +2319,12 @@ body {
 /* ------------------------------------------------------------ board */
 #bz-canvas {
   display: block;
+  /* Tall screens: free column space splits above the board and above
+     the tray (both auto margins), so content spreads over the full
+     height with the tray pinned to the bottom. Height-bound screens
+     have no free space, so both margins collapse to 0. */
+  margin-top: auto;
+  flex: 0 0 auto;
   /* CSS-scaled to the root: at 390px this is exactly 390x366 (the
      backing store's aspect ratio fixes the height); below 390px the
      board shrinks with the screen instead of clipping. _setupCanvas
@@ -2327,12 +2341,16 @@ body {
   display: flex;
   gap: 6px;
   padding: 12px;
+  margin-top: auto;
+  flex: 0 0 auto;
 }
 
 .bz-tray-slot {
   position: relative;
   flex: 1 1 0;
-  height: 118px;
+  /* _fitBoard sets --bz-tray-slot-h to absorb tall-screen leftover
+     (capped); the 118px default is the historical size. */
+  height: var(--bz-tray-slot-h, 118px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2559,6 +2577,35 @@ body {
 #ph-screen[data-app-scale="150"] .bz-mode-btn {
   font-size: 12px;
   padding: 7px 2px;
+}
+
+/* ------------------------------------------- tall-phone tier (Dec 12, 2026)
+   No-wasted-space: on tall/wide phones the chrome, tray slots, and
+   tray pieces scale up with the full-width board; _fitBoard grows
+   --bz-tray-slot-h further (cap 220px) and the auto margins split any
+   remainder, so the tray sits at the screen bottom at 412x915 /
+   430x932 instead of ending ~230px short. Gated on width too so a
+   narrow-but-tall phone keeps the proven header fit; the compact
+   tier above still wins whenever the board is height-bound. */
+@media (min-height: 761px) and (min-width: 375px) {
+  .bz-header { padding: 14px 12px 10px; gap: 10px; }
+  .bz-label { font-size: 12px; }
+  .bz-value { font-size: 30px; }
+  .bz-header .bz-btn { min-height: 52px; font-size: 15px; padding: 10px 16px; }
+  .bz-quit { padding: 10px 12px; }
+  .bz-modebar { gap: 8px; padding: 0 12px 8px; }
+  .bz-mode-btn { min-height: 52px; font-size: 13px; padding: 7px 2px; }
+  #bz-tray { gap: 8px; padding: 16px; }
+  .bz-tray-slot { height: var(--bz-tray-slot-h, 150px); }
+  .bz-tray-slot canvas { width: min(132px, calc(100% + 2px)); }
+  .bz-gameover-card, .bz-theme-card { max-width: 340px; }
+}
+@media (min-height: 900px) and (min-width: 375px) {
+  .bz-value { font-size: 34px; }
+  .bz-header .bz-btn { min-height: 56px; }
+  .bz-mode-btn { min-height: 56px; font-size: 14px; }
+  .bz-tray-slot { height: var(--bz-tray-slot-h, 176px); }
+  .bz-tray-slot canvas { width: min(140px, calc(100% + 2px)); }
 }
 </style>
 <style>
@@ -3447,7 +3494,9 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap 390 -> 430 so wide
+     phones fill their width; card size/overlaps scale in sol-game.js. */
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   /* Clear the 48px shell status bar, which overlays the top of the
@@ -3587,7 +3636,7 @@ body {
 
 .sol-waste {
   position: relative;
-  flex: 0 0 calc(var(--sol-card-w) + 32px);
+  flex: 0 0 var(--sol-fan-w, calc(var(--sol-card-w) + 32px));
   height: var(--sol-card-h);
 }
 
@@ -3916,7 +3965,7 @@ body {
      buttons) stretch past the centered game column on screens wider
      than 390px. The flex parent centers it, so at 390px and below
      this changes nothing. */
-  max-width: 390px;
+  max-width: 430px;
   /* Bottom padding clears the 44px home-indicator zone (its bar sits
      ~20-25px above the screen bottom) plus the device safe area, so the
      last button — the Music row — never sits under the indicator bar. */
@@ -4052,6 +4101,34 @@ body {
 #ph-screen[data-app-scale="150"] .sol-header-actions .sol-btn {
   font-size: 11px;
   padding: 7px 4px;
+}
+
+/* ------------------------------------------- tall-phone tier (Dec 12, 2026)
+   No-wasted-space: taller chrome + bigger card type on tall/wide
+   phones; the tableau already flex-fills the column and sol-game.js
+   spreads the columns with larger exposed strips. Short/narrow
+   phones keep the proven layout exactly. */
+@media (min-height: 761px) and (min-width: 375px) {
+  .sol-header { gap: 8px; padding: 12px 10px 4px; }
+  .sol-label { font-size: 11px; }
+  .sol-value { font-size: 22px; }
+  .sol-header-actions .sol-btn { min-height: 52px; font-size: 14px; }
+  .sol-stats-row { margin-top: 8px; }
+  .sol-stats-row .sol-stat { padding: 8px 4px; }
+  .sol-stats-row .sol-value { font-size: 19px; }
+  .sol-top-row { padding-top: 10px; }
+  .sol-hint-line { min-height: 28px; font-size: 14px; padding-top: 6px; }
+  .sol-tableau { padding-top: 14px; }
+  .sol-corner { font-size: 13px; }
+  .sol-pip { font-size: 32px; }
+  .sol-card.sol-face-card .sol-pip { font-size: 23px; }
+  .sol-card.sol-ace .sol-pip { font-size: 37px; }
+  .sol-win-card { max-width: 360px; }
+}
+@media (min-height: 900px) and (min-width: 375px) {
+  .sol-value { font-size: 26px; }
+  .sol-header-actions .sol-btn { min-height: 56px; font-size: 15px; }
+  .sol-tableau { padding-top: 20px; }
 }
 </style>
 <style>
@@ -4653,7 +4730,9 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap 390 -> 430 so the board
+     grows to full width on 412/430px phones (392/408px boards). */
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   /* Clear the 48px shell status bar, which overlays the top of the
@@ -5718,6 +5797,38 @@ body {
   .chs-movelist-toggle {
     min-height: 32px;
   }
+}
+
+/* ------------------------------------------- tall-phone tier (Dec 12, 2026)
+   No-wasted-space: the move list becomes the column's growing item
+   (body cap lifted) so tall screens end at the screen bottom with a
+   useful list instead of a dead band, and the bars/controls scale up
+   with the full-width board. _measureBoardHeight measures the taller
+   chrome live, so the board stays width-bound at these heights; the
+   <=699px compact tier above is untouched. Chess Quest's nested
+   board inherits the same treatment inside its host. */
+@media (min-height: 761px) and (min-width: 375px) {
+  .chs-bar { min-height: 54px; padding: 8px 12px; }
+  .chs-name { font-size: 16px; }
+  .chs-rating { font-size: 12px; }
+  .chs-opp-portrait { width: 40px; height: 40px; }
+  .chs-tray { height: 30px; }
+  .chs-tray svg { width: 26px; height: 26px; }
+  .chs-clock { font-size: 20px; padding: 6px 10px; min-width: 72px; }
+  .chs-thinking { height: 36px; font-size: 14px; }
+  .chs-status { min-height: 24px; font-size: 14px; }
+  .chs-controls { padding: 10px 10px 4px; gap: 8px; }
+  .chs-controls .chs-btn { min-height: 52px; font-size: 14px; }
+  .chs-movelist { flex: 1 1 auto; margin: 8px 10px 10px; }
+  .chs-movelist-toggle { min-height: 52px; font-size: 14px; }
+  .chs-movelist-body { max-height: none; font-size: 14px; line-height: 1.7; }
+  .chs-setup-card, .chs-result-card { max-width: 380px; }
+  .chs-setup-card .chs-btn, .chs-result-card .chs-btn { min-height: 52px; }
+  .chs-promo-btn { width: 76px; height: 76px; }
+}
+@media (min-height: 900px) and (min-width: 375px) {
+  .chs-controls .chs-btn { min-height: 56px; }
+  .chs-movelist-toggle { min-height: 56px; }
 }
 </style>
 <style>
@@ -7391,7 +7502,9 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap 390 -> 430, matching
+     classic Chess, so creation/map/match use full 412/430px width. */
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   /* Clear the 48px shell status bar, which overlays the top of the
@@ -7421,7 +7534,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 390px;
+  max-width: 430px;
   margin: 0 auto;
   padding: 2px 12px;
   min-height: 22px;
@@ -9170,7 +9283,7 @@ body {
 
 #app-chessquest .chq-board-host.chq-puzzle-board,
 #app-chessquest .chq-board-host.chq-viewer-board {
-  min-height: calc(min(366px, 100vw - 24px) + 190px);
+  min-height: calc(min(406px, 100vw - 24px) + 190px);
 }
 
 /* Avatar picker (character creation): portrait thumbnails for the
@@ -9240,6 +9353,69 @@ body {
     width: 61px;
     height: 76px;
   }
+}
+
+/* ------------------------------------------- tall-phone tier (Dec 12, 2026)
+   No-wasted-space: creation/map/records/collection/settings/dialogue
+   scale up and distribute over tall screens (creation ended ~295px
+   short at 412x915). Creation uses space-evenly so its steps spread
+   to the bottom reserve; the map path grows and its nodes spread.
+   Short screens (<=700px compact creation tier above) are untouched.
+   The match screen inherits the Chess tall tier via the nested
+   .chs-game (full-width board + growing move list). */
+@media (min-height: 761px) and (min-width: 375px) {
+  #app-chessquest .chq-creation,
+  #app-chessquest .chq-map,
+  #app-chessquest .chq-records,
+  #app-chessquest .chq-collection,
+  #app-chessquest .chq-settings {
+    gap: 14px;
+    padding: 12px 16px 16px;
+  }
+  #app-chessquest .chq-creation { justify-content: space-evenly; }
+  #app-chessquest .chq-screen-title { font-size: 27px; }
+  #app-chessquest .chq-screen-sub { font-size: 15px; }
+  #app-chessquest .chq-creation-prompt { font-size: 19px; }
+  #app-chessquest .chq-gender-row { gap: 16px; }
+  #app-chessquest .chq-gender-card {
+    max-width: 188px;
+    padding: 18px 10px 16px;
+    gap: 12px;
+  }
+  #app-chessquest .chq-gender-card .chq-portrait { width: 128px; height: 160px; }
+  #app-chessquest .chq-gender-label { font-size: 19px; }
+  #app-chessquest .chq-avatar-row { gap: 14px; }
+  #app-chessquest .chq-avatar-btn .chq-portrait { width: 92px; height: 115px; }
+  #app-chessquest .chq-creation .chq-btn { min-height: 56px; font-size: 16px; }
+  #app-chessquest .chq-name-input { min-height: 56px; font-size: 19px; }
+  #app-chessquest .chq-map-path { flex: 1 0 auto; justify-content: space-evenly; }
+  #app-chessquest .chq-map-node-btn { min-height: 68px; padding: 12px 14px; }
+  #app-chessquest .chq-map-name { font-size: 18px; }
+  #app-chessquest .chq-map-connector { height: 22px; }
+  #app-chessquest .chq-map > .chq-btn,
+  #app-chessquest .chq-map-more .chq-btn,
+  #app-chessquest .chq-settings .chq-btn { min-height: 52px; }
+  #app-chessquest .chq-record-row { min-height: 44px; padding: 8px 12px; }
+  #app-chessquest .chq-portrait-dialogue { width: 128px; height: 160px; }
+  #app-chessquest .chq-dialogue-text { font-size: 18px; min-height: 84px; }
+  #app-chessquest .chq-gallery { gap: 14px; }
+  #app-chessquest .chq-portrait-gallery { width: 84px; height: 105px; }
+  #app-chessquest .chq-arc-strip { min-height: 28px; font-size: 13px; }
+  #app-chessquest .chq-movelist { flex: 1 1 auto; }
+  #app-chessquest .chq-movelist-body { max-height: none; }
+  #app-chessquest .chq-result-card { max-width: 380px; }
+}
+@media (min-height: 900px) and (min-width: 375px) {
+  #app-chessquest .chq-gender-card .chq-portrait { width: 140px; height: 175px; }
+  #app-chessquest .chq-avatar-btn .chq-portrait { width: 100px; height: 125px; }
+  #app-chessquest .chq-map-node-btn { min-height: 76px; }
+}
+
+/* Mid-height creation (601-760px): distribute the step over the wrap
+   instead of ending ~124px short at 412x616; short screens keep the
+   compact top-aligned layout that fits 360x568. */
+@media (min-height: 601px) {
+  #app-chessquest .chq-creation { justify-content: space-evenly; }
 }
 </style>
 <style>
@@ -17082,7 +17258,7 @@ button.mr-setup-preview:focus-visible {
     --accent:#ff4ecd; --accent2:#7cff6b; --btn:#3c3c52; --btn-hover:#49496b; --border:rgba(255,255,255,.09);
   }
 #app-snake *{margin:0;padding:0;box-sizing:border-box}
-#app-snake .sn-root{position:relative;width:100%;max-width:390px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:48px 12px 12px;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;transition:background .4s}
+#app-snake .sn-root{position:relative;width:100%;max-width:430px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:48px 12px 12px;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;transition:background .4s}
 #app-snake #topbar{display:flex;align-items:center;gap:10px;width:100%;padding:0 4px}
 #app-snake #title{font-weight:800;letter-spacing:3px;font-size:18px;color:var(--accent)}
 #app-snake #topbar .spacer{flex:1}
@@ -17185,6 +17361,30 @@ button.mr-setup-preview:focus-visible {
 /* Wire-injected header buttons (sn-wire.js). */
 #app-snake #snMusicBtn{display:flex}
 #app-snake #snMusicBtn.sn-off{opacity:.45}
+/* No-wasted-space pass (Dec 12, 2026): root cap 390 -> 430 (casino
+   pattern) so 412/430-wide phones get a 388/406px board instead of
+   side gutters; _fitBoard already caps the square board by the
+   height left after chrome+controls, so short fit is unchanged.
+   Tall tier: controls dock to the real bottom (auto margin absorbs
+   width-bound slack above the D-pad, never below A/B) and grow so
+   board + controller fill 412x915 / 430x932 exactly. */
+@media (min-height:700px){
+#app-snake #controls{margin-top:auto}
+}
+@media (min-height:860px){
+#app-snake #title{font-size:20px}
+#app-snake .chip{padding:6px 14px;font-size:13px}
+#app-snake .chip b{font-size:16px}
+#app-snake #controls{gap:14px;padding-top:16px}
+#app-snake #dpad{grid-template-columns:repeat(3,clamp(60px,8.6dvh,82px));grid-template-rows:repeat(3,clamp(60px,8.6dvh,82px))}
+#app-snake .dpad-btn{width:clamp(60px,8.6dvh,82px);height:clamp(60px,8.6dvh,82px);font-size:21px}
+#app-snake .ab-btn{width:clamp(64px,9.4dvh,88px);height:clamp(64px,9.4dvh,88px)}
+#app-snake .ab-btn .ab-key{font-size:24px}
+#app-snake #menuScreen h1{font-size:30px}
+#app-snake .seg{min-height:46px;font-size:12px;padding:6px 12px}
+#app-snake button.btn{min-height:48px;font-size:14px;padding:12px 20px}
+#app-snake .screen .small{font-size:11px;line-height:1.4}
+}
 </style>
 <style>
 /* source: tycoon-game.css */
@@ -18366,6 +18566,34 @@ button.mr-setup-preview:focus-visible {
 @media (max-width:359px){
   #app-featherflight #topbar{gap:6px}
   #app-featherflight #title{font-size:12px;letter-spacing:1px}
+}
+
+/* No-wasted-space pass (Dec 12, 2026): root cap 390 -> 430 (casino
+   pattern); the canvas now fills the whole stage at every size
+   (ff-game.js extends the visible sky/backdrop into the slack
+   instead of letterboxing the 390x640 world). Tall tiers scale the
+   menu/select/game-over content to match the bigger stage. */
+#app-featherflight .ff-root{max-width:430px}
+@media (min-height:761px){
+  #app-featherflight .ff-title-block h1{font-size:54px}
+  #app-featherflight .ff-tagline{font-size:16px}
+  #app-featherflight .ff-best-line{font-size:17px}
+  #app-featherflight button.ff-btn{min-height:52px;padding:14px 28px;font-size:16px}
+  #app-featherflight .ff-small{font-size:13px}
+  #app-featherflight .ff-screen{gap:14px}
+  #app-featherflight .ff-screen h1{font-size:36px}
+  #app-featherflight .ff-big{font-size:64px}
+  #app-featherflight .ff-medal{width:128px;height:128px}
+  #app-featherflight .ff-bird-btn{min-height:124px}
+  #app-featherflight .ff-bird-btn img{max-width:104px}
+  #app-featherflight .ff-bird-name{font-size:13px}
+  #app-featherflight .ff-theme-btn{min-height:50px;font-size:14px;padding:12px 20px}
+  #app-featherflight .ff-score{font-size:54px}
+  #app-featherflight #ffSelectScreen{justify-content:space-evenly}
+}
+@media (min-height:900px){
+  #app-featherflight .ff-title-block h1{font-size:60px}
+  #app-featherflight .ff-medal{width:144px;height:144px}
 }
 </style>
 <style>
@@ -22993,8 +23221,8 @@ button.mr-setup-preview:focus-visible {
 }
 .tt-topbtns { display: flex; gap: 8px; }
 .tt-iconbtn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.12);
@@ -23033,7 +23261,7 @@ button.mr-setup-preview:focus-visible {
 .tt-scores { width: 100%; max-width: 340px; margin-top: 18px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; padding: 10px 14px; }
 .tt-scores-title { font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #fbbf24; margin-bottom: 6px; }
 .tt-scores-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; line-height: 1.7; color: #e2e8f0; }
-.tt-linkbtn { background: none; border: none; color: #93c5fd; font-size: 13px; text-decoration: underline; margin-top: 14px; cursor: pointer; }
+.tt-linkbtn { background: none; border: none; color: #93c5fd; font-size: 13px; text-decoration: underline; margin-top: 14px; cursor: pointer; min-height: 44px; padding: 6px 12px; }
 .tt-hint { margin-top: 16px; font-size: 13px; line-height: 1.5; color: #c7d2fe; text-align: center; }
 
 /* --- setup --- */
@@ -23076,7 +23304,7 @@ button.mr-setup-preview:focus-visible {
 .tt-turn-dot.tt-thinking { animation: tt-pulse 0.9s ease-in-out infinite; }
 @keyframes tt-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: 0.55; } }
 
-.tt-boardwrap { position: relative; width: min(92vw, 340px); }
+.tt-boardwrap { position: relative; width: min(94vw, 400px); }
 .tt-board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -23181,6 +23409,48 @@ button.mr-setup-preview:focus-visible {
   .tt-boardwrap { width: min(92vw, 308px); }
   .tt-scorechips { margin-top: 10px; }
   .tt-result { margin-top: 6px; min-height: 30px; }
+}
+
+/* --- no-wasted-space pass (Dec 12, 2026) ---
+   Tall phones: content scales up and spreads over the full screen
+   instead of ending ~62% down (412x915 audit). Mid heights dock the
+   last row to the bottom with an auto margin (collapses to 0 when
+   the screen must scroll, so short/mid fit is unchanged); >=761px
+   the scaled content provably fits, so space-evenly distributes
+   the slack between every row. Board width cap raised above
+   (340 -> min(94vw, 400px)): cells ~124px at 412 wide. */
+@media (min-height: 641px) and (max-height: 760px) {
+  .tt-hint { margin-top: auto; }
+  .tt-scorechips { margin-top: auto; }
+  .tt-setup .tt-btnrow:last-child { margin-top: auto; }
+}
+@media (min-height: 761px) {
+  .tt-screen { justify-content: space-evenly; padding-bottom: 28px; }
+  .tt-logo { font-size: 96px; margin-top: 0; }
+  .tt-tag { font-size: 19px; margin-bottom: 0; }
+  .tt-btn { min-height: 54px; padding: 12px 26px; font-size: 18px; }
+  .tt-scores { max-width: 380px; margin-top: 0; padding: 12px 16px; }
+  .tt-scores-row { font-size: 15px; line-height: 1.85; }
+  .tt-linkbtn { font-size: 14px; margin-top: 0; min-height: 44px; }
+  .tt-hint { font-size: 14px; margin-top: 0; }
+  .tt-h2 { font-size: 25px; margin-top: 0; }
+  .tt-label, .tt-segrow, .tt-diffdesc { max-width: 380px; }
+  .tt-label { margin-top: 0; }
+  .tt-seg { min-height: 54px; font-size: 17px; }
+  .tt-diffdesc { margin-top: 0; font-size: 15px; }
+  .tt-turn { font-size: 21px; margin: 0; }
+  .tt-mark { font-size: 78px; }
+  .tt-scorechips { margin-top: 0; }
+  .tt-chip { padding: 8px 14px; font-size: 15px; }
+  .tt-result { margin-top: 0; font-size: 27px; }
+}
+@media (min-height: 900px) {
+  .tt-logo { font-size: 118px; }
+  .tt-btn { min-height: 58px; font-size: 19px; }
+  .tt-scores { padding: 14px 18px; }
+  .tt-scores-row { font-size: 16px; line-height: 1.95; }
+  .tt-mark { font-size: 86px; }
+  .tt-seg { min-height: 58px; }
 }
 </style>
 <style>
@@ -24966,6 +25236,41 @@ button.mr-setup-preview:focus-visible {
 @media (max-width: 360px) {
   #app-br .br-mascot { width: 104px; height: 104px; }
   #app-br .br-combo { font-size: 22px; }
+}
+
+/* ---------- no-wasted-space pass (Dec 12, 2026) ----------
+   The stage/canvas already flex-fill the screen; the menu content
+   was centered at natural size with ~186px empty bands above and
+   below at 412x915. Tall tiers scale mascot/type/buttons up and
+   spread the overlay rows over the full stage (space-evenly).
+   Pause keeps centered grouping with a wider gap (only 3 rows).
+   Short screens keep the proven compact fit untouched. */
+@media (min-height: 700px) {
+  #app-br .br-menu, #app-br .br-over { justify-content: space-evenly; }
+  #app-br .br-pause { gap: 26px; }
+  #app-br .br-mascot { width: clamp(150px, 24dvh, 210px); height: clamp(150px, 24dvh, 210px); }
+  #app-br .br-menu-title { font-size: 40px; }
+  #app-br .br-menu-tag { font-size: 15px; }
+  #app-br .br-menu-best { font-size: 19px; }
+  #app-br .br-play { min-width: 200px; min-height: 58px; font-size: 23px; }
+  #app-br .br-saves { min-height: 50px; font-size: 16px; }
+  #app-br .br-erase, #app-br .br-home { min-height: 50px; font-size: 14px; }
+  #app-br .br-over-title, #app-br .br-pause-title { font-size: 36px; }
+  #app-br .br-over-score { font-size: 64px; }
+}
+@media (min-height: 860px) {
+  #app-br .br-title { font-size: 22px; }
+  #app-br .br-score { font-size: 36px; }
+  #app-br .br-lives { font-size: 24px; }
+  #app-br .br-best { font-size: 15px; }
+  #app-br .br-mascot { width: clamp(190px, 27dvh, 250px); height: clamp(190px, 27dvh, 250px); }
+  #app-br .br-menu-title { font-size: 46px; }
+  #app-br .br-menu-tag { font-size: 16px; }
+  #app-br .br-menu-best { font-size: 21px; }
+  #app-br .br-menu-stats { font-size: 14px; }
+  #app-br .br-play { min-width: 230px; min-height: 64px; font-size: 25px; }
+  #app-br .br-over-score { font-size: 72px; }
+  #app-br .br-combo { font-size: 32px; }
 }
 </style>
 <style>
@@ -31902,6 +32207,7 @@ var BZGame = (function () {
   // byte-identical (Pixel 10, 390x844, 480x1040 all unchanged).
   var _fitW = -1; // last applied board CSS width; -1 = CSS default
   var _compact = false; // compact-chrome tier active (S24 Ultra fix)
+  var _traySlotH = -1; // last applied --bz-tray-slot-h; -1 = CSS default
   // Pure sizing math for _fitBoard — no DOM, so node tests can drive it
   // directly. Each argument is a chrome measurement set in layout px:
   //   secH: section clientHeight; padTop/padBottom: .bz-game padding;
@@ -31944,6 +32250,14 @@ var BZGame = (function () {
     // the re-add below happen inside one task, so no paint lands
     // between them and the toggle never flickers.
     if (_compact) { _root.classList.remove('bz-compact'); _compact = false; }
+    // Measure natural tray height: drop any grown slot height first
+    // (same task, no paint between), so the compact decision and the
+    // leftover math below are pure functions of the natural chrome
+    // and can never oscillate across renders at one viewport.
+    if (_traySlotH !== -1) {
+      _root.style.removeProperty('--bz-tray-slot-h');
+      _traySlotH = -1;
+    }
     var padTop = 48, padBottom = 0;
     try {
       var cs = window.getComputedStyle(_root);
@@ -31968,16 +32282,39 @@ var BZGame = (function () {
     }
     if (!(m.availH > 100) || !(plain.rootW > 0)) return;
     var target = m.target;
-    if (Math.abs(target - _fitW) < 1) return;
-    _fitW = target;
-    if (target >= plain.rootW - 0.5) {
-      _canvas.style.width = '';
-      _canvas.style.marginLeft = '';
-      _canvas.style.marginRight = '';
-    } else {
-      _canvas.style.width = target + 'px';
-      _canvas.style.marginLeft = 'auto';
-      _canvas.style.marginRight = 'auto';
+    if (Math.abs(target - _fitW) >= 1) {
+      _fitW = target;
+      if (target >= plain.rootW - 0.5) {
+        _canvas.style.width = '';
+        _canvas.style.marginLeft = '';
+        _canvas.style.marginRight = '';
+      } else {
+        _canvas.style.width = target + 'px';
+        _canvas.style.marginLeft = 'auto';
+        _canvas.style.marginRight = 'auto';
+      }
+    }
+    // No-wasted-space (Dec 12, 2026): when the board is at full root
+    // width, grow the tray slots into the leftover column height
+    // (cap 220px; the flex auto margins split anything beyond that),
+    // so tall phones get a bigger tray pinned to the bottom instead
+    // of a dead band under it. Height-bound (compact) layouts keep
+    // their proven 88px slots. Guarded write: only on change.
+    if (!m.compact && target >= plain.rootW - 0.5) {
+      var trayPadV = 24;
+      try {
+        var tcs = window.getComputedStyle(_trayEl);
+        trayPadV = (parseFloat(tcs.paddingTop) || 0) +
+          (parseFloat(tcs.paddingBottom) || 0);
+      } catch (err2) { /* keep the 24px default */ }
+      var boardH = target * BOARD_H / SCREEN_W;
+      var slotH = Math.floor(sec.clientHeight - padTop - padBottom -
+        _chrome().hdrH - (_chrome().modeH || 0) - boardH - trayPadV);
+      if (slotH > 220) slotH = 220;
+      if (slotH > 118 && slotH !== _traySlotH) {
+        _traySlotH = slotH;
+        _root.style.setProperty('--bz-tray-slot-h', slotH + 'px');
+      }
     }
   }
 
@@ -32321,7 +32658,11 @@ var BZGame = (function () {
       }
       var b = _shapeBounds(entry.shape);
       var n = Math.max(b.rows, b.cols);
-      var cell = Math.min(TRAY_CELL, Math.floor((TRAY_SLOT - (n - 1) * TRAY_GAP) / n));
+      // Tall tray (slot grown by _fitBoard): pieces scale up to board
+      // cell size so they fill the bigger slot; short layouts keep
+      // the historical 22px tray cell exactly.
+      var cellCap = _traySlotH > 140 ? CELL : TRAY_CELL;
+      var cell = Math.min(cellCap, Math.floor((TRAY_SLOT - (n - 1) * TRAY_GAP) / n));
       var pw = b.cols * cell + (b.cols - 1) * TRAY_GAP;
       var ph = b.rows * cell + (b.rows - 1) * TRAY_GAP;
       var ox = (TRAY_SLOT - pw) / 2;
@@ -46320,6 +46661,8 @@ var SolGame = (function () {
 
   // ------------------------------------------------------------- geometry
   var SCREEN_W = 390;          // logical phone screen width (CSS px)
+  var MAX_W = 430;             // root cap (Dec 12, 2026 no-wasted-space:
+                               // 412/430px phones use full width)
   var PAD_X = 8;               // side padding (CSS px)
   var GAP_X = 6;               // gap between columns (CSS px)
   var CARD_W = 48;             // card width at 390px (CSS px)
@@ -46926,10 +47269,12 @@ var SolGame = (function () {
   // needed for the column to fit, never below MIN_OVERLAP and never
   // negative. Face-down gaps only ever shrink a column (see
   // _columnOffsets), so fitting the all-face-up worst case always fits.
-  function _overlapFor(count, cardH, availHeight) {
-    if (count <= 1) return FACE_UP_OVERLAP;
+  function _overlapFor(count, cardH, availHeight, faceUpCap) {
+    var cap = (typeof faceUpCap === 'number' && faceUpCap > 0)
+      ? faceUpCap : FACE_UP_OVERLAP;
+    if (count <= 1) return cap;
     var need = (availHeight - cardH) / (count - 1);
-    if (need >= FACE_UP_OVERLAP) return FACE_UP_OVERLAP;
+    if (need >= cap) return cap;
     if (need <= MIN_OVERLAP) return MIN_OVERLAP;
     var floored = Math.floor(need);
     return floored < MIN_OVERLAP ? MIN_OVERLAP : floored;
@@ -46948,27 +47293,44 @@ var SolGame = (function () {
     var columnLens = input.columnLens;
     if (columnLens === undefined) columnLens = input.columnLengths;
     if (!Array.isArray(columnLens)) columnLens = [];
-    var cardW = Math.floor((width - 2 * PAD_X - 6 * GAP_X) / 7);
+    // Wider than the old 390px cap: tighter pad/gap so the cards
+    // themselves grow (412px -> 53px cards, 430px -> 56px) instead of
+    // the extra width going to gutters. <=390px is pixel-identical.
+    var padX = width > SCREEN_W ? 6 : PAD_X;
+    var gapX = width > SCREEN_W ? 4 : GAP_X;
+    var cardW = Math.floor((width - 2 * padX - 6 * gapX) / 7);
     if (cardW < 28) cardW = 28;
     var cardH = Math.round(cardW * 1.4);
+    // No-wasted-space (Dec 12, 2026): the exposed strips scale with
+    // card size and available tableau height, so columns spread over
+    // tall screens instead of huddling at the top (initial deal ended
+    // ~505px short at 412x915). Per-column compression in
+    // _overlapFor still guarantees long columns fit: the cap only
+    // raises the ceiling, never the floor. Short screens keep strips
+    // near the historical 20/9 (availHeight/9 term).
+    var faceUpOverlap = Math.max(FACE_UP_OVERLAP, Math.min(60,
+      Math.round(cardH * 0.81), Math.floor(availHeight / 9)));
+    var faceDownOverlap = Math.max(FACE_DOWN_OVERLAP, Math.min(42,
+      Math.round(faceUpOverlap * 0.7)));
     var overlaps = [];
     for (var c = 0; c < 7; c++) {
       var entry = columnLens[c];
       var count = 0;
       if (Array.isArray(entry)) count = entry.length;
       else if (typeof entry === 'number' && isFinite(entry) && entry > 0) count = Math.floor(entry);
-      overlaps.push(_overlapFor(count, cardH, availHeight));
+      overlaps.push(_overlapFor(count, cardH, availHeight, faceUpOverlap));
     }
     return {
       width: width,
       height: availHeight,
       cardW: cardW,
       cardH: cardH,
-      gapX: GAP_X,
-      padX: PAD_X,
+      gapX: gapX,
+      padX: padX,
       overlaps: overlaps,
-      faceDownOverlap: FACE_DOWN_OVERLAP,
-      faceUpOverlap: FACE_UP_OVERLAP,
+      faceDownOverlap: faceDownOverlap,
+      faceUpOverlap: faceUpOverlap,
+      fanStep: Math.max(FAN_STEP, Math.round(cardW / 3)),
       minOverlap: MIN_OVERLAP
     };
   }
@@ -46981,7 +47343,9 @@ var SolGame = (function () {
   // Y offsets for the cards of one column. entries may be a count (uniform
   // gaps) or a pile array: the gap after a face-down card is the smaller
   // face-down overlap, capped by the column overlap.
-  function _columnOffsets(entries, overlap) {
+  function _columnOffsets(entries, overlap, faceDownCap) {
+    var fdCap = (typeof faceDownCap === 'number' && faceDownCap > 0)
+      ? faceDownCap : FACE_DOWN_OVERLAP;
     var offsets = [];
     var count = 0;
     var i;
@@ -46996,8 +47360,8 @@ var SolGame = (function () {
       offsets.push(y);
       if (i < entries.length - 1) {
         var gap = overlap;
-        if (entries[i] && entries[i].up === false && FACE_DOWN_OVERLAP < gap) {
-          gap = FACE_DOWN_OVERLAP;
+        if (entries[i] && entries[i].up === false && fdCap < gap) {
+          gap = fdCap;
         }
         y += gap;
       }
@@ -47328,13 +47692,13 @@ var SolGame = (function () {
   }
 
   function _measureWidth() {
-    // The table lays out inside .sol-game, which is capped at 390px
-    // (max-width) and centered — so measure the ROOT first. Measuring
-    // the mount (the full-width section) oversizes the cards on any
-    // screen wider than 390px: the row spills past the root's edge and
-    // the last column is cut off (Jesse's phone, Nov 14, 2026). Clamp
-    // to SCREEN_W: the table can never be wider than the root's cap,
-    // whatever the DOM reports.
+    // The table lays out inside .sol-game, which is capped at 430px
+    // (max-width, raised from 390 Dec 12, 2026) and centered — so
+    // measure the ROOT first. Measuring the mount (the full-width
+    // section) oversizes the cards on any screen wider than the cap:
+    // the row spills past the root's edge and the last column is cut
+    // off (Jesse's phone, Nov 14, 2026). Clamp to MAX_W: the table
+    // can never be wider than the root's cap, whatever the DOM reports.
     var w = 0;
     if (_root && _root.clientWidth && _root.clientWidth >= 280 && _root.clientWidth <= 520) {
       w = _root.clientWidth;
@@ -47343,7 +47707,7 @@ var SolGame = (function () {
     } else {
       return SCREEN_W;
     }
-    return Math.min(w, SCREEN_W);
+    return Math.min(w, MAX_W);
   }
 
   function _measureTableauHeight() {
@@ -47401,6 +47765,8 @@ var SolGame = (function () {
     _root.style.setProperty('--sol-card-h', layout.cardH + 'px');
     _root.style.setProperty('--sol-gap-x', layout.gapX + 'px');
     _root.style.setProperty('--sol-pad-x', layout.padX + 'px');
+    _root.style.setProperty('--sol-fan-w',
+      (layout.cardW + 2 * layout.fanStep) + 'px');
 
     // Stock: one face-down card, or the recycle affordance when empty.
     _stockEl.innerHTML = '';
@@ -47422,7 +47788,7 @@ var SolGame = (function () {
     }
     for (var w = wasteStart; w < _state.waste.length; w++) {
       var wasteCard = _cardEl(_state.waste[w], 'waste', w, null);
-      wasteCard.style.left = ((w - wasteStart) * FAN_STEP) + 'px';
+      wasteCard.style.left = ((w - wasteStart) * layout.fanStep) + 'px';
       if (w < _state.waste.length - 1) wasteCard.classList.add('sol-waste-under');
       _wasteEl.appendChild(wasteCard);
     }
@@ -47448,7 +47814,7 @@ var SolGame = (function () {
         colEl.appendChild(_emptySlotEl(null));
         continue;
       }
-      var offsets = _columnOffsets(colPile, layout.overlaps[c]);
+      var offsets = _columnOffsets(colPile, layout.overlaps[c], layout.faceDownOverlap);
       for (var i = 0; i < colPile.length; i++) {
         var card = _cardEl(colPile[i], 'tableau', i, c);
         card.style.top = offsets[i] + 'px';
@@ -47710,10 +48076,10 @@ var SolGame = (function () {
     var layer = _el('div', 'sol-drag-layer');
     var ghost = _el('div', 'sol-drag-ghost');
     ghost.style.width = layout.cardW + 'px';
-    ghost.style.height = (layout.cardH + (cards.length - 1) * FACE_UP_OVERLAP) + 'px';
+    ghost.style.height = (layout.cardH + (cards.length - 1) * layout.faceUpOverlap) + 'px';
     for (var i = 0; i < cards.length; i++) {
       var clone = _cardEl(cards[i], press.pile, press.index + i, press.col);
-      clone.style.top = (i * FACE_UP_OVERLAP) + 'px';
+      clone.style.top = (i * layout.faceUpOverlap) + 'px';
       ghost.appendChild(clone);
     }
     layer.appendChild(ghost);
@@ -48175,7 +48541,7 @@ var SolGame = (function () {
     _isTap: _isTap,
     _isDoubleTap: _isDoubleTap,
     GEOMETRY: {
-      width: SCREEN_W, padX: PAD_X, gapX: GAP_X,
+      width: SCREEN_W, maxW: MAX_W, padX: PAD_X, gapX: GAP_X,
       cardW: CARD_W, cardH: CARD_H,
       faceDownOverlap: FACE_DOWN_OVERLAP, faceUpOverlap: FACE_UP_OVERLAP,
       minOverlap: MIN_OVERLAP, fanStep: FAN_STEP,
@@ -60243,6 +60609,8 @@ var CHSGame = (function () {
 
   // ------------------------------------------------------------- geometry
   var SCREEN_W = 390;          // logical phone screen width (CSS px)
+  var MAX_W = 430;             // root cap (Dec 12, 2026 no-wasted-space:
+                               // board grows to full 412/430px width)
   var PAD_MIN = 8;             // minimum side padding for the board
   var MIN_CELL = 24;           // smallest square: the height-aware shrink
                                // in layoutFor never goes below this, so
@@ -60586,7 +60954,7 @@ var CHSGame = (function () {
 
   // ---------------------------------------------------------- pure helpers
   // Board layout for an available width. The width is clamped to the
-  // 390px root cap first: the board can never be wider than the root,
+  // 430px root cap first: the board can never be wider than the root,
   // whatever width the caller passes. cellSize is floored so 8 cells
   // exactly fill boardSize; padX centers the board in the capped width.
   //
@@ -60602,7 +60970,7 @@ var CHSGame = (function () {
   function layoutFor(width, availHeight) {
     var w = SCREEN_W;
     if (typeof width === 'number' && isFinite(width) && width > 0) w = width;
-    if (w > SCREEN_W) w = SCREEN_W;
+    if (w > MAX_W) w = MAX_W;
     var avail = w - 2 * PAD_MIN;
     var cell = Math.floor(avail / 8);
     if (cell < MIN_CELL) cell = MIN_CELL;
@@ -60751,14 +61119,14 @@ var CHSGame = (function () {
   // The wide-phone rule as a pure function (see _measureWidth for the
   // DOM version and the reason). The ROOT width wins whenever it is a
   // plausible measurement; the mount width is the fallback; both
-  // missing (or implausible) means the 390px cap. Every branch clamps
-  // to the cap: the layout can never exceed the root.
+  // missing (or implausible) means the 390px default. Every branch
+  // clamps to the 430px root cap: the layout can never exceed the root.
   function measureWidth(rootW, mountW) {
     if (typeof rootW === 'number' && isFinite(rootW) && rootW >= 280 && rootW <= 520) {
-      return Math.min(rootW, SCREEN_W);
+      return Math.min(rootW, MAX_W);
     }
     if (typeof mountW === 'number' && isFinite(mountW) && mountW >= 280 && mountW <= 520) {
-      return Math.min(mountW, SCREEN_W);
+      return Math.min(mountW, MAX_W);
     }
     return SCREEN_W;
   }
@@ -63801,7 +64169,7 @@ var CHSGame = (function () {
   }
 
   function _measureWidth() {
-    // The board lays out inside .chs-game, which is capped at 390px
+    // The board lays out inside .chs-game, which is capped at 430px
     // (max-width) and centered — so measure the ROOT first. Measuring
     // the mount (the full-width section) oversizes the board on any
     // screen wider than 390px: the board spills past the root's edge
@@ -64828,7 +65196,7 @@ var CHSGame = (function () {
     V18_OPPONENTS: V18_OPPONENTS,
     LADDER_VERSION: LADDER_VERSION,
     GEOMETRY: {
-      width: SCREEN_W, padMin: PAD_MIN,
+      width: SCREEN_W, maxW: MAX_W, padMin: PAD_MIN,
       tapSlop: TAP_SLOP, tapMaxMs: TAP_MAX_MS, dragSlop: DRAG_SLOP,
       clockTickMs: CLOCK_TICK_MS, lowTimeMs: LOW_TIME_MS,
       pacingMinMs: PACING_MIN_MS, pacingMaxMs: PACING_MAX_MS,
@@ -96532,9 +96900,9 @@ var CHQGame = (function () {
           } else {
             w = 390;
             if (typeof rootW === 'number' && rootW >= 280 && rootW <= 520) {
-              w = Math.min(rootW, 390);
+              w = Math.min(rootW, 430);
             } else if (typeof mountW === 'number' && mountW >= 280 && mountW <= 520) {
-              w = Math.min(mountW, 390);
+              w = Math.min(mountW, 430);
             }
           }
         } catch (e3) {
@@ -175329,6 +175697,15 @@ var FeatherGame = (function () {
   }
 
   var _lastStageW = 0, _lastStageH = 0;
+  /* No-wasted-space view extension (Dec 12, 2026): the canvas fills
+     the whole stage; the 390x640 world keeps its exact scale and
+     physics, and the slack dimension shows extra sky/backdrop —
+     above the world on tall phones (ground anchored to the real
+     bottom), behind the bird on short/wide ones (pipe spawn edge
+     and lookahead unchanged). _viewOX/_viewOY are that extra view
+     in world units; both are 0 when the stage matches the world
+     aspect, which renders byte-identically to the old letterbox. */
+  var _viewOX = 0, _viewOY = 0, _viewVW = W, _viewVH = H;
   function _resize(force) {
     try {
       if (!canvas || !els.stage) return;
@@ -175354,7 +175731,10 @@ var FeatherGame = (function () {
       if (!force && Math.abs(lw - _lastStageW) < 1 && Math.abs(lh - _lastStageH) < 1) return;
       _lastStageW = lw; _lastStageH = lh;
       var scale = Math.min(lw / W, lh / H);
-      var cw = Math.round(W * scale), ch = Math.round(H * scale);
+      var cw = Math.round(lw), ch = Math.round(lh);
+      _viewVW = cw / scale; _viewVH = ch / scale;
+      _viewOX = Math.max(0, _viewVW - W);
+      _viewOY = Math.max(0, _viewVH - H);
       var dpr = 1;
       try { dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1; } catch (e) { dpr = 1; }
       if (dpr > 2) dpr = 2;
@@ -175381,7 +175761,7 @@ var FeatherGame = (function () {
     try {
       var tileW = h * (im.naturalWidth / im.naturalHeight);
       if (!(tileW > 0)) return;
-      var off = -((scroll * factor) % tileW);
+      var off = -_viewOX - ((scroll * factor) % tileW);
       for (var x = off; x < W; x += tileW) {
         ctx.drawImage(im, x, y, tileW, h);
       }
@@ -175405,9 +175785,12 @@ var FeatherGame = (function () {
       var SX = crop.x, SW = crop.w;
       var scale = P.PIPE_W / SW;
       if (imTop && gapTop > 0) {
-        var srcH = gapTop / scale;
-        if (srcH <= 1920) ctx.drawImage(imTop, SX, 1920 - srcH, SW, srcH, p.x, 0, P.PIPE_W, gapTop);
-        else ctx.drawImage(imTop, SX, 0, SW, 1920, p.x, 0, P.PIPE_W, gapTop);
+        /* Top obstacle extends through the extra sky view (_viewOY)
+           so it still hangs from the real top of the stage. */
+        var topH = gapTop + _viewOY;
+        var srcH = topH / scale;
+        if (srcH <= 1920) ctx.drawImage(imTop, SX, 1920 - srcH, SW, srcH, p.x, -_viewOY, P.PIPE_W, topH);
+        else ctx.drawImage(imTop, SX, 0, SW, 1920, p.x, -_viewOY, P.PIPE_W, topH);
       }
       if (imBottom && gapBottom < GROUND_Y) {
         var bh = GROUND_Y - gapBottom;
@@ -175418,7 +175801,7 @@ var FeatherGame = (function () {
       if (!imTop || !imBottom) {
         /* Missing art fallback: solid obstacle bars. */
         ctx.fillStyle = '#2f7d32';
-        if (gapTop > 0) ctx.fillRect(p.x, 0, P.PIPE_W, gapTop);
+        if (gapTop > 0) ctx.fillRect(p.x, -_viewOY, P.PIPE_W, gapTop + _viewOY);
         if (gapBottom < GROUND_Y) ctx.fillRect(p.x, gapBottom, P.PIPE_W, GROUND_Y - gapBottom);
       }
     } catch (e) { /* pipes are best-effort */ }
@@ -175492,20 +175875,24 @@ var FeatherGame = (function () {
         var sy = (Math.random() * 2 - 1) * shake;
         ctx.translate(sx, sy);
       }
+      /* Shift the world by the extra view (see _viewOX/_viewOY):
+         ground stays on the stage bottom, pipes keep their spawn
+         edge; only backdrop fills the slack. */
+      ctx.translate(_viewOX, _viewOY);
       var t = _theme();
       var art = (D && D.ART.themes[t.id]) || null;
       var skyIm = art ? _imgReady(art.sky) : null;
       var midIm = art ? _imgReady(art.mid) : null;
       var gndIm = art ? _imgReady(art.ground) : null;
       if (skyIm) {
-        _drawLayer(skyIm, scrollX, 0.15, 0, H);
+        _drawLayer(skyIm, scrollX, 0.15, -_viewOY, _viewVH);
       } else {
         ctx.fillStyle = t.id === 'night' ? '#272e3f' : (t.id === 'sunset' ? '#89422a' : '#87ceeb');
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(-_viewOX, -_viewOY, _viewVW, _viewVH);
       }
-      if (midIm) _drawLayer(midIm, scrollX, 0.4, 0, H);
+      if (midIm) _drawLayer(midIm, scrollX, 0.4, -_viewOY, _viewVH);
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-_viewOX, -_viewOY, _viewVW, _viewVH);
       var obs = _obstacle();
       var imTop = obs ? _imgReady(obs.top) : null;
       var imBottom = obs ? _imgReady(obs.bottom) : null;
@@ -175516,14 +175903,14 @@ var FeatherGame = (function () {
         _drawLayer(gndIm, scrollX, 1, GROUND_Y, P.GROUND_H);
       } else {
         ctx.fillStyle = '#4d7c0f';
-        ctx.fillRect(0, GROUND_Y, W, P.GROUND_H);
+        ctx.fillRect(-_viewOX, GROUND_Y, _viewVW, P.GROUND_H);
       }
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
-      ctx.fillRect(0, GROUND_Y, W, P.GROUND_H);
+      ctx.fillRect(-_viewOX, GROUND_Y, _viewVW, P.GROUND_H);
       _drawBird();
       if (flash > 0.01) {
         ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, flash) + ')';
-        ctx.fillRect(-20, -20, W + 40, H + 40);
+        ctx.fillRect(-_viewOX - 20, -_viewOY - 20, _viewVW + 40, _viewVH + 40);
       }
     } catch (e) { /* a bad frame never breaks the loop */ }
   }
