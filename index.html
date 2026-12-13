@@ -6464,7 +6464,10 @@ body {
 .td-game {
   position: relative;
   width: 100%;
-  max-width: 390px;
+  /* NO-WASTED-SPACE (Dec 12, 2026): cap raised 390 -> 430 so 412/430px
+     phones (incl. S24 Ultra) get no side gutters; kk-wire phoneMeasure
+     and the engine session clamp carry the same 430 cap. */
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   background: #252833;
@@ -7616,6 +7619,125 @@ body {
 .td-game .td-map-captain-btn.td-map-captain-current {
   border: 2px solid #ffd86b;
   box-shadow: 0 0 10px rgba(255, 216, 107, 0.55);
+}
+
+/* ==========================================================================
+   NO-WASTED-SPACE tall tier (Dec 12, 2026 — space batch 3A)
+   At 412x915 the battle already filled the screen, but only by stretching
+   the field: chrome stayed at the 390x700-era sizes (354px) and the field
+   absorbed all 461px, so lane cells were ~68px tall vs ~43px wide and the
+   tray cards / hero portraits / power buttons stayed small. On tall
+   phones (>= 800px viewport height) the battle chrome scales up instead
+   and the field keeps a near-square cell. kk-wire phoneMeasure measures
+   chrome live from the DOM, so the taller rows shrink the field
+   automatically — no JS sizing change needed. Short phones (<= 799px,
+   incl. 360x568) are byte-identical to before. The hero-strip rules carry
+   an extra id so they beat kk-wire's runtime-injected tap-target style
+   (.td-game #td-hero-strip, 54px / 44px portraits).
+   Chrome at tall tier: topbar 52 + hero strip 66 + powers 58 + spells 58
+   + tray 148 + bottom bar 56 = 438px (was 354px). At 412x915 the field
+   goes 461 -> 377px with cells ~55px tall vs ~46px wide (was 68 vs 43);
+   cards 72x47 -> ~74x63; hero portraits 44 -> 54px.
+   ========================================================================== */
+@media (min-height: 800px) {
+  .td-game .td-topbar {
+    height: 52px;
+    min-height: 52px;
+    font-size: 14px;
+    padding: 0 8px;
+  }
+  .td-game .td-pill {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .td-game #td-hud-wave { font-size: 13px; }
+  .td-game .td-hud-captain { font-size: 12px; max-width: 84px; }
+  .td-game #td-scr-battle #td-hero-strip {
+    height: 66px;
+    min-height: 66px;
+    padding: 4px 8px;
+  }
+  .td-game #td-scr-battle .td-hero-cell .td-hero-portrait-btn {
+    width: 54px;
+    height: 54px;
+  }
+  .td-game #td-scr-battle .td-hero-cell .td-hero-portrait {
+    width: 54px;
+    height: 54px;
+  }
+  .td-game #td-scr-battle .td-hero-cell .td-hero-hp { width: 54px; }
+  .td-game .td-hero-skill {
+    width: 96px;
+    height: 16px;
+    font-size: 9px;
+    line-height: 14px;
+    bottom: 8px;
+  }
+  .td-game .td-powers-bar,
+  .td-game .td-spells-bar {
+    height: 58px;
+    min-height: 58px;
+    padding: 3px 8px;
+    gap: 7px;
+  }
+  .td-game .td-power-btn,
+  .td-game .td-spell-btn {
+    min-height: 52px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  .td-game .td-spell-thumb,
+  .td-game .td-spell-thumb svg {
+    width: 22px;
+    height: 22px;
+  }
+  .td-game .td-tray {
+    height: 148px;
+    min-height: 148px;
+    padding: 8px;
+    gap: 6px;
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .td-game .td-card {
+    grid-template-rows: 24px 20px 13px;
+    border-radius: 10px;
+    padding: 2px 3px;
+  }
+  .td-game .td-card-art {
+    width: 22px;
+    height: 22px;
+  }
+  .td-game .td-card-name {
+    font-size: 10px;
+    line-height: 11px;
+    max-height: 20px;
+  }
+  .td-game .td-card-cost {
+    font-size: 12px;
+    line-height: 13px;
+  }
+  .td-game .td-bottom-bar {
+    height: 56px;
+    min-height: 56px;
+    padding: 0 10px;
+  }
+  .td-game #td-scr-battle .td-btn {
+    min-height: 48px;
+    font-size: 13px;
+  }
+  .td-game #td-hud-prompt { font-size: 12px !important; }
+  /* Title screen: bigger hero emblem + wider menu column so the tall
+     space-evenly layout reads as filled, not sparse. The menu column's
+     280px cap is inline, hence !important. */
+  .td-game .td-hero-box svg { max-height: 250px; }
+  .td-game #td-scr-title h1 { font-size: 26px !important; }
+  .td-game #td-scr-title .td-scroll-body > div:last-child {
+    max-width: 340px !important;
+  }
+  .td-game #td-scr-title .td-btn {
+    min-height: 52px;
+    font-size: 14px;
+  }
 }
 </style>
 <style>
@@ -17461,6 +17583,70 @@ button.mr-setup-preview:focus-visible {
   .oath-ff-foes .oath-fighter.is-boss { width: 64px; }
   .oath-ff-allies .oath-fighter.is-summoner { width: 84px; }
 }
+
+/* ---- NO-WASTED-SPACE tall tier (Dec 12, 2026 — space batch 3A) ----
+   At 412x915 the FF battle filled the screen only by stretching the
+   field: --ff-scale was capped at 1, so 72/120px portraits sat centred
+   in a 520px field with ~65px empty bands above/below the party (and
+   ~180px around a lone boss), and the menu boxes kept short-phone
+   sizes. On tall phones (>= 760px viewport height) _fitBattle now
+   grows --ff-scale past 1 into the slack (width-capped in JS), fighter
+   boxes scale with it, rows spread space-evenly so any residual slack
+   becomes even gaps instead of dead bands, and the menu/log/turn
+   chrome scales up. Short phones (<= 759px, incl. 360x568) are
+   byte-identical to before: the shrink-to-fit path is untouched. */
+@media (min-height: 760px) {
+  .oath-battle--ff .oath-ff-field { gap: 12px; }
+  .oath-battle--ff .oath-ff-foes {
+    justify-content: space-evenly;
+    gap: 10px;
+  }
+  .oath-battle--ff .oath-ff-allies {
+    align-content: space-evenly;
+    gap: 10px;
+  }
+  /* Fighter boxes follow the portrait scale so HP bars widen with the
+     portraits instead of the portrait overflowing a fixed 76px box.
+     max(1, ...) keeps mid-height shrink battles at today's widths. */
+  .oath-battle--ff .oath-ff-foes .oath-fighter,
+  .oath-battle--ff .oath-ff-allies .oath-fighter {
+    width: calc(76px * max(1, var(--ff-scale, 1)));
+  }
+  .oath-battle--ff .oath-ff-foes .oath-fighter.is-boss {
+    width: calc(120px * max(1, var(--ff-scale, 1)));
+  }
+  .oath-battle--ff .oath-ff-allies .oath-fighter.is-summoner {
+    width: calc(96px * max(1, var(--ff-scale, 1)));
+  }
+  .oath-battle--ff .oath-fighter-name { font-size: 13px; }
+  .oath-battle--ff .oath-hpbar { height: 9px; }
+  .oath-battle--ff .oath-hptext { font-size: 11px; }
+  .oath-battle--ff .oath-topbar-title { font-size: 17px; }
+  .oath-battle--ff .oath-turn-chip {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  .oath-battle--ff .oath-battle-log {
+    font-size: 15px;
+    min-height: 24px;
+    margin: 6px 0;
+  }
+  .oath-battle--ff .oath-ff-box { padding: 10px; }
+  .oath-battle--ff .oath-ff-box-title {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .oath-battle--ff .oath-ff-cmd {
+    padding: 16px 4px;
+    font-size: 15px;
+  }
+  .oath-battle--ff .oath-ff-party-row,
+  .oath-battle--ff .oath-ff-target { padding: 3px 6px; }
+  .oath-battle--ff .oath-ff-party-row span:first-child,
+  .oath-battle--ff .oath-ff-target span:first-child { font-size: 12px; }
+  .oath-battle--ff .oath-ff-skill { padding: 12px 8px; }
+  .oath-battle--ff .oath-ff-skill b { font-size: 14px; }
+}
 </style>
 <style>
 /* source: sn-game.css */
@@ -17712,7 +17898,10 @@ button.mr-setup-preview:focus-visible {
   grid-template-columns: repeat(11, 1fr);
   grid-template-rows: repeat(11, 1fr);
   width: 100%;
-  max-width: 374px;
+  /* Space pass (Dec 12, 2026): cap was 374px, leaving 19px gutters
+     each side at 412px wide and 28px at 430px (S24 Ultra class).
+     430 lets the board use the full width on every phone. */
+  max-width: 430px;
   margin: 0 auto;
   flex: 1;
   background: #f8f5e8;
@@ -17949,7 +18138,7 @@ button.mr-setup-preview:focus-visible {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);
-  width: min(100%, 420px);
+  width: min(100%, 430px);
   max-height: 82%;
   overflow-y: auto;
   background: #fffdf5;
@@ -18207,6 +18396,53 @@ button.mr-setup-preview:focus-visible {
 .ty-ai-diff.hard { background: #fecaca; color: #991b1b; }
 .ty-ai-diff.easy { background: #bbf7d0; color: #166534; }
 .ty-ai-check { font-size: 14px; font-weight: 800; color: #b45309; width: 16px; text-align: center; flex: none; }
+
+/* --- No-wasted-space tall tiers (Dec 12, 2026) -----------------------
+   The board already flex-grows to the full height; on tall phones the
+   squares are ~65px tall but the text/tokens/dice stayed at small-phone
+   size, leaving the center mostly art void. Scale the play elements
+   into the space. Short phones (<=760px) are untouched. */
+@media (min-height: 761px) {
+  .ty-title { font-size: 21px; }
+  .ty-turn { font-size: 13px; }
+  .ty-face { width: 42px; height: 42px; }
+  .ty-players[data-n="5"] .ty-face,
+  .ty-players[data-n="6"] .ty-face { width: 34px; height: 34px; }
+  .ty-pname { font-size: 13px; }
+  .ty-pmoney { font-size: 13px; }
+  .ty-ptag { font-size: 10px; }
+  .ty-name { font-size: 9px; }
+  .ty-sq-left .ty-name, .ty-sq-right .ty-name { font-size: 8px; }
+  .ty-price { font-size: 8.5px; }
+  .ty-color { height: 7px; }
+  .ty-sq-left .ty-color, .ty-sq-right .ty-color { width: 7px; height: 100%; }
+  .ty-sq-left .ty-name, .ty-sq-left .ty-price { padding-right: 8px; }
+  .ty-sq-right .ty-name, .ty-sq-right .ty-price { padding-left: 8px; }
+  .ty-sq-top .ty-name, .ty-sq-bottom .ty-name { padding-top: 8px; }
+  .ty-sq-top .ty-name { padding-bottom: 8px; padding-top: 1px; }
+  .ty-sq-top .ty-price { padding-bottom: 8px; }
+  .ty-houses i { width: 6px; height: 6px; }
+  .ty-hotel { font-size: 11px; }
+  .ty-owner { width: 9px; height: 9px; }
+  .ty-token { width: 13px; height: 13px; font-size: 10px; line-height: 13px; }
+  .ty-token-face { width: 17px; height: 17px; }
+  .ty-center { gap: 12px; padding: 10px; }
+  .ty-dice { gap: 16px; min-height: 66px; }
+  .ty-die3d { width: 62px; height: 62px; }
+  .ty-log { font-size: 12px; line-height: 1.45; min-height: 96px; max-height: 180px; }
+  .ty-status { font-size: 13px; }
+  .ty-btn { padding: 14px 22px; font-size: 16px; }
+  .ty-carddraw, .ty-jailbanner { font-size: 12px; }
+  .ty-carddraw-art, .ty-jailbanner-art { width: 36px; height: 36px; }
+}
+@media (min-height: 900px) {
+  .ty-face { width: 46px; height: 46px; }
+  .ty-name { font-size: 9.5px; }
+  .ty-sq-left .ty-name, .ty-sq-right .ty-name { font-size: 8.5px; }
+  .ty-dice { min-height: 72px; }
+  .ty-die3d { width: 68px; height: 68px; }
+  .ty-log { min-height: 112px; }
+}
 </style>
 <style>
 /* source: wq-game.css */
@@ -20833,9 +21069,13 @@ button.mr-setup-preview:focus-visible {
 }
 
 /* meters */
+/* max-width 420 (was 340, Dec 12 no-wasted-space): meters/health
+   span the room on 412/430 phones instead of floating with 26-45px
+   gutters. At 360px the column is 340 wide either way, so the
+   short-phone fit is unchanged. */
 .tp-meters {
   width: 100%;
-  max-width: 340px;
+  max-width: 420px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px 12px;
@@ -20867,7 +21107,7 @@ button.mr-setup-preview:focus-visible {
   gap: 8px;
   padding: 10px 12px 50px;
   width: 100%;
-  max-width: 420px;
+  max-width: 430px;
   margin: 0 auto;
 }
 .tp-btn {
@@ -21392,7 +21632,7 @@ button.mr-setup-preview:focus-visible {
 /* Health panel under the meters: HP is the life stat. */
 .tp-health {
   width: 100%;
-  max-width: 340px;
+  max-width: 420px;
   background: rgba(255, 255, 255, 0.82);
   border-radius: 14px;
   padding: 8px 10px;
@@ -22534,6 +22774,75 @@ button.mr-setup-preview:focus-visible {
   .tp-health-sub { margin-top: 4px; }
   .tp-actions { padding-top: 4px; gap: 6px; }
   .tp-btn { min-height: 44px; }
+}
+
+/* --- tall-room fill (Dec 12, 2026 no-wasted-space pass) ---
+   The Dec 12 short-room grid above fixed <=739px; tall phones
+   (412x915 / 430x932, S24 Ultra class) still centred a 458px
+   room column in a 647/664px room — ~95-103px dead bands above
+   the name pill and below the health panel, a 300x200 stage with
+   a 150px pet, and 340px meters/health floating in a 392/410px
+   column. This tier makes the column fill the room: the stage is
+   the flexible row (Casino pattern), the pet scales to it
+   (capped 240px, speech-bubble headroom reserved), meters/health
+   span the column (base max-width raised to 420 above). Wander
+   bounds already measure the live stage + pet (_wanderBounds),
+   so the bigger stage just bounds the wander wider — no JS
+   change. <=739px is untouched. Chrome/type scale up in the
+   >=860px tier below (at 740-859px the fixed column has no
+   headroom for taller chrome; the stage absorbs it all). */
+@media (min-height: 740px) {
+  .tp-room { padding: 6px 12px; }
+  .tp-room-inner { height: 100%; min-height: 0; }
+  .tp-pet-stage-area {
+    flex: 1 1 auto;
+    min-height: 200px;
+    width: min(370px, 100%);
+    height: auto;
+  }
+  /* Pet scales to the stage like the short grid, capped at 240px
+     with 56px reserved above its head for the speech bubble. */
+  .tp-pet-mover { height: min(240px, calc(100% - 56px)); max-width: 100%; }
+  .tp-pet-img { width: auto; height: 100%; max-width: 100%; }
+  .tp-pet-fallback {
+    width: auto; height: 100%; aspect-ratio: 1; max-width: 100%;
+    font-size: 120px;
+  }
+  .tp-hide-spot { font-size: 60px; left: 16px; }
+  .tp-food-prop { font-size: 40px; }
+  .tp-toy-prop { font-size: 44px; right: 8px; }
+  .tp-pet-hint { font-size: 12.5px; min-height: 22px; padding: 3px 12px; }
+  .tp-speech { font-size: 14.5px; padding: 8px 12px 9px; }
+  .tp-sheet { max-height: 88%; }
+  /* Topbar: title ellipsised to "Virtual..." at 412px with a rich
+     wallet (4346 coins) — tighten chips/gaps to give it room.
+     Icon buttons stay 44px. */
+  .tp-topbar { gap: 5px; }
+  .tp-wallet { gap: 5px; }
+  .tp-chip { padding: 2px 6px; }
+}
+@media (min-height: 860px) {
+  .tp-pet-name { font-size: 20px; min-height: 52px; padding: 10px 18px; }
+  .tp-rename-btn { width: 52px; height: 52px; font-size: 17px; }
+  .tp-pet-stage { font-size: 13px; padding: 3px 12px; margin-bottom: 4px; }
+  .tp-mood { font-size: 14.5px; min-height: 26px; padding: 4px 14px; }
+  .tp-affection { font-size: 12.5px; padding: 4px 12px; margin-top: 5px; }
+  .tp-aff-bar { width: 96px; height: 10px; }
+  .tp-meters { padding: 12px 14px; gap: 7px 16px; margin-top: 6px; }
+  .tp-meter { font-size: 13.5px; }
+  .tp-meter-label { width: 84px; }
+  .tp-meter-bar { height: 12px; }
+  .tp-health { padding: 12px 14px; margin-top: 6px; }
+  .tp-health-row { font-size: 13.5px; }
+  .tp-health-label { width: 84px; }
+  .tp-health-bar { height: 12px; }
+  .tp-health-sub { margin-top: 8px; }
+  .tp-shot-btn { min-height: 48px; font-size: 13px; padding: 6px 14px; }
+  .tp-actions { gap: 10px; padding-top: 12px; }
+  .tp-btn { min-height: 58px; font-size: 16.5px; border-radius: 16px; }
+  /* Pet select scrolls at every size; scale its art up tall. */
+  .tp-select-head { font-size: 20px; }
+  .tp-pet-card-art { width: 84px; height: 84px; font-size: 52px; }
 }
 </style>
 <style>
@@ -24817,6 +25126,37 @@ button.mr-setup-preview:focus-visible {
   #app-ob .ob-troop { padding: 4px 2px 3px; }
   #app-ob .ob-hint { display: none; }
 }
+
+/* ---------- no-wasted-space tall tiers (Dec 12, 2026) ----------
+   The field already flex-grows to the full height; on tall phones
+   the HUD/troop bar/menu art stayed at small-phone size (44px troop
+   portraits in ~95px cards, 168px menu art) while the lanes grew.
+   Scale the chrome into the space; canvas units/castles scale in
+   ob-game.js (_unitSize/_drawCastle). Short phones untouched. */
+@media (min-height: 761px) {
+  #app-ob .ob-title { font-size: 22px; }
+  #app-ob .ob-iconbtn { min-width: 48px; min-height: 48px; height: 48px; }
+  #app-ob .ob-menu-art { max-height: 230px; }
+  #app-ob .ob-menu-sub { font-size: 14px; }
+  #app-ob .ob-ov-img { width: 56px; height: 56px; }
+  #app-ob .ob-diff-btn { min-height: 52px; font-size: 16px; }
+  #app-ob .ob-bigbtn { min-height: 54px; font-size: 17px; }
+  #app-ob .ob-mana-bar { height: 14px; }
+  #app-ob .ob-mana-text { font-size: 14px; }
+  #app-ob .ob-timer { font-size: 17px; }
+  #app-ob .ob-strike { font-size: 13px; padding: 4px 8px; }
+  #app-ob .ob-kills { font-size: 15px; }
+  #app-ob .ob-troop { padding: 8px 2px 7px; }
+  #app-ob .ob-troop-img { width: 62px; height: 62px; }
+  #app-ob .ob-troop-name { font-size: 14px; }
+  #app-ob .ob-troop-cost { font-size: 13px; }
+  #app-ob .ob-hint { font-size: 13px; min-height: 18px; }
+}
+@media (min-height: 900px) {
+  #app-ob .ob-menu-art { max-height: 260px; }
+  #app-ob .ob-ov-img { width: 60px; height: 60px; }
+  #app-ob .ob-troop-img { width: 68px; height: 68px; }
+}
 </style>
 <style>
 /* source: bp-game.css */
@@ -24929,7 +25269,7 @@ button.mr-setup-preview:focus-visible {
 }
 #app-bp .bp-bigbtn:active { background: #166534; }
 #app-bp .bp-bigbtn.bp-play { background: #15803d; border-color: #22c55e; }
-#app-bp .bp-bigbtn.bp-career { background: #713f12; border-color: #f59e0b; }
+#app-bp .bp-bigbtn.bp-career-btn { background: #713f12; border-color: #f59e0b; }
 /* Manual saves: full-width menu button, 44px even on short screens
    (the compact bigbtn tier drops to 42px). */
 #app-bp .bp-bigbtn.bp-saves {
@@ -25246,6 +25586,42 @@ button.mr-setup-preview:focus-visible {
   #app-bp .bp-tray { padding: 6px 8px; gap: 4px; }
   #app-bp .bp-tray-row { min-height: 18px; }
   #app-bp .bp-chip { width: 18px; height: 18px; font-size: 10px; }
+}
+
+/* ---------- tall screens: no wasted space ---------- */
+/* Casino pattern: menu art flex-grows and the table chrome scales
+   up on tall phones; the camera (bp-proj.js) fills the remaining
+   canvas exactly. Short screens (<=640px tier above) untouched.
+   Note: the Career menu button is .bp-career-btn — it used to share
+   .bp-career with the career SCREEN, whose flex:1 rule stretched
+   the button into a giant empty block that ate the menu slack. */
+@media (min-height: 760px) {
+  #app-bp .bp-menu-art {
+    flex: 1 1 auto;
+    min-height: 168px;
+    max-height: none;
+  }
+  #app-bp .bp-menu-sub { font-size: 15px; }
+  #app-bp .bp-bigbtn { min-height: 58px; font-size: 18px; }
+  #app-bp .bp-bigbtn.bp-saves { min-height: 52px; }
+  #app-bp .bp-stats { font-size: 13px; }
+  #app-bp .bp-level-list { flex: 1 1 auto; }
+  #app-bp .bp-level-card { flex: 1 1 auto; }
+  #app-bp .bp-level-name { font-size: 18px; }
+  #app-bp .bp-level-desc { font-size: 14px; }
+  #app-bp .bp-career-list { flex: 1 1 auto; }
+  #app-bp .bp-stage-card { flex: 1 1 auto; }
+  #app-bp .bp-stage-img { width: 84px; height: 84px; }
+  #app-bp .bp-turn { font-size: 17px; }
+  #app-bp .bp-groups { font-size: 13px; }
+  #app-bp .bp-power { height: 36px; border-radius: 18px; }
+  #app-bp .bp-power-readout { font-size: 16px; min-width: 68px; }
+  #app-bp .bp-shoot, #app-bp .bp-ctrl-btn { min-height: 60px; font-size: 16px; }
+  #app-bp .bp-shoot { font-size: 21px; }
+  #app-bp .bp-hint { font-size: 14px; min-height: 20px; }
+  #app-bp .bp-tray { padding: 12px 14px; gap: 8px; }
+  #app-bp .bp-tray-row { font-size: 14px; min-height: 30px; }
+  #app-bp .bp-chip { width: 30px; height: 30px; font-size: 14px; }
 }
 </style>
 <style>
@@ -26298,8 +26674,14 @@ button.mr-setup-preview:focus-visible {
   min-height: 0;
   border-radius: 16px;
   overflow: hidden;
+  /* No-wasted-space: the landscape counter cannot fill a portrait
+     play area (aspect-bound), so the bands above/below it show the
+     kitchen photo under the theme glaze — wall and cabinets, not
+     dead brown. The canvas clears to transparent (drawCounter). */
   background:
     radial-gradient(120% 60% at 50% 0%, rgba(var(--wk-accent-rgb), 0.16) 0%, rgba(var(--wk-accent-rgb), 0) 60%),
+    linear-gradient(180deg, var(--wk-glaze1) 0%, var(--wk-glaze2) 45%, var(--wk-glaze3) 100%),
+    url('assets/world-kitchen/kitchen-bg.webp') center / cover no-repeat,
     linear-gradient(180deg, var(--wk-play1) 0%, var(--wk-play2) 55%, var(--wk-play3) 100%);
   border: 1px solid rgba(var(--wk-accent-rgb), 0.3);
   touch-action: none;
@@ -26774,6 +27156,35 @@ button.mr-setup-preview:focus-visible {
   #app-wk .wk-judge-score { font-size: 22px; }
   #app-wk .wk-recall-mascot { width: 84px; height: 84px; }
 }
+
+/* ---------- tall screens: no wasted space ---------- */
+/* Casino pattern: on tall phones the step chrome scales up (Chef
+   Linh portrait, title, teach bubble, foot buttons) instead of
+   leaving the slack inside the aspect-bound play area. Short
+   screens (<=620px tier above) are untouched. */
+@media (min-height: 760px) {
+  #app-wk .wk-hud { font-size: 16px; min-height: 34px; }
+  #app-wk .wk-step-title { font-size: 25px; }
+  #app-wk .wk-step-detail { font-size: 16px; }
+  #app-wk .wk-mascot.wk-teach-linh { width: 92px; height: 92px; border-radius: 16px; }
+  #app-wk .wk-teach-bubble { padding: 12px 14px; }
+  #app-wk .wk-teach-who { font-size: 12px; }
+  #app-wk .wk-teach-says { font-size: 17px; line-height: 1.45; }
+  #app-wk .wk-step-foot .wk-btn { min-height: 58px; font-size: 18px; }
+  #app-wk .wk-play-count { font-size: 18px; top: 12px; }
+  #app-wk .wk-play-hint { font-size: 15px; bottom: 12px; }
+  #app-wk .wk-mascot { width: 104px; height: 104px; }
+  #app-wk .wk-menu-title { font-size: 36px; }
+  #app-wk .wk-recall-mascot { width: 140px; height: 140px; }
+  #app-wk .wk-hero { max-height: 240px; }
+}
+/* A lone secondary foot button (e.g. Skip step on timed steps)
+   fills the row instead of leaving dead space beside it. */
+#app-wk .wk-step-foot .wk-btn.wk-secondary:only-child { flex: 1 1 auto; }
+@media (min-height: 760px) {
+  /* Assemble chips are 46px rows now; lift the hint clear of them. */
+  #app-wk .wk-play-hint.wk-hint-high { bottom: 124px; }
+}
 </style>
 <style>
 /* source: gm-game.css */
@@ -26832,7 +27243,16 @@ button.mr-setup-preview:focus-visible {
 .gm-view {
   flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
   padding: 10px 10px 16px; -webkit-overflow-scrolling: touch;
+  /* No-wasted-space (Dec 12, 2026): flex column so the map can
+     grow into tall-phone height (Casino pattern); every other
+     screen's cards keep their natural height and the view still
+     scrolls exactly as before when content is taller. */
+  display: flex; flex-direction: column;
+  /* Container so the map sizes off the section width, not vw
+     (the desktop phone frame is narrower than the window). */
+  container-type: inline-size;
 }
+.gm-view > * { flex: 0 0 auto; }
 .gm-tabbar {
   flex: 0 0 auto; display: flex;
   background: rgba(36, 23, 8, 0.97);
@@ -26939,16 +27359,52 @@ button.mr-setup-preview:focus-visible {
 .gm-slotbtns .gm-btn { flex: 1 1 0; min-height: 44px; padding: 9px 6px; }
 
 /* ---------- map ---------- */
-.gm-mapwrap { position: relative; margin: 0 0 10px; }
+/* The world map (780x900 art) is the play area: on tall phones it
+   flex-grows past its natural aspect height and the art cover-crops
+   at the sides instead of leaving a dead band under the house card
+   (measured 160px dead at 430x932, ~164px at 412x915). min-height
+   is exactly the natural aspect height, so short phones (360x568:
+   map 340x392, view scrolls) are byte-for-byte the old geometry.
+   max-height caps the side crop at ~15% on extreme aspects; past
+   that the remaining band is the documented aspect exception.
+   Pins carry their art fraction as --px/--py and are placed with
+   the exact cover-crop mapping in container units, so each pin
+   stays glued to its town at any wrap aspect:
+   displayed art width = max(100cqw, 100cqh * 780/900), centred. */
+.gm-mapwrap {
+  position: relative; margin: 0 0 10px;
+  /* Definite flex-basis = natural aspect height (100cqw = view
+     content-box width = wrap width). Basis, not min-height: with
+     container-type:size a min-height-only height left cqh
+     resolving to 0 on short phones and the pins floated ~200px
+     above their towns (measured 360x568); a definite basis makes
+     cqh real at every size. No shrink: short phones scroll. */
+  flex: 1 0 calc(100cqw * 1.1538);
+  max-height: calc(100cqw * 1.58);
+  container-type: size;
+  border-radius: 14px; overflow: hidden;
+}
 .gm-worldmap {
-  width: 100%; display: block; border-radius: 14px;
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  border-radius: 14px;
   border: 2px solid #6b4a1f;
 }
 .gm-pin {
   position: absolute; transform: translate(-50%, -100%);
+  left: calc(var(--px, 0.5) * 100%);
+  left: calc(50cqw + (var(--px, 0.5) - 0.5) * max(100cqw, 86.667cqh));
+  top: calc(var(--py, 0.5) * 100%);
+  top: calc(50cqh + (var(--py, 0.5) - 0.5) * max(100cqh, 115.385cqw));
   background: rgba(29, 18, 6, 0.88); color: #ffe9b0;
   border: 1px solid #d8ab4e; border-radius: 10px;
   padding: 4px 8px; font-size: 13px; text-align: center; min-height: 40px;
+}
+/* Saltmere sits at art x=80%: under a tall cover crop its label
+   would clip the wrap's right edge, so shift the label left of
+   the pin point once the crop is deep (dot stays near the town). */
+@container (max-aspect-ratio: 0.7) {
+  .gm-pin[data-v="saltmere"] { transform: translate(-68%, -100%); }
 }
 .gm-pin-dot { display: block; font-size: 15px; line-height: 1; }
 .gm-pin-name { font-weight: bold; }
@@ -27150,6 +27606,53 @@ button.mr-setup-preview:focus-visible {
   .gm-speedbtn { width: 29px; }
   .gm-chip { padding: 7px 10px; font-size: 12.5px; }
   .gm-card { padding: 9px 10px; }
+}
+
+/* ---------- tall screens: no wasted space (Dec 12, 2026) ----------
+   S24 Ultra-class phones (412x915 / 430x932): the management
+   screens already fill + scroll, so this tier scales the chrome,
+   art and type up to use the height instead of leaving the same
+   compact layout floating in a taller view. Short tier above is
+   untouched (360x568 geometry unchanged). */
+@media (min-height: 800px) {
+  .gm-view { padding: 12px 12px 18px; }
+  .gm-tab { min-height: 58px; font-size: 11.5px; padding: 8px 0 7px; }
+  .gm-tab span { font-size: 20px; }
+  .gm-card { padding: 14px 16px; margin-bottom: 12px; border-radius: 14px; }
+  .gm-card h3 { font-size: 18px; margin-bottom: 8px; }
+  .gm-card h4, .gm-sheet h4 { font-size: 15.5px; }
+  .gm-card p, .gm-line { font-size: 15.5px; line-height: 1.5; }
+  .gm-note { font-size: 13.5px; }
+  .gm-hint { font-size: 15.5px; }
+  .gm-btn, .gm-buybtn { min-height: 48px; font-size: 15px; padding: 11px 15px; }
+  .gm-bigbtn { min-height: 56px; font-size: 17px; padding: 15px; }
+  .gm-chip { min-height: 44px; font-size: 14.5px; padding: 10px 15px; }
+  .gm-minibtn { min-height: 40px; font-size: 13.5px; padding: 8px 11px; }
+  .gm-townhead { margin-bottom: 10px; }
+  .gm-townhead img { height: 248px; }
+  .gm-towntitle h2 { font-size: 28px; }
+  .gm-towntitle p { font-size: 14.5px; }
+  .gm-shoprow { padding: 12px 0; }
+  .gm-shopinfo { font-size: 14.5px; }
+  .gm-shopinfo b { font-size: 16.5px; }
+  .gm-mrow { font-size: 14.5px; padding: 5px 0; }
+  .gm-bizrow { min-height: 62px; padding: 12px; margin-bottom: 8px; }
+  .gm-bizicon { font-size: 28px; }
+  .gm-bizinfo { font-size: 15.5px; }
+  .gm-bizinfo small { font-size: 13px; }
+  .gm-person { padding: 10px 0; }
+  .gm-person img { width: 68px; height: 68px; }
+  .gm-personinfo { font-size: 15.5px; }
+  .gm-personinfo small { font-size: 13px; }
+  .gm-sheet { max-height: 94%; padding: 18px 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .gm-sheethead h3 { font-size: 20px; }
+  .gm-stepper { font-size: 15.5px; margin: 12px 0; }
+  .gm-stepper button { width: 46px; height: 46px; }
+  .gm-create-art { max-height: 400px; }
+  .gm-title { font-size: 44px; }
+  .gm-sub { font-size: 16px; }
+  .gm-input, .gm-select { padding: 14px; }
+  .gm-pin { font-size: 14px; padding: 6px 10px; min-height: 44px; }
 }
 </style>
 </head>
@@ -83327,7 +83830,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = KKFX;
       if (TD_DATA.worlds[w].id === worldId) { worldObj = TD_DATA.worlds[w]; break; }
     }
 
-    const fieldW = Math.max(288, Math.min(390, opts.fieldWidth || 390));
+    const fieldW = Math.max(288, Math.min(430, opts.fieldWidth || 390));
     const fieldH = Math.max(220, opts.fieldHeight || 320);
     const skyH = Math.round(fieldH * (42.0 / 320.0));
     const bottomRimH = Math.round(fieldH * (43.0 / 320.0));
@@ -87659,7 +88162,7 @@ var KKGameMethods = {
       const winH = window.innerHeight || 680;
       this.rootEl.style.height = winH + "px";
       const rect = this.rootEl.getBoundingClientRect();
-      const w = Math.max(320, Math.min(390, Math.floor(rect.width || 390)));
+      const w = Math.max(320, Math.min(430, Math.floor(rect.width || 390)));
       const totalH = Math.max(568, Math.floor(rect.height || winH));
 
       // Real chrome heights on Battle screen: topbar (46) + hero strip
@@ -91573,7 +92076,11 @@ var KKWire = (function () {
       availW = rootEl.clientWidth;
       availH = rootEl.clientHeight || availH;
     }
-    var w = Math.max(320, Math.min(390, Math.floor(availW || 390)));
+    /* NO-WASTED-SPACE: 430 cap matches .td-game max-width so the
+       field bitmap fills 412/430px phones instead of stretching a
+       390px bitmap across them. speedScale keeps the 390/9
+       reference, so enemy speed scales with field width. */
+    var w = Math.max(320, Math.min(430, Math.floor(availW || 390)));
     var totalH = Math.max(200, Math.floor(availH || 844) - STATUS_BAR_PX - INDICATOR_RESERVE_PX);
     /* Chrome measured live from the battle screen; the standalone
        constants are the fallback (hidden sections measure 0). Six
@@ -165147,7 +165654,37 @@ var OathGame = (function () {
       battle.style.setProperty('--ff-scale', '1');
       var natural = battle.scrollHeight;
       battle.style.height = avail + 'px';
-      if (natural <= avail + 2) return; /* fits (2px: subpixel rounding) */
+      if (natural <= avail + 2) {
+        /* NO-WASTED-SPACE (Dec 12, 2026): on tall phones the battle fit
+           with room to spare and the fighters sat small in a 520px field
+           (65px empty bands top/bottom at 412x915, scale pinned at 1).
+           Grow the portraits into the slack with the same affine law
+           the shrink path uses, capped by width: the allies' two
+           fighter columns (152px at scale 1, 10px tall-tier gap) and
+           the boss column (120px) must stay inside their field half.
+           Tall tier only (viewport >= 760px, matching the CSS tier in
+           oath-game.css); shorter phones keep scale 1 exactly, and the
+           shrink path below is untouched. */
+        if (avail + 24 < 760) return; /* fits; not tall enough to grow */
+        var upField = battle.querySelector('.oath-ff-field');
+        if (!upField) return;
+        var contentW = (battle.clientWidth || 0) - 24; /* screen padding */
+        var half = (contentW - 12) / 2; /* tall-tier field gap */
+        var cap = Math.min(1.45, (half - 10) / 152, half / 120);
+        if (!(cap > 1.02)) return;
+        var upPrevFlex = upField.style.flex;
+        upField.style.flex = '0 0 auto';
+        var upFull = upField.offsetHeight;
+        battle.style.setProperty('--ff-scale', '0.5');
+        var upHalf = upField.offsetHeight;
+        upField.style.flex = upPrevFlex;
+        var upSlope = (upFull - upHalf) / 0.5;
+        if (upSlope <= 0) { battle.style.setProperty('--ff-scale', '1'); return; }
+        var upScale = 1 + (avail - natural) / upSlope;
+        upScale = Math.max(1, Math.min(cap, upScale));
+        battle.style.setProperty('--ff-scale', String(upScale));
+        return;
+      }
       var field = battle.querySelector('.oath-ff-field');
       if (!field) return;
       /* Take the field out of flex sizing so its height is its content
@@ -202316,7 +202853,13 @@ var OverlordGame = (function () {
     return { w: cw, h: ch, scale: scale, laneH: laneH,
       laneY: function (lane) { return (lane + 0.5) * laneH; } };
   }
-  function _unitSize(g) { return Math.max(34, Math.min(56, g.laneH * 0.62)); }
+  function _unitSize(g) {
+    // No-wasted-space (Dec 12, 2026): the 56px cap left units tiny in
+    // ~210px lanes on tall phones (field ~640px). Tall fields scale
+    // units with the lane; short fields keep the exact old size.
+    if (g.h <= 420) return Math.max(34, Math.min(56, g.laneH * 0.62));
+    return Math.max(56, Math.min(104, g.laneH * 0.5));
+  }
 
   function _draw(dt) {
     try {
@@ -202394,14 +202937,15 @@ var OverlordGame = (function () {
         : (side === 'P' ? g.w - 30 : 30);
       var y = g.laneY(tgt.lane);
       var pulse = 0.5 + 0.5 * Math.sin(S.engine.time * 18);
+      var tall = g.h > 420;
       ctx.save();
       ctx.strokeStyle = side === 'P' ? 'rgba(168,85,247,' + (0.5 + 0.5 * pulse) + ')'
         : 'rgba(250,204,21,' + (0.5 + 0.5 * pulse) + ')';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(x, y, 26 + 6 * pulse, 0, Math.PI * 2);
+      ctx.arc(x, y, tall ? 42 + 9 * pulse : 26 + 6 * pulse, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.font = 'bold 20px sans-serif';
+      ctx.font = tall ? 'bold 30px sans-serif' : 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(side === 'P' ? '⚡' : '☀', x, y);
@@ -202430,6 +202974,10 @@ var OverlordGame = (function () {
     var cx = isP ? 26 * g.scale * 2.2 : g.w - 26 * g.scale * 2.2;
     var baseY = g.h - 8;
     var w = 46 * g.scale * 2.2, h = g.h * 0.52;
+    // Tall fields: the width-only castle was a ~42px slab in a ~640px
+    // field. Widen it with the field height (short fields unchanged).
+    var tall = g.h > 420;
+    if (tall) w = Math.min(78, Math.max(w, g.h * 0.11));
     var x0 = isP ? 4 : g.w - 4 - w;
     var y0 = baseY - h;
     // Body. The Saint side is a translucent cream tint so the radiant
@@ -202444,13 +202992,14 @@ var OverlordGame = (function () {
     ctx.fill();
     ctx.stroke();
     // Battlements.
+    var batH = tall ? 14 : 10;
     ctx.fillStyle = isP ? '#2d1b4e' : 'rgba(254,243,199,0.30)';
     for (var b = 0; b < 3; b++) {
-      ctx.fillRect(x0 + 4 + b * (w / 3), y0 - 10, w / 3 - 8, 10);
+      ctx.fillRect(x0 + 4 + b * (w / 3), y0 - batH, w / 3 - 8, batH);
     }
-    ctx.strokeRect(x0 + 4, y0 - 10, w / 3 - 8, 10);
-    ctx.strokeRect(x0 + 4 + (w / 3), y0 - 10, w / 3 - 8, 10);
-    ctx.strokeRect(x0 + 4 + (2 * w / 3), y0 - 10, w / 3 - 8, 10);
+    ctx.strokeRect(x0 + 4, y0 - batH, w / 3 - 8, batH);
+    ctx.strokeRect(x0 + 4 + (w / 3), y0 - batH, w / 3 - 8, batH);
+    ctx.strokeRect(x0 + 4 + (2 * w / 3), y0 - batH, w / 3 - 8, batH);
     // Commander portrait medallion above the castle: the chosen
     // Overlord / the stage's Saint in story mode, v1 portraits in
     // quick play.
@@ -202458,7 +203007,8 @@ var OverlordGame = (function () {
     if (isP) key = (S.mode === 'story' && S.overlord) ? ('ov-' + S.overlord) : 'portrait-overlord';
     else key = (S.mode === 'story' && S.engine && S.engine.saint) ? ('st-' + S.engine.saint) : 'portrait-saint';
     var img = _img(key);
-    var mx = x0 + w / 2, my = y0 - 26, mr = 20;
+    var mr = tall ? 32 : 20;
+    var mx = x0 + w / 2, my = tall ? y0 - mr - 20 : y0 - 26;
     ctx.beginPath();
     ctx.arc(mx, my, mr + 2, 0, Math.PI * 2);
     ctx.fillStyle = isP ? '#7c3aed' : '#d97706';
@@ -202482,13 +203032,14 @@ var OverlordGame = (function () {
     var max = isP ? (S.engine.castlePMax || D.FIELD.castleHp)
       : (S.engine.castleSMax || D.FIELD.castleHp);
     var pct = Math.max(0, hp / max);
-    var bw = w + 8, bx = x0 - 4, by = y0 - 52;
+    var bw = w + 8, bx = x0 - 4, by = tall ? my - mr - 16 : y0 - 52;
+    var barH = tall ? 11 : 8;
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(bx, by, bw, 8);
+    ctx.fillRect(bx, by, bw, barH);
     ctx.fillStyle = isP ? '#a855f7' : '#facc15';
-    ctx.fillRect(bx, by, bw * pct, 8);
+    ctx.fillRect(bx, by, bw * pct, barH);
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = tall ? 'bold 13px sans-serif' : 'bold 10px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(Math.ceil(hp) + '', bx + bw / 2, by - 3);
     ctx.restore();
@@ -202538,29 +203089,32 @@ var OverlordGame = (function () {
       ctx.stroke();
     }
     // HP bar.
-    var bw = size, bx = x - bw / 2, by = y - r - 9;
+    var tall = g.h > 420;
+    var bw = size, bx = x - bw / 2, by = y - r - (tall ? 13 : 9);
+    var barH = tall ? 7 : 5;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(bx, by, bw, 5);
+    ctx.fillRect(bx, by, bw, barH);
     ctx.fillStyle = u.side === 'P' ? '#c084fc' : '#fde047';
-    ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 5);
+    ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), barH);
     ctx.restore();
   }
 
   function _drawEffect(ctx, g, fx) {
     var k = fx.t / fx.dur;
+    var es = g.h > 420 ? 1.7 : 1; // tall-field effect scale
     ctx.save();
     if (fx.type === 'summon') {
       var x = (fx.x / FIELD_W) * g.w, y = g.laneY(fx.lane);
       ctx.strokeStyle = 'rgba(192,132,252,' + (1 - k) + ')';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(x, y, 8 + 26 * k, 0, Math.PI * 2);
+      ctx.arc(x, y, (8 + 26 * k) * es, 0, Math.PI * 2);
       ctx.stroke();
     } else if (fx.type === 'hit') {
       var hx = (fx.x / FIELD_W) * g.w, hy = g.laneY(fx.lane);
       ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) + ')';
       ctx.lineWidth = 2.5;
-      var len = 14 * (1 - k * 0.5);
+      var len = 14 * es * (1 - k * 0.5);
       ctx.beginPath();
       ctx.moveTo(hx - len, hy - len); ctx.lineTo(hx + len, hy + len);
       ctx.moveTo(hx + len, hy - len); ctx.lineTo(hx - len, hy + len);
@@ -202569,7 +203123,7 @@ var OverlordGame = (function () {
       var px = (fx.x / FIELD_W) * g.w, py = g.laneY(fx.lane);
       ctx.fillStyle = 'rgba(200,200,210,' + (0.7 * (1 - k)) + ')';
       ctx.beginPath();
-      ctx.arc(px, py, 6 + 22 * k, 0, Math.PI * 2);
+      ctx.arc(px, py, (6 + 22 * k) * es, 0, Math.PI * 2);
       ctx.fill();
     } else if (fx.type === 'bolt') {
       var bx = (typeof fx.x === 'number') ? (fx.x / FIELD_W) * g.w : _strikeLaneCenterX(g, fx.lane);
@@ -202593,11 +203147,12 @@ var OverlordGame = (function () {
   function _drawFloater(ctx, g, f) {
     var k = f.t / f.dur;
     var x = (f.x / FIELD_W) * g.w;
-    var y = g.laneY(f.lane) - 24 - 22 * k;
+    var tall = g.h > 420;
+    var y = g.laneY(f.lane) - (tall ? 58 + 34 * k : 24 + 22 * k);
     ctx.save();
     ctx.globalAlpha = 1 - k;
     ctx.fillStyle = f.color;
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = tall ? 'bold 18px sans-serif' : 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(f.text, x, y);
     ctx.restore();
@@ -203199,6 +203754,17 @@ if (typeof window !== 'undefined') {
 // projected length fills the canvas height, shallow enough that the
 // far end still reads as 3D.
 //
+// No-wasted-space (Dec 12, 2026): on tall canvases the width fit
+// bound first and left dead bands above/below the felt (~63px top
+// at 412x915). createCamera now steepens the eye (EZ 800 -> up to
+// EZ_MAX, bisected so the projected felt aspect matches the canvas
+// aspect) and, if that is not enough (diagonal azimuths), applies a
+// capped vertical focal stretch Fy (<= 1.18x F). Balls stay round
+// (screenRadius uses F); project/unproject remain exact inverses.
+// Short/wide canvases keep EZ = 800 and Fy = F, byte-for-byte the
+// old framing. Side azimuths (90/270) are aspect-bound: the felt is
+// a wide strip there and bands remain by geometry.
+//
 // UMD: global PoolProj + module.exports. Pure math, no DOM, never throws.
 var PoolProj = (function () {
   'use strict';
@@ -203209,6 +203775,8 @@ var PoolProj = (function () {
   var ORBIT_R = LX + EX; // horizontal eye distance from the look-at point (760)
   var MARGIN = 8;  // fit margin, CSS px
   var RAIL = 26;   // 3D rail width (visual only; physics has no rail)
+  var EZ_MAX = 1150; // steepest eye height for tall-canvas fit
+  var STRETCH_MAX = 1.18; // max vertical focal stretch Fy / F
 
   // Azimuth helpers (degrees, 0..360). normAngle wraps; angleDiff is
   // the shortest signed step from `from` to `to` (-180..180].
@@ -203251,18 +203819,14 @@ var PoolProj = (function () {
   // 180 = behind the head end (the v1 fixed camera); 0 = behind the
   // foot end; 90 / 270 = the two long sides. Defaults to 180, and
   // createCamera(w, h) is exactly the v1 camera.
-  function createCamera(w, h, azimuthDeg) {
-    w = (typeof w === 'number' && isFinite(w) && w >= 50) ? w : 360;
-    h = (typeof h === 'number' && isFinite(h) && h >= 50) ? h : 200;
-    var az = (typeof azimuthDeg === 'number' && isFinite(azimuthDeg)) ? normAngle(azimuthDeg) : 180;
-    var th = az * Math.PI / 180;
-    var E = [LX + ORBIT_R * Math.cos(th), 250 + ORBIT_R * Math.sin(th), EZ];
+  // Projected felt-quad bounds (focal 1) for a given eye height.
+  function _feltBounds(th, ez) {
+    var E = [LX + ORBIT_R * Math.cos(th), 250 + ORBIT_R * Math.sin(th), ez];
     var L = [LX, 250, 0];
     var f = _norm([L[0] - E[0], L[1] - E[1], L[2] - E[2]]);
     var r = _norm(_cross(f, [0, 0, 1]));
     var u = _cross(r, f);
-    var cam = { E: E, f: f, r: r, u: u, F: 1, cx: w / 2, cy: h / 2, w: w, h: h, azimuth: az };
-    // Fit the felt quad inside the canvas.
+    var cam = { E: E, f: f, r: r, u: u };
     var corners = [[0, 0, 0], [1000, 0, 0], [1000, 500, 0], [0, 500, 0]];
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (var i = 0; i < corners.length; i++) {
@@ -203272,12 +203836,46 @@ var PoolProj = (function () {
       if (p.ny < minY) minY = p.ny;
       if (p.ny > maxY) maxY = p.ny;
     }
+    cam.minX = minX; cam.maxX = maxX; cam.minY = minY; cam.maxY = maxY;
+    return cam;
+  }
+
+  function createCamera(w, h, azimuthDeg) {
+    w = (typeof w === 'number' && isFinite(w) && w >= 50) ? w : 360;
+    h = (typeof h === 'number' && isFinite(h) && h >= 50) ? h : 200;
+    var az = (typeof azimuthDeg === 'number' && isFinite(azimuthDeg)) ? normAngle(azimuthDeg) : 180;
+    var th = az * Math.PI / 180;
+    // Tall canvas: steepen the eye until the felt aspect matches the
+    // canvas aspect (aspect grows monotonically with EZ), capped at
+    // EZ_MAX so the view never goes near top-down.
+    var target = (h - 2 * MARGIN) / Math.max(1, w - 2 * MARGIN);
+    var ez = EZ;
+    var base = _feltBounds(th, EZ);
+    var baseAspect = (base.maxY - base.minY) / (base.maxX - base.minX);
+    if (baseAspect < target) {
+      var lo = EZ, hi = EZ_MAX;
+      for (var it = 0; it < 24; it++) {
+        var mid = (lo + hi) / 2;
+        var b = _feltBounds(th, mid);
+        var asp = (b.maxY - b.minY) / (b.maxX - b.minX);
+        if (asp < target) lo = mid; else hi = mid;
+      }
+      ez = (lo + hi) / 2;
+    }
+    var cam = _feltBounds(th, ez);
+    cam.F = 1; cam.Fy = 1; cam.cx = w / 2; cam.cy = h / 2;
+    cam.w = w; cam.h = h; cam.azimuth = az; cam.ez = ez;
+    var minX = cam.minX, maxX = cam.maxX, minY = cam.minY, maxY = cam.maxY;
     var F = Math.min((w - 2 * MARGIN) / (maxX - minX),
                      (h - 2 * MARGIN) / (maxY - minY));
     if (!isFinite(F) || F <= 0) F = 1;
+    // Residual dead band (diagonal azimuths): capped vertical stretch.
+    var hFit = (h - 2 * MARGIN) / (maxY - minY);
+    var stretch = hFit > F ? Math.min(STRETCH_MAX, hFit / F) : 1;
     cam.F = F;
+    cam.Fy = F * stretch;
     cam.cx = w / 2 - F * (minX + maxX) / 2;
-    cam.cy = h / 2 + F * (minY + maxY) / 2;
+    cam.cy = h / 2 + cam.Fy * (minY + maxY) / 2;
     return cam;
   }
 
@@ -203289,7 +203887,7 @@ var PoolProj = (function () {
     var v = [x - cam.E[0], y - cam.E[1], z - cam.E[2]];
     var xc = _dot(v, cam.r), yc = _dot(v, cam.u), zc = _dot(v, cam.f);
     if (zc <= 1) return null;
-    return { x: cam.cx + cam.F * xc / zc, y: cam.cy - cam.F * yc / zc, d: zc };
+    return { x: cam.cx + cam.F * xc / zc, y: cam.cy - (cam.Fy || cam.F) * yc / zc, d: zc };
   }
 
   // Screen -> table plane (z = 0). Exact inverse of project for felt
@@ -203298,7 +203896,7 @@ var PoolProj = (function () {
   function unproject(cam, sx, sy) {
     if (!cam) return null;
     var dx = (sx - cam.cx) / cam.F;
-    var dy = -(sy - cam.cy) / cam.F;
+    var dy = -(sy - cam.cy) / (cam.Fy || cam.F);
     // Ray in world coords: r*dx + u*dy + f*1.
     var dir = [
       cam.r[0] * dx + cam.u[0] * dy + cam.f[0],
@@ -204850,7 +205448,7 @@ var PoolGame = (function () {
     quick.type = 'button';
     quick.addEventListener('click', function () { try { showScreen('levels'); } catch (e) { /* never throw */ } });
     m.appendChild(quick);
-    var career = _el('button', 'bp-bigbtn bp-career', '🏆  Career');
+    var career = _el('button', 'bp-bigbtn bp-career-btn', '🏆  Career');
     career.type = 'button';
     career.addEventListener('click', function () { try { showScreen('career'); refreshCareer(); } catch (e) { /* never throw */ } });
     m.appendChild(career);
@@ -216484,11 +217082,24 @@ if (typeof window !== 'undefined') {
 // Camera: eye E = L + (ORBIT_R * sin az, -ORBIT_R * cos az, EZ),
 // look-at L = (LX, LY, 0). At az = 180 deg E = (LX, LY + ORBIT_R, EZ):
 // behind the NEAR edge (the cook's side) — elevation atan(EZ /
-// ORBIT_R) ~ 52 deg — steep enough that the projected depth fills
-// the canvas height, shallow enough that the near edge still reads
-// as 3D. (The Pool precedent orbits with cos/sin because the pool
-// table's ends lie on the x-axis; the kitchen's near edge lies on
-// the y-axis, so the orbit is rotated 90 deg relative to Pool.)
+// ORBIT_R) ~ 61 deg. (The Pool precedent orbits with cos/sin
+// because the pool table's ends lie on the x-axis; the kitchen's
+// near edge lies on the y-axis, so the orbit is rotated 90 deg
+// relative to Pool.)
+//
+// No-wasted-space (Dec 12, 2026): the counter is landscape
+// (1000x640) on a portrait canvas, so the old width fit left the
+// counter a ~156px band in a 603px canvas at 412x915 (~220px dead
+// top and bottom). It is aspect-bound — no camera makes a landscape
+// counter fill a portrait canvas without cropping or distortion —
+// so createCamera now (a) steepens the eye (EZ 750 -> 1050),
+// (b) zooms 1.5x past the width fit, cropping the counter's empty
+// side margins (every prop sits x 280..790, still on-canvas), and
+// (c) applies a capped vertical focal stretch Fy (<= 1.12x F; pot
+// rims stay near-circular). The remaining bands show the kitchen
+// photo backdrop (.wk-play background; drawCounter no longer paints
+// an opaque gradient over it). Props render ~50% larger; touch
+// mapping stays an exact inverse (unproject uses Fy).
 //
 // Basis: r = up x f (screen-right = +world-x when viewed from the
 // cook's side — no mirror), u = f x r (screen-up = far + up).
@@ -216500,7 +217111,9 @@ var WorldKitchenProj = (function () {
 
   var WORLD_W = 1000; // counter width (world units)
   var WORLD_D = 640;  // counter depth, far -> near (world units)
-  var EZ = 750;       // camera height above the counter (world units)
+  var EZ = 1050;      // camera height above the counter (world units)
+  var ZOOM = 1.5;    // crop-zoom past the width fit (side margins crop)
+  var STRETCH_MAX = 1.12; // max vertical focal stretch Fy / F
   var LX = 500;       // look-at x (counter centre)
   var LY = 320;       // look-at y (counter centre)
   var EX = 260;       // camera distance behind the near edge at azimuth 180
@@ -216544,8 +217157,9 @@ var WorldKitchenProj = (function () {
     var f = _norm([L[0] - E[0], L[1] - E[1], L[2] - E[2]]);
     var r = _norm(_cross([0, 0, 1], f));
     var u = _cross(f, r);
-    var cam = { E: E, f: f, r: r, u: u, F: 1, cx: w / 2, cy: h / 2, w: w, h: h, azimuth: az };
-    // Fit the counter quad inside the canvas.
+    var cam = { E: E, f: f, r: r, u: u, F: 1, Fy: 1, cx: w / 2, cy: h / 2, w: w, h: h, azimuth: az };
+    // Fit the counter quad, then zoom past it (see header): the
+    // counter's side margins crop, props stay on-canvas.
     var corners = [[0, 0, 0], [WORLD_W, 0, 0], [WORLD_W, WORLD_D, 0], [0, WORLD_D, 0]];
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (var i = 0; i < corners.length; i++) {
@@ -216556,11 +217170,15 @@ var WorldKitchenProj = (function () {
       if (p.ny > maxY) maxY = p.ny;
     }
     var F = Math.min((w - 2 * MARGIN) / (maxX - minX),
-                     (h - 2 * MARGIN) / (maxY - minY));
+                     (h - 2 * MARGIN) / (maxY - minY)) * ZOOM;
     if (!isFinite(F) || F <= 0) F = 1;
+    // Capped vertical stretch toward filling the canvas height.
+    var hFit = (h - 2 * MARGIN) / (maxY - minY);
+    var stretch = hFit > F ? Math.min(STRETCH_MAX, hFit / F) : 1;
     cam.F = F;
+    cam.Fy = F * stretch;
     cam.cx = w / 2 - F * (minX + maxX) / 2;
-    cam.cy = h / 2 + F * (minY + maxY) / 2;
+    cam.cy = h / 2 + cam.Fy * (minY + maxY) / 2;
     return cam;
   }
 
@@ -216572,7 +217190,7 @@ var WorldKitchenProj = (function () {
     var v = [x - cam.E[0], y - cam.E[1], z - cam.E[2]];
     var xc = _dot(v, cam.r), yc = _dot(v, cam.u), zc = _dot(v, cam.f);
     if (zc <= 1) return null;
-    return { x: cam.cx + cam.F * xc / zc, y: cam.cy - cam.F * yc / zc, d: zc };
+    return { x: cam.cx + cam.F * xc / zc, y: cam.cy - (cam.Fy || cam.F) * yc / zc, d: zc };
   }
 
   // Screen -> counter plane (z = 0). Exact inverse of project for
@@ -216581,7 +217199,7 @@ var WorldKitchenProj = (function () {
   function unproject(cam, sx, sy) {
     if (!cam) return null;
     var dx = (sx - cam.cx) / cam.F;
-    var dy = -(sy - cam.cy) / cam.F;
+    var dy = -(sy - cam.cy) / (cam.Fy || cam.F);
     // Ray in world coords: r*dx + u*dy + f*1.
     var dir = [
       cam.r[0] * dx + cam.u[0] * dy + cam.f[0],
@@ -216793,9 +217411,16 @@ var WorldKitchenScene = (function () {
     try {
       var P = _proj();
       if (!P || !ctx || !cam) return;
+      // No-wasted-space: clear instead of painting an opaque brown
+      // gradient — the .wk-play kitchen-photo backdrop shows through
+      // above/below the counter quad, so the aspect-bound bands read
+      // as the kitchen wall / cabinets, not dead space. A translucent
+      // warm glaze keeps props readable over the photo.
+      ctx.clearRect(0, 0, w, h);
       var bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#3a2412');
-      bg.addColorStop(1, '#241407');
+      bg.addColorStop(0, 'rgba(36, 20, 7, 0.45)');
+      bg.addColorStop(0.5, 'rgba(36, 20, 7, 0.18)');
+      bg.addColorStop(1, 'rgba(36, 20, 7, 0.55)');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
       var q = _quad(P, cam, 0, 0, P.WORLD_W, P.WORLD_D, 0);
@@ -217707,8 +218332,14 @@ var WorldKitchenScene = (function () {
       w = _num(w, 360); h = _num(h, 400);
       var out = [];
       if (n <= 0) return out;
-      var chipW = 108, chipH = 36, gap = 6;
-      var perRow = Math.max(1, Math.floor((w - 16 + gap) / (chipW + gap)));
+      // No-wasted-space: chips fill the row width (was fixed 108px
+      // with side gaps on wide phones) and grow taller on tall
+      // canvases; short canvases keep the 36px height.
+      var gap = 6;
+      var perRow = Math.max(1, Math.floor((w - 16 + gap) / (108 + gap)));
+      var chipW = Math.max(84, Math.min(144,
+        Math.floor((w - 16 - (perRow - 1) * gap) / perRow)));
+      var chipH = h > 480 ? 46 : 36;
       var rows = Math.ceil(n / perRow);
       for (var i = 0; i < n; i++) {
         var row = Math.floor(i / perRow);
@@ -217737,8 +218368,12 @@ var WorldKitchenScene = (function () {
       var out = [];
       if (n <= 0) return out;
       var cols = (n >= 7) ? 4 : 3;
-      var cardW = (n >= 7) ? 84 : 100;
-      var cardH = 34, gapX = 8, gapY = 8;
+      var gapX = 8, gapY = 8;
+      // No-wasted-space: cards fill the canvas width and grow taller
+      // on tall canvases (short canvases keep 34px).
+      var cardW = Math.max(72, Math.min(128,
+        Math.floor((w - 16 - (cols - 1) * gapX) / cols)));
+      var cardH = h > 480 ? 44 : 34;
       var rows = Math.ceil(n / cols);
       var gridW = cols * cardW + (cols - 1) * gapX;
       var x0 = (w - gridW) / 2;
@@ -221021,7 +221656,9 @@ var WorldKitchenGame = (function () {
       kind: 'season', amount: 0, band: band, scene: scene, parts: [],
       countEl: count, sprinkleBtn: btn,
       raf: null, timer: null, loopFn: null, t0: null, elapsed: 0, lastT: null,
-      bowlX: 500, bowlY: 330, bowlR: 130, shakerX: 500, shakerY: 120, jugX: 830, jugY: 470,
+      // jugX 745 (was 830): the no-wasted-space crop-zoom in
+      // wk-proj.js crops the counter's side margins; 830 would clip.
+      bowlX: 500, bowlY: 330, bowlR: 130, shakerX: 500, shakerY: 120, jugX: 745, jugY: 470,
       shakeAt: null, streamUntil: 0, fx: {}
     };
     S.step = st;
@@ -228277,7 +228914,10 @@ var GuildmasterGame = (function () {
       var pos = TOWN_POS[tid];
       var count = mine.filter(function (b) { return b.town === tid; }).length;
       var ev = state.events.filter(function (e) { return e.town === tid; })[0];
-      html += '<button type="button" class="gm-pin" style="left:' + pos.x + '%;top:' + pos.y + '%" ' +
+      /* Art fraction as CSS vars: gm-game.css maps it through the
+         cover-crop so the pin stays on its town when the map
+         flex-grows on tall phones (no-wasted-space pass). */
+      html += '<button type="button" class="gm-pin" style="--px:' + (pos.x / 100) + ';--py:' + (pos.y / 100) + '" ' +
         'data-act="goto-town" data-v="' + tid + '">' +
         '<span class="gm-pin-dot">📍</span>' +
         '<span class="gm-pin-name">' + esc(D.TOWNS[tid].name) + '</span>' +
