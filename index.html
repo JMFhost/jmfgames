@@ -2386,6 +2386,114 @@ body {
   opacity: 0.35;
 }
 
+/* ------------------------------------- banked powers (Dec 12, 2026)
+   Rotate (1 charge / 5,000 score) + Reroll (1 / 10,000), banked.
+   The buttons are a fourth column INSIDE the tray row, so they cost
+   no layout height and the board keeps every pixel at height-bound
+   sizes — the tray slots absorb the width instead. Counts are
+   always visible; zero charges is a dimmed disabled state. */
+.bz-powerbar {
+  flex: 0 0 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.bz-game .bz-power-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.bz-power-count {
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bz-accent);
+  color: #1a1a1a;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.bz-game .bz-power-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+.bz-game .bz-power-btn:disabled .bz-power-count {
+  background: var(--bz-panel-edge);
+  color: var(--bz-text);
+}
+
+/* Armed rotate (tap a piece next): accent fill, like the active
+   mode button. */
+.bz-game .bz-power-btn.bz-armed {
+  background: var(--bz-accent);
+  border-color: var(--bz-accent);
+  color: #1a1a1a;
+}
+
+.bz-game .bz-power-btn.bz-armed .bz-power-count {
+  background: #1a1a1a;
+  color: var(--bz-accent);
+}
+
+/* Pieces the armed rotate can turn. Selector outranks the
+   bz-themes.css tray-slot border rule (it loads after this file). */
+.bz-game #bz-tray .bz-tray-slot.bz-rotate-target {
+  border-color: var(--bz-accent);
+  box-shadow: 0 0 0 2px var(--bz-accent);
+}
+
+/* Earn feedback: one-shot pulse + floating +N, never blocking. */
+@keyframes bz-power-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.bz-game .bz-power-btn.bz-power-pulse {
+  animation: bz-power-pulse 0.55s ease-out;
+}
+
+@keyframes bz-power-plus-rise {
+  0% { opacity: 0; transform: translate(-50%, 2px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -18px); }
+}
+
+.bz-power-plus {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  transform: translate(-50%, 0);
+  color: var(--bz-accent);
+  font-size: 15px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: bz-power-plus-rise 0.75s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bz-game .bz-power-btn.bz-power-pulse,
+  .bz-power-plus {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------- compact chrome tier (Dec 10, 2026)
    S24 Ultra fix, retuned Dec 11, 2026 when the D-pad/A-B controls row
    was removed: on short-but-wide phones the height cap shrinks the
@@ -2412,6 +2520,11 @@ body {
 .bz-game.bz-compact #bz-tray { padding: 8px; }
 .bz-game.bz-compact .bz-tray-slot { height: 88px; }
 .bz-game.bz-compact .bz-tray-slot canvas { width: 88px; }
+/* Banked powers, compact: two 44px buttons + 4px gap = 92px against
+   the 88px slot; the -4px margins spend tray padding (8px) instead
+   of layout height, so tray height — and the board — is unchanged. */
+.bz-game.bz-compact .bz-powerbar { gap: 4px; margin: -4px 0; }
+.bz-game.bz-compact .bz-power-btn { min-height: 44px; }
 
 /* -------------------------------------------------- game-over overlay */
 #bz-gameover {
@@ -2598,6 +2711,8 @@ body {
   #bz-tray { gap: 8px; padding: 16px; }
   .bz-tray-slot { height: var(--bz-tray-slot-h, 150px); }
   .bz-tray-slot canvas { width: min(132px, calc(100% + 2px)); }
+  .bz-powerbar { flex-basis: 80px; gap: 10px; }
+  .bz-game .bz-power-btn { min-height: 60px; font-size: 14px; }
   .bz-gameover-card, .bz-theme-card { max-width: 340px; }
 }
 @media (min-height: 900px) and (min-width: 375px) {
@@ -2606,6 +2721,7 @@ body {
   .bz-mode-btn { min-height: 56px; font-size: 14px; }
   .bz-tray-slot { height: var(--bz-tray-slot-h, 176px); }
   .bz-tray-slot canvas { width: min(140px, calc(100% + 2px)); }
+  .bz-game .bz-power-btn { min-height: 64px; }
 }
 </style>
 <style>
@@ -4151,7 +4267,10 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap raised 390 -> 430 so
+     412/430px phones (incl. S24 Ultra) fill edge to edge instead
+     of 11-20px dead gutters. SCREEN_W in bf-game.js matches. */
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   /* Clear the 48px shell status bar, which overlays the top of the
@@ -4664,6 +4783,28 @@ body {
 
 .bf-over-card .bf-btn {
   margin-top: 8px;
+}
+
+/* ------------------------------------------- tall phones: fill space */
+/* No-wasted-space pass (Dec 12, 2026): the well is width-bound
+   (10x20), so on tall phones the column ended ~144px above the
+   bottom at 412x915. Now the middle row grows to absorb the
+   leftover (board + hold/next centered in it over the backdrop),
+   the control/header chrome grows into thumb-sized targets, and
+   controls + stats dock at the bottom. _measureBoardHeight reads
+   the live chrome heights, so the cell math stays exact. Short
+   phones (<=699px tall, incl. 360x568) are untouched. */
+@media (min-height: 700px) {
+  .bf-main {
+    flex: 1 0 auto;
+    align-items: center;
+  }
+  .bf-header { padding-top: 12px; }
+  .bf-header .bf-value { font-size: 20px; }
+  .bf-buttons .bf-btn { min-height: 52px; font-size: 16px; }
+  .bf-controls .bf-btn { min-height: 68px; font-size: 24px; }
+  .bf-stats-row { padding-bottom: 18px; }
+  .bf-stats-row .bf-value { font-size: 17px; }
 }
 
 /* --------------------------------------------- narrow phones (<=359px) */
@@ -5850,7 +5991,11 @@ body {
   --am-danger: #ff5252;
   position: relative;
   width: 100%;
-  max-width: 390px;
+  /* No-wasted-space pass (Dec 12, 2026): cap raised 390 -> 430 so
+     412/430px phones (incl. S24 Ultra) get a full-width canvas
+     instead of 11-20px dead gutters each side. _measure in
+     am-game.js clamps to the same 430. */
+  max-width: 430px;
   height: 100%;
   min-height: 320px;
   margin: 0 auto;
@@ -6267,6 +6412,32 @@ body {
   pointer-events: none;
 }
 .am-toast[hidden] { display: none; }
+
+/* ------------------------------------------- tall phones: fill menu */
+/* No-wasted-space pass (Dec 12, 2026): on tall phones the menu
+   column ended ~180px above the bottom at 412x915. The menu now
+   stretches to the screen's content height and the button stack
+   absorbs the leftover as even spacing (bigger targets, no dead
+   band). Short phones (<=699px tall, incl. 360x568) are untouched. */
+@media (min-height: 700px) {
+  .am-menu {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .am-menu-btns {
+    flex: 1 1 auto;
+    justify-content: space-evenly;
+    width: 100%;
+    max-width: 360px;
+  }
+  .am-menu-btns .am-btn-big { padding: 14px 18px; margin: 0; }
+  .am-menu-foot { margin-top: 10px; }
+}
+@media (min-height: 700px) and (min-width: 391px) {
+  .am-menu-title { font-size: 48px; }
+  .am-menu-rival { width: 48px; height: 48px; }
+}
 
 /* -------------------------------------------------- narrow phones */
 @media (max-width: 374px) {
@@ -10029,7 +10200,8 @@ body {
 /* source: mr-game.css */
 /* mr-game.css — The Math Realms: phone presentation.
  *
- * Layout root capped at 390px, measured + clamped by
+ * Layout root capped at 430px (space pass batch 2: 412/430px phones
+ * use their full width, no side gutters), measured + clamped by
  * MRGame.measureAndClampContainer. The battle screen fits without
  * scrolling at 320x568: header + prompt + 4 choices + hearts + spell
  * bar all visible, with the arena flexing into the leftover room.
@@ -10048,7 +10220,7 @@ body {
 .mr-game {
   position: relative;
   width: 100%;
-  max-width: 390px;
+  max-width: 430px;
   height: 100%;
   margin: 0 auto;
   display: flex;
@@ -11482,6 +11654,39 @@ button.mr-setup-preview:focus-visible {
   .mr-battle--feedback .mr-figure--stem svg { height: 48px; } /* MRSHAPES: fix round 2, change A */
 }
 
+/* ---------- Tall phones (space pass batch 2) ----------
+   At 412x915 / 430x932 the battle arena flexed to ~430-474px tall
+   around 76-85px sprites, and hero setup ended ~110px short of the
+   bottom. Scale the actors, prompt, choices and setup portraits up
+   so the play area fills the tall screen. Short/compact tiers below
+   are untouched (this only applies at >=800px height). */
+@media (min-height: 800px) {
+  .mr-screen { gap: 14px; }
+  .mr-screen--battle { gap: 10px; }
+  .mr-arena .mr-sprite { width: 132px; height: 132px; }
+  .mr-arena-side--hero .mr-sprite { width: 118px; height: 118px; }
+  .mr-arena-side--hero .mr-sprite + .mr-sprite {
+    width: 84px; height: 84px; margin-left: -18px;
+  }
+  .mr-foe-name { font-size: 15px; }
+  .mr-arena-side--enemy .mr-bar { width: 172px; }
+  .mr-prompt-card { padding: 14px 16px; }
+  .mr-prompt-text { font-size: 24px; }
+  .mr-choice { min-height: 62px; font-size: 20px; }
+  .mr-figure svg { height: 88px; }
+  .mr-spell-bar .mr-btn { min-height: 54px; }
+  .mr-setup-title { font-size: 36px; }
+  .mr-setup-copy { font-size: 16px; }
+  .mr-setup-row .mr-sprite { width: 96px; height: 96px; }
+  .mr-name-input { min-height: 58px; }
+  .mr-btn--big { min-height: 60px; font-size: 19px; }
+  .mr-hero-card .mr-sprite { width: 100px; height: 100px; }
+  .mr-menu-card { min-height: 88px; }
+  .mr-world-card { min-height: 112px; }
+  .mr-stage-node { min-height: 88px; }
+  .mr-stage-node.is-boss { min-height: 112px; }
+}
+
 /* ---------- Compact / short viewports ---------- */
 
 .mr-compact .mr-arena { min-height: 64px; }
@@ -12464,7 +12669,9 @@ button.mr-setup-preview:focus-visible {
   left: 0;
   top: 0;
   width: 360px;
-  height: 560px;
+  /* No-wasted-space: extended logical height on tall phones
+     (set by measureAndClampContainer; 560 = engine window). */
+  height: var(--fl-view-h, 560px);
   /* Same scale as .fl-viewport: the arena itself is resized to
      360*scale x 560*scale, so fixed-360px arena children must
      scale with it or they overflow/clip at 320px. */
@@ -12492,7 +12699,9 @@ button.mr-setup-preview:focus-visible {
   left: 0;
   top: 0;
   width: 360px;
-  height: 560px;
+  /* No-wasted-space: extended logical height on tall phones
+     (set by measureAndClampContainer; 560 = engine window). */
+  height: var(--fl-view-h, 560px);
   transform: scale(var(--fl-arena-scale, 1));
   transform-origin: top left;
   pointer-events: none;
@@ -12558,7 +12767,9 @@ button.mr-setup-preview:focus-visible {
   left: 0;
   top: 0;
   width: 360px;
-  height: 560px;
+  /* No-wasted-space: extended logical height on tall phones
+     (set by measureAndClampContainer; 560 = engine window). */
+  height: var(--fl-view-h, 560px);
   /* Same scale as .fl-viewport (see .fl-bg-drift). */
   transform: scale(var(--fl-arena-scale, 1));
   transform-origin: top left;
@@ -12894,7 +13105,9 @@ button.mr-setup-preview:focus-visible {
   left: 0;
   top: 0;
   width: 360px;
-  height: 560px;
+  /* No-wasted-space: extended logical height on tall phones
+     (set by measureAndClampContainer; 560 = engine window). */
+  height: var(--fl-view-h, 560px);
   transform: scale(var(--fl-arena-scale, 1));
   transform-origin: top left;
   overflow: hidden;
@@ -18284,11 +18497,21 @@ button.mr-setup-preview:focus-visible {
   align-items: center;
   justify-content: center;
   min-height: 0;
+  /* Space pass batch 2: size container so the board can cap itself
+     by the wrap's real height (100cqh) as well as its width. */
+  container-type: size;
 }
 #app-wordquest .wq-board {
   display: grid;
   gap: 2px;
+  /* Space pass batch 2: was capped at 330px (38px cells, ~170px
+     empty bands at 412x915). Now the board grows to the full wrap
+     width (396px at 412, 414px at 430; 8x8 cells >=44px), capped by
+     the wrap height so short-wide phones never clip. Cell font
+     already scales from board.clientWidth in wq-game.js. 330px line
+     is the pre-container-query fallback. */
   width: min(100%, 330px);
+  width: min(100%, 100cqh);
   aspect-ratio: 1 / 1;
   background: rgba(255, 255, 255, 0.6);
   border: 3px solid #fff;
@@ -18307,6 +18530,9 @@ button.mr-setup-preview:focus-visible {
   background: rgba(255, 255, 255, 0.75);
   color: #1e3a5f;
   font-size: var(--wq-fs, 16px);
+  /* Live-resize-safe: scale with the board-wrap container (the JS
+     --wq-fs above is the fallback; it went stale on resize). */
+  font-size: calc(min(100cqw, 100cqh) / var(--wq-size, 8) * 0.48);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -18402,7 +18628,7 @@ button.mr-setup-preview:focus-visible {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   padding: 18px 16px;
   width: 100%;
-  max-width: 300px;
+  max-width: 340px;
   text-align: center;
   box-sizing: border-box;
 }
@@ -18448,7 +18674,9 @@ button.mr-setup-preview:focus-visible {
   #app-wordquest .wq-title { font-size: 17px; }
   #app-wordquest .wq-iconbtn { min-width: 44px; height: 44px; }
   #app-wordquest .wq-topbar { min-height: 44px; }
-  #app-wordquest .wq-board { width: min(100%, 240px); }
+  /* 240px at 360x568 (unchanged); short-wide phones (412x616) grow
+     toward the wrap height instead of stranding a 240px board. */
+  #app-wordquest .wq-board { width: min(100%, max(240px, calc(100cqh - 84px))); }
   #app-wordquest .wq-level-label { font-size: 13px; }
   #app-wordquest .wq-timer { font-size: 15px; }
   #app-wordquest .wq-score-num { font-size: 17px; }
@@ -18458,6 +18686,34 @@ button.mr-setup-preview:focus-visible {
   #app-wordquest .wq-pack-art { width: 52px; height: 40px; }
   #app-wordquest .wq-map-head h2 { font-size: 19px; }
   #app-wordquest .wq-levels-art { max-height: 96px; }
+}
+
+/* ---------- Tall phones (space pass batch 2) ---------- */
+@media (min-height: 800px) {
+  #app-wordquest .wq-title { font-size: 22px; }
+  #app-wordquest .wq-level-label { font-size: 17px; }
+  #app-wordquest .wq-score-num { font-size: 24px; }
+  #app-wordquest .wq-hint-btn { min-height: 52px; font-size: 15px; padding: 6px 18px; }
+  #app-wordquest .wq-words { max-height: 92px; }
+  #app-wordquest .wq-word { font-size: 14px; padding: 5px 12px; }
+  #app-wordquest .wq-pack-art { width: 76px; height: 56px; }
+  /* Level map: only ~10 nodes + capped art left ~600px dead at
+     430x932. On tall phones the screen becomes a flex column and
+     the pack art flexes to fill the leftover height (nodes pinned
+     to the bottom, clear of the home pill). */
+  #app-wordquest .wq-levels {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 48px;
+  }
+  #app-wordquest .wq-levels-art {
+    flex: 1 1 auto;
+    min-height: 130px;
+    max-height: none;
+  }
+  #app-wordquest .wq-nodes { gap: 12px; }
+  #app-wordquest .wq-node-num { font-size: 24px; }
+  #app-wordquest .wq-levels-head h2 { font-size: 26px; }
 }
 </style>
 <style>
@@ -18694,11 +18950,14 @@ button.mr-setup-preview:focus-visible {
 .em-screen[hidden] { display: none; }
 
 /* ---------- Mage select ---------- */
-.em-select { overflow-y: auto; }
+/* Top/bottom padding keeps the panel clear of the shell status bar
+   and home pill when the tall-screen scaling makes it scroll
+   (space pass batch 2). */
+.em-select { overflow-y: auto; padding: 54px 0 24px; box-sizing: border-box; }
 .em-select-inner {
   margin: auto;
   width: 100%;
-  max-width: 340px;
+  max-width: 384px;
   padding: 12px 20px 14px;
   text-align: center;
   /* Per-theme scrim: a dark panel behind the text so the words read
@@ -18761,11 +19020,11 @@ button.mr-setup-preview:focus-visible {
 }
 
 /* ---------- Menu ---------- */
-.em-menu { overflow-y: auto; }
+.em-menu { overflow-y: auto; padding: 54px 0 24px; box-sizing: border-box; }
 .em-menu-inner {
   margin: auto;
   width: 100%;
-  max-width: 340px;
+  max-width: 384px;
   padding: 18px 20px 22px;
   text-align: center;
   /* Per-theme scrim — see .em-select-inner. */
@@ -18833,7 +19092,7 @@ button.mr-setup-preview:focus-visible {
   margin-bottom: 6px;
 }
 .em-grade-btn {
-  padding: 9px 2px;
+  padding: 12px 2px;
   border-radius: 10px;
   border: 2px solid rgba(253, 186, 116, 0.45);
   background: rgba(28, 10, 6, 0.6);
@@ -18871,7 +19130,7 @@ button.mr-setup-preview:focus-visible {
   margin-bottom: 10px;
 }
 .em-theme-btn {
-  padding: 8px 2px;
+  padding: 11px 2px;
   border-radius: 10px;
   border: 2px solid rgba(253, 186, 116, 0.45);
   background: rgba(28, 10, 6, 0.6);
@@ -18962,7 +19221,13 @@ button.mr-setup-preview:focus-visible {
   align-items: center;
   justify-content: space-between;
   flex: 0 0 auto;
+  /* Clear the 48px shell status bar (space pass batch 2: the play
+     topbar sat under the clock/home/music icons). Floor 48px on
+     short screens; the 66px cap absorbs slack on tall ones. The
+     field below is flex, so it gives the room back. */
   padding: 6px 8px;
+  padding-top: clamp(48px, calc(100vh - 596px), 66px);
+  padding-top: clamp(48px, calc(100dvh - 596px), 66px);
   gap: 8px;
 }
 .em-topbar-title {
@@ -19623,7 +19888,7 @@ button.mr-setup-preview:focus-visible {
   background: var(--em-pad-bg);
 }
 .em-key {
-  min-height: 42px;
+  min-height: 48px;
   border-radius: 10px;
   border: 1px solid var(--em-key-border);
   background: var(--em-key-bg);
@@ -19730,7 +19995,7 @@ button.mr-setup-preview:focus-visible {
   .em-mage-card-img { height: 96px; }
   .em-select-duo { width: min(120px, 55%); margin-bottom: 8px; }
   .em-grade-btn { font-size: 13px; }
-  .em-key { min-height: 36px; font-size: 18px; }
+  .em-key { min-height: 44px; font-size: 18px; }
   .em-keypad { padding-bottom: 50px; }
   .em-mage { height: 88px; width: 92px; }
   .em-field { min-height: 140px; }
@@ -19848,6 +20113,30 @@ button.mr-setup-preview:focus-visible {
    smaller label so the text never overflows the flame. */
 .em-drop--long { width: 96px; }
 .em-drop--long .em-drop-text { font-size: 12px; }
+
+/* ---------- Tall phones (space pass batch 2) ----------
+   The field already flexes to fill tall screens; scale the actors
+   and controls up so they use it: bigger drops/mage, taller keypad
+   keys, larger menu art. Short tier (max-height:600px) untouched. */
+@media (min-height: 800px) {
+  .em-title { font-size: 38px; }
+  .em-mage-card-img { height: 116px; }
+  .em-select-duo { width: min(150px, 52%); }
+  .em-play-btn { padding: 16px 10px; font-size: 22px; }
+  .em-topbar-title { font-size: 18px; }
+  .em-hud { font-size: 15px; }
+  .em-drop { width: 88px; min-height: 64px; }
+  .em-drop-text { font-size: 16px; min-height: 64px; }
+  .em-drop--long { width: 110px; }
+  .em-drop--long .em-drop-text { font-size: 13px; }
+  .em-mage { width: 132px; height: 130px; }
+  .em-answer-row { min-height: 48px; }
+  .em-target-problem { font-size: 22px; }
+  .em-input { min-height: 36px; font-size: 22px; }
+  .em-key { min-height: 54px; font-size: 22px; }
+  .em-keypad { gap: 8px; padding: 10px 12px 56px; }
+  .em-monster { width: calc(var(--em-mon-size, 64px) * 1.25); }
+}
 </style>
 <style>
 /* source: tp-game.css */
@@ -22450,8 +22739,13 @@ button.mr-setup-preview:focus-visible {
      height is the binding constraint, and without this the maze
      overflows the wrap once the header + D-pad reserves are added. */
   width: 100%;
-  width: min(100%, 380px, calc(100cqh * 19 / 21));
-  max-width: 380px;
+  /* No-wasted-space pass (Dec 12, 2026): the old 380px cap left
+     16px side gutters + a smaller maze on 412/430px phones. The
+     maze now takes the full wrap width (396px at 412, 414px at
+     430) unless the wrap height binds (short phones unchanged:
+     the 100cqh term still governs there). Entities/walls are
+     %-positioned, swipe is direction-only, so mapping is exact. */
+  width: min(100%, calc(100cqh * 19 / 21));
   aspect-ratio: 19 / 21;
   background: #05070f;
   border: 2px solid #2f2fff;
@@ -22758,6 +23052,25 @@ button.mr-setup-preview:focus-visible {
 .pp-dpad-btn[data-dir="left"] { grid-column: 1; grid-row: 2; }
 .pp-dpad-btn[data-dir="down"] { grid-column: 2; grid-row: 2; }
 .pp-dpad-btn[data-dir="right"] { grid-column: 3; grid-row: 2; }
+
+/* Tall phones (no-wasted-space pass, Dec 12, 2026): the maze is
+   aspect-bound (19x21), so at 412x915 it left ~85px dead bands
+   above/below inside its wrap and a small fixed D-pad. On tall
+   phones the D-pad grows fluidly with viewport height into big
+   thumb targets, absorbing most of the leftover; the maze wrap
+   keeps the rest as even breathing room. The 56px bottom reserve
+   (home-indicator clearance) is preserved. Short phones
+   (<=699px tall, incl. 360x568) are untouched. */
+@media (min-height: 700px) {
+  .pp-dpad {
+    grid-template-columns: repeat(3, min(29vw, 124px));
+    grid-template-rows: repeat(2, clamp(56px, 11vh, 104px));
+    gap: 6px;
+  }
+  .pp-dpad-btn { font-size: 26px; border-radius: 16px; }
+  .pp-title { font-size: 22px; }
+  .pp-hud { font-size: 15px; padding-bottom: 8px; }
+}
 
 .pp-sheet {
   position: absolute;
@@ -23633,11 +23946,20 @@ button.mr-setup-preview:focus-visible {
   align-items: center;
   justify-content: center;
   min-height: 0;
+  /* Space pass batch 2: size container so the board can cap itself
+     by the wrap's real height (100cqh) as well as its width. */
+  container-type: size;
 }
 #app-sugar .ss-board {
   display: grid;
   gap: 2px;
+  /* Space pass batch 2: was capped at 348px (40px cells, ~130px
+     empty bands above/below at 412x915). Now the board grows to the
+     full wrap width (396px at 412, 414px at 430; cells >=44px),
+     capped by the wrap height so short-wide phones never clip.
+     348px line is the pre-container-query fallback. */
   width: min(100%, 348px);
+  width: min(100%, 100cqh);
   aspect-ratio: 1 / 1;
   background: rgba(255, 255, 255, 0.55);
   border: 3px solid #fff;
@@ -23864,7 +24186,7 @@ button.mr-setup-preview:focus-visible {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   padding: 18px 16px;
   width: 100%;
-  max-width: 300px;
+  max-width: 340px;
   text-align: center;
   box-sizing: border-box;
 }
@@ -23985,10 +24307,26 @@ button.mr-setup-preview:focus-visible {
   #app-sugar .ss-score-num { font-size: 19px; }
   #app-sugar .ss-moves-num { font-size: 19px; }
   #app-sugar .ss-level-label { font-size: 15px; }
-  #app-sugar .ss-board { width: min(100%, 252px); }
+  /* 252px at 360x568 (unchanged); short-wide phones (412x616) grow
+     toward the wrap height instead of stranding a 252px board. */
+  #app-sugar .ss-board { width: min(100%, max(252px, calc(100cqh - 40px))); }
   #app-sugar .ss-booster { min-height: 44px; padding: 2px 6px; font-size: 12px; gap: 4px; }
   #app-sugar .ss-booster img { width: 22px; height: 22px; }
   #app-sugar .ss-map-head h2 { font-size: 19px; }
+}
+
+/* ---------- Tall phones (space pass batch 2) ---------- */
+@media (min-height: 800px) {
+  #app-sugar .ss-title { font-size: 22px; }
+  #app-sugar .ss-level-label { font-size: 19px; }
+  #app-sugar .ss-score-num { font-size: 26px; }
+  #app-sugar .ss-moves-num { font-size: 26px; }
+  #app-sugar .ss-goal-chip { font-size: 15px; padding: 5px 12px; }
+  #app-sugar .ss-goal-chip img { width: 24px; height: 24px; }
+  #app-sugar .ss-booster { min-height: 54px; font-size: 15px; }
+  #app-sugar .ss-booster img { width: 30px; height: 30px; }
+  #app-sugar .ss-map-head h2 { font-size: 24px; }
+  #app-sugar .ss-splash img { max-width: 92%; }
 }
 </style>
 <style>
@@ -31058,9 +31396,11 @@ var BZEngine = (function () {
     { id: 'u-shape', cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] },
     // Added Dec 9, 2026 to close the catalog under rotation. Rotation
     // itself was removed Dec 11, 2026 (Jesse: no more buttons, no
-    // rotate function) — these 7 stay in the deal pool as ordinary
-    // fixed-orientation shapes, so the size-class mix is unchanged and
-    // old saves holding them still resolve.
+    // rotate function) and returned Dec 12, 2026 as a banked power
+    // (1 charge per 5,000 score — see rotateShape below). These 7
+    // stay in the deal pool as ordinary shapes either way, so the
+    // size-class mix is unchanged and old saves holding them still
+    // resolve.
     // l-small-270x completes the l-small-0 cycle (its 270 deg rotation).
     { id: 'l-small-270x', cells: [[0, 2], [1, 0], [1, 1], [1, 2]] },
     // J-chirality small-L cycle (the catalog's l-small-270 is its 4th).
@@ -31185,6 +31525,68 @@ var BZEngine = (function () {
     return false;
   }
 
+  // ------------------------------------------------- rotate / reroll
+  // Banked powers (Dec 12, 2026 — Jesse: "add rotation again but only
+  // once every 5000 score, and can bank it. Also add reroll the
+  // blocks, but only once every 10000 score and can also bank
+  // them"). Earn rates live here so game + tests share one source;
+  // the charge bookkeeping itself is game state (bz-game.js).
+  var ROTATE_EVERY = 5000;
+  var REROLL_EVERY = 10000;
+
+  function _cellsKey(cells) {
+    var minR = Infinity;
+    var minC = Infinity;
+    var i;
+    for (i = 0; i < cells.length; i++) {
+      if (cells[i][0] < minR) minR = cells[i][0];
+      if (cells[i][1] < minC) minC = cells[i][1];
+    }
+    var norm = [];
+    for (i = 0; i < cells.length; i++) {
+      norm.push([cells[i][0] - minR, cells[i][1] - minC]);
+    }
+    norm.sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); });
+    var parts = [];
+    for (i = 0; i < norm.length; i++) parts.push(norm[i][0] + ',' + norm[i][1]);
+    return parts.join(';');
+  }
+
+  // Pure: the shape rotated 90 degrees clockwise. The catalog is
+  // closed under rotation (the Dec 9, 2026 additions completed every
+  // cycle), so a catalog shape rotates INTO another catalog shape and
+  // the result carries that shape's id — a rotated tray piece saves
+  // and restores as an ordinary shapeId, no save-format change.
+  // Rotationally symmetric shapes (single, square2, square3, plus)
+  // return THEMSELVES (same reference), which callers use as the
+  // "cannot rotate / never spend a charge" signal. A non-catalog
+  // shape rotates geometrically and keeps its id.
+  function rotateShape(shape) {
+    if (!shape || !shape.cells || !shape.cells.length) return shape;
+    var rotated = [];
+    for (var i = 0; i < shape.cells.length; i++) {
+      // (row, col) -> (col, -row) is 90 degrees clockwise.
+      rotated.push([shape.cells[i][1], -shape.cells[i][0]]);
+    }
+    var key = _cellsKey(rotated);
+    if (key === _cellsKey(shape.cells)) return shape;
+    for (var s = 0; s < SHAPES.length; s++) {
+      if (_cellsKey(SHAPES[s].cells) === key) return SHAPES[s];
+    }
+    // Non-catalog shape: normalized rotated cells, id preserved.
+    var minR = Infinity;
+    var minC = Infinity;
+    for (var j = 0; j < rotated.length; j++) {
+      if (rotated[j][0] < minR) minR = rotated[j][0];
+      if (rotated[j][1] < minC) minC = rotated[j][1];
+    }
+    var cells = [];
+    for (var k = 0; k < rotated.length; k++) {
+      cells.push([rotated[k][0] - minR, rotated[k][1] - minC]);
+    }
+    return { id: shape.id, cells: cells };
+  }
+
   // -------------------------------------------------------------- dealing
   // Weighted deals (Dec 9, 2026 — "make it easier so players can play
   // for a long time"): the old uniform deal gave 1-2 cell pieces only
@@ -31193,17 +31595,18 @@ var BZEngine = (function () {
   // shapes of a class never changes the class mix.
   var DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
 
-  // Difficulty ramp (Dec 11, 2026 — Jesse: "make the difficulty
-  // increase every 20000 score" until the 1 or 2 blocks reach 20%):
-  // stepped tiers, one step per RAMP_STEP points of live score. Below
-  // 20,000 the easy weights above apply EXACTLY (48% 1-2 cell pieces).
-  // Each step interpolates a quarter of the way toward
-  // DEAL_WEIGHTS_HARD, so the 1-2 cell share steps 48% -> 41% (20k)
-  // -> 34% (40k) -> 27% (60k) -> 20% (80k), then stays at the 20%
+  // Difficulty ramp (Dec 11, 2026 — Jesse: difficulty steps until
+  // the 1 or 2 blocks reach 20%; step widened 20,000 -> 30,000
+  // score Dec 12, 2026): stepped tiers, one step per RAMP_STEP
+  // points of live score. Below 30,000 the easy weights above apply
+  // EXACTLY (48% 1-2 cell pieces). Each step interpolates a quarter
+  // of the way toward DEAL_WEIGHTS_HARD, so the 1-2 cell share
+  // steps 48% -> 41% (30k) -> 34% (60k) -> 27% (90k) -> 20% (120k),
+  // then stays at the 20%
   // floor. The shift toward 3-5 cell classes brings in the awkward
   // shapes (L/T/S/Z/U dominate those classes; within a class the pick
   // stays uniform).
-  var RAMP_STEP = 20000;
+  var RAMP_STEP = 30000;
   var RAMP_TIERS = 4;
   var DEAL_WEIGHTS_HARD = { 1: 0.07, 2: 0.13, 3: 0.20, 4: 0.27, 5: 0.28, 9: 0.05 };
 
@@ -31318,6 +31721,9 @@ var BZEngine = (function () {
     DEAL_WEIGHTS_HARD: DEAL_WEIGHTS_HARD,
     RAMP_STEP: RAMP_STEP,
     RAMP_TIERS: RAMP_TIERS,
+    ROTATE_EVERY: ROTATE_EVERY,
+    REROLL_EVERY: REROLL_EVERY,
+    rotateShape: rotateShape,
     dealWeightsForScore: dealWeightsForScore,
     newBoard: newBoard,
     cellIndex: cellIndex,
@@ -31363,8 +31769,16 @@ if (typeof window !== 'undefined') window.BZEngine = BZEngine;
 // state() shape (plain JSON-safe data; the save worker depends on it):
 //   { board: Array(81) of 0 | colorKey+1,
 //     tray: [{shapeId: string, color: number} | null, x3],
-//     score: number, streak: number, gameOver: boolean, seed: number }
-// restore(state) rebuilds from exactly that shape.
+//     score: number, streak: number, gameOver: boolean, seed: number,
+//     rotateCharges: number, rotateEarned: number,
+//     rerollCharges: number, rerollEarned: number }
+// restore(state) rebuilds from exactly that shape. The four charge
+// fields are additive (Dec 12, 2026 banked rotate/reroll powers):
+// old saves without them load with 0 charges and the earned counts
+// derived from the saved score, so no retroactive grant and no
+// double-earn after a reload. A rotated tray piece needs no extra
+// field — the catalog is rotation-closed, so it saves as the rotated
+// shape's ordinary shapeId.
 //
 // init() does NOT start a game: it renders an empty board and waits. The
 // caller must call newGame() (fresh game) or restore(saved) (resume), or
@@ -31395,6 +31809,12 @@ var BZGame = (function () {
   // forgives a finger rolling on lift-off; a deliberate drag back to the
   // tray (~90px from a bottom-row hover) stays a cancel.
   var TAP_SLOP = 10;           // px of movement allowed for a board tap
+  // Banked powers (Dec 12, 2026 — Jesse: rotation once every 5,000
+  // score, reroll once every 10,000, both bankable). Mirrors
+  // BZEngine.ROTATE_EVERY / REROLL_EVERY; the engine values win when
+  // present (see _earnCharges).
+  var ROTATE_EVERY = 5000;
+  var REROLL_EVERY = 10000;
   var INVALID_FILL = 'rgba(148,163,178,0.30)';
   var INVALID_STROKE = 'rgba(148,163,178,0.55)';
 
@@ -31523,6 +31943,10 @@ var BZGame = (function () {
   var _slotEls = [];
   var _slotCanvas = [];
   var _slotCtx = [];
+  var _rotateBtn = null;       // banked-power buttons (tray-row column)
+  var _rerollBtn = null;
+  var _rotateCountEl = null;
+  var _rerollCountEl = null;
   var _opts = {};
   var _engine = null;
   var _palette = _clonePalette(OCEAN);
@@ -31538,6 +31962,16 @@ var BZGame = (function () {
   var _best = 0;
   var _bestSet = false;
   var _selected = -1;          // tray slot index selected by tap, or -1
+  // Banked rotate/reroll charges (Dec 12, 2026). Charges bank without
+  // a cap; the *Earned counters are the highest score thresholds
+  // already paid out this run (floor(score / step) at last earn), so
+  // persisting both makes reloads double-earn-proof.
+  var _rotateCharges = 0;
+  var _rotateEarned = 0;
+  var _rerollCharges = 0;
+  var _rerollEarned = 0;
+  var _rotateArmed = false;    // Rotate tapped with no piece selected:
+                               // next tray-piece tap rotates that piece
   var _drag = null;            // active drag, or null
   var _hover = null;           // ghost preview anchor, or null
   var _lastLegalHover = null;  // last legal ghost anchor this drag:
@@ -31728,15 +32162,15 @@ var BZGame = (function () {
   var _FB_DEAL_WEIGHTS = { 1: 0.18, 2: 0.30, 3: 0.14, 4: 0.20, 5: 0.15, 9: 0.03 };
 
   // Difficulty ramp mirror (Dec 11, 2026): same stepped tiers as the
-  // engine's dealWeightsForScore (one step per 20000 score, 1-2 cell
-  // share 48% -> 41% -> 34% -> 27% -> 20% floor at 80000). Used ONLY
+  // engine's dealWeightsForScore (one step per 30000 score, 1-2 cell
+  // share 48% -> 41% -> 34% -> 27% -> 20% floor at 120000). Used ONLY
   // when the engine exposes no dealWeightsForScore; when it does, the
   // engine's function is authoritative.
   var _FB_DEAL_WEIGHTS_HARD = { 1: 0.07, 2: 0.13, 3: 0.20, 4: 0.27, 5: 0.28, 9: 0.05 };
 
   function _fbDealWeightsForScore(score) {
     var s = (typeof score === 'number' && isFinite(score)) ? score : 0;
-    var step = Math.floor(s / 20000);
+    var step = Math.floor(s / 30000);
     if (step <= 0) return _FB_DEAL_WEIGHTS;
     if (step >= 4) {
       var hard = {};
@@ -31871,6 +32305,131 @@ var BZGame = (function () {
       } catch (err) { /* fall through to the local deal */ }
     }
     return _fbDealTray(_rng, _score);
+  }
+
+  // ---------------------------------------------------- banked powers
+  // Rotate (1 charge per 5,000 score crossed) and reroll (1 per
+  // 10,000), banked without a cap (Dec 12, 2026). Charges are earned
+  // the moment a placement crosses a threshold, spent from the two
+  // tray-row buttons, and persisted in state() (see the header
+  // comment). Dealer weights are untouched: a reroll is an ordinary
+  // _dealTray() at the live score, ramp included.
+  function _rotateEvery() {
+    var e = _getEngine();
+    return (e && typeof e.ROTATE_EVERY === 'number' && e.ROTATE_EVERY > 0)
+      ? e.ROTATE_EVERY : ROTATE_EVERY;
+  }
+
+  function _rerollEvery() {
+    var e = _getEngine();
+    return (e && typeof e.REROLL_EVERY === 'number' && e.REROLL_EVERY > 0)
+      ? e.REROLL_EVERY : REROLL_EVERY;
+  }
+
+  function _cellsKey(cells) {
+    var minR = Infinity;
+    var minC = Infinity;
+    var i;
+    for (i = 0; i < cells.length; i++) {
+      if (cells[i][0] < minR) minR = cells[i][0];
+      if (cells[i][1] < minC) minC = cells[i][1];
+    }
+    var norm = [];
+    for (i = 0; i < cells.length; i++) {
+      norm.push([cells[i][0] - minR, cells[i][1] - minC]);
+    }
+    norm.sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); });
+    var parts = [];
+    for (i = 0; i < norm.length; i++) parts.push(norm[i][0] + ',' + norm[i][1]);
+    return parts.join(';');
+  }
+
+  // The shape rotated 90 degrees clockwise, as a catalog shape (the
+  // catalog is rotation-closed). Symmetric shapes (single, squares,
+  // plus) rotate into themselves — identity is the no-spend signal.
+  function _rotatedShape(shape) {
+    var f = _eng('rotateShape');
+    if (f) {
+      try {
+        var r = f(shape);
+        if (r && r.cells) return r;
+      } catch (err) { /* fall through to the local rotation */ }
+    }
+    if (!shape || !shape.cells) return shape;
+    var rotated = [];
+    for (var i = 0; i < shape.cells.length; i++) {
+      rotated.push([shape.cells[i][1], -shape.cells[i][0]]);
+    }
+    var key = _cellsKey(rotated);
+    if (key === _cellsKey(shape.cells)) return shape;
+    var shapes = _getShapes();
+    for (var s = 0; s < shapes.length; s++) {
+      if (_cellsKey(shapes[s].cells) === key) return shapes[s];
+    }
+    return shape;
+  }
+
+  function _isRotatable(entry) {
+    return !!(entry && entry.shape && _rotatedShape(entry.shape) !== entry.shape);
+  }
+
+  function _anyRotatable() {
+    for (var i = 0; i < 3; i++) {
+      if (_isRotatable(_tray[i])) return true;
+    }
+    return false;
+  }
+
+  function _trayHasPiece() {
+    for (var i = 0; i < 3; i++) {
+      if (_tray[i]) return true;
+    }
+    return false;
+  }
+
+  // Could a banked power still rescue a tray with no legal placement?
+  // Reroll always can (fresh tray). Rotate can when some piece, turned
+  // up to min(charges, 3) quarter-turns, fits somewhere. Game over is
+  // only declared when neither can — otherwise the run would end with
+  // the exact rescue Jesse banked sitting unused.
+  function _rescueAvailable() {
+    if (!_trayHasPiece()) return false;
+    if (_rerollCharges > 0) return true;
+    if (_rotateCharges > 0) {
+      var turns = Math.min(_rotateCharges, 3);
+      for (var i = 0; i < 3; i++) {
+        var entry = _tray[i];
+        if (!entry) continue;
+        var shape = entry.shape;
+        for (var t = 0; t < turns; t++) {
+          shape = _rotatedShape(shape);
+          if (_anyPlacement(_board, shape)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Pay out charges for score thresholds crossed since the last earn.
+  // Returns {rotate, reroll} gains so the caller can pulse the
+  // buttons after rendering. Runs on every score change (placements
+  // are the only score source), before the game-over check, so a
+  // charge earned by the move that fills the board can still rescue.
+  function _earnCharges() {
+    var gains = { rotate: 0, reroll: 0 };
+    var rotDue = Math.floor(_score / _rotateEvery());
+    if (rotDue > _rotateEarned) {
+      gains.rotate = rotDue - _rotateEarned;
+      _rotateCharges += gains.rotate;
+      _rotateEarned = rotDue;
+    }
+    var rerollDue = Math.floor(_score / _rerollEvery());
+    if (rerollDue > _rerollEarned) {
+      gains.reroll = rerollDue - _rerollEarned;
+      _rerollCharges += gains.reroll;
+      _rerollEarned = rerollDue;
+    }
+    return gains;
   }
 
   function _clearsToCells(clears) {
@@ -32038,7 +32597,11 @@ var BZGame = (function () {
     _canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     _root.appendChild(_canvas);
 
-    // Tray: 3 slots, one mini-canvas each.
+    // Tray: 3 slots, one mini-canvas each, plus the banked-power
+    // column (Dec 12, 2026). The Rotate/Reroll buttons live INSIDE
+    // the tray row as a fourth flex column so they cost no layout
+    // height — the board keeps every pixel at height-bound sizes
+    // (the tray slots absorb the width). No D-pad/A-B return.
     _trayEl = _el('div', null);
     _trayEl.id = 'bz-tray';
     for (var i = 0; i < 3; i++) {
@@ -32056,6 +32619,24 @@ var BZGame = (function () {
         _trayEl.appendChild(slotEl);
       })(i);
     }
+    var powerBar = _el('div', 'bz-powerbar');
+    _rotateBtn = _el('button', 'bz-btn bz-power-btn');
+    _rotateBtn.id = 'bz-rotate';
+    _rotateBtn.type = 'button';
+    _rotateBtn.appendChild(_el('span', 'bz-power-label', 'Rotate'));
+    _rotateCountEl = _el('span', 'bz-power-count', '×0');
+    _rotateBtn.appendChild(_rotateCountEl);
+    _rotateBtn.addEventListener('click', function () { _onRotateTap(); });
+    powerBar.appendChild(_rotateBtn);
+    _rerollBtn = _el('button', 'bz-btn bz-power-btn');
+    _rerollBtn.id = 'bz-reroll';
+    _rerollBtn.type = 'button';
+    _rerollBtn.appendChild(_el('span', 'bz-power-label', 'Reroll'));
+    _rerollCountEl = _el('span', 'bz-power-count', '×0');
+    _rerollBtn.appendChild(_rerollCountEl);
+    _rerollBtn.addEventListener('click', function () { _onRerollTap(); });
+    powerBar.appendChild(_rerollBtn);
+    _trayEl.appendChild(powerBar);
     _trayEl.addEventListener('pointerup', _onTrayPointerUp);
     _root.appendChild(_trayEl);
 
@@ -32696,6 +33277,7 @@ var BZGame = (function () {
       _slotEls[i].classList.toggle('bz-selected', i === _selected);
       _slotEls[i].classList.toggle('bz-dragging', !!(_drag && _drag.moved && _drag.slot === i));
     }
+    _updatePowerBar();
   }
 
   function _select(slot) {
@@ -32703,6 +33285,149 @@ var BZGame = (function () {
     _hover = null;
     _updateSlotClasses();
     _render();
+  }
+
+  // Banked-power buttons: counts always visible; zero charges (or
+  // nothing the power could act on, or game over) is a clear disabled
+  // state. All writes are guarded — same-value writes still queue
+  // mutation records in this Chromium build.
+  function _updatePowerBar() {
+    if (_rotateBtn) {
+      var rotText = '×' + _rotateCharges;
+      if (_rotateCountEl && _rotateCountEl.textContent !== rotText) {
+        _rotateCountEl.textContent = rotText;
+      }
+      var rotDisabled = _gameOver || _rotateCharges <= 0 || !_anyRotatable();
+      if (_rotateBtn.disabled !== rotDisabled) _rotateBtn.disabled = rotDisabled;
+      var rotArmed = _rotateArmed && !rotDisabled;
+      if (_rotateBtn.classList.contains('bz-armed') !== rotArmed) {
+        _rotateBtn.classList.toggle('bz-armed', rotArmed);
+      }
+      var rotLabel = rotArmed
+        ? 'Rotate armed: tap a tray piece to rotate it, ' +
+          _rotateCharges + ' charges banked'
+        : 'Rotate a tray piece 90 degrees, ' + _rotateCharges +
+          ' charges banked, earn 1 every ' + _rotateEvery() + ' score';
+      if (_rotateBtn.getAttribute('aria-label') !== rotLabel) {
+        _rotateBtn.setAttribute('aria-label', rotLabel);
+      }
+      if (_rotateBtn.getAttribute('aria-pressed') !== String(rotArmed)) {
+        _rotateBtn.setAttribute('aria-pressed', String(rotArmed));
+      }
+    }
+    if (_rerollBtn) {
+      var rerollText = '×' + _rerollCharges;
+      if (_rerollCountEl && _rerollCountEl.textContent !== rerollText) {
+        _rerollCountEl.textContent = rerollText;
+      }
+      var rerollDisabled = _gameOver || _rerollCharges <= 0 || !_trayHasPiece();
+      if (_rerollBtn.disabled !== rerollDisabled) _rerollBtn.disabled = rerollDisabled;
+      var rerollLabel = 'Reroll the tray for fresh blocks, ' +
+        _rerollCharges + ' charges banked, earn 1 every ' +
+        _rerollEvery() + ' score';
+      if (_rerollBtn.getAttribute('aria-label') !== rerollLabel) {
+        _rerollBtn.setAttribute('aria-label', rerollLabel);
+      }
+    }
+    // While rotate is armed, mark the pieces it can turn.
+    for (var i = 0; i < _slotEls.length; i++) {
+      var target = _rotateArmed && _isRotatable(_tray[i]);
+      if (_slotEls[i].classList.contains('bz-rotate-target') !== target) {
+        _slotEls[i].classList.toggle('bz-rotate-target', target);
+      }
+    }
+  }
+
+  // Earn feedback: a one-shot pulse + floating "+N" on the button.
+  // Non-blocking (pointer-events none in CSS), self-cleaning.
+  function _pulsePower(btn, gain) {
+    if (!btn || !(gain > 0)) return;
+    try {
+      btn.classList.remove('bz-power-pulse');
+      // Restart the animation even on back-to-back earns.
+      void btn.offsetWidth;
+      btn.classList.add('bz-power-pulse');
+      var plus = _el('span', 'bz-power-plus', '+' + gain);
+      plus.setAttribute('aria-hidden', 'true');
+      btn.appendChild(plus);
+      setTimeout(function () {
+        try {
+          btn.classList.remove('bz-power-pulse');
+          if (plus.parentNode) plus.parentNode.removeChild(plus);
+        } catch (err) { /* cosmetic only */ }
+      }, 750);
+    } catch (err) { /* cosmetic only */ }
+  }
+
+  // Rotate tap: with a rotatable piece selected it turns that piece
+  // immediately; with nothing (or only a symmetric piece) selected it
+  // arms pick-a-piece mode — the next tray-piece tap rotates that
+  // piece instead of starting a drag. Tapping Rotate again cancels.
+  function _onRotateTap() {
+    if (_gameOver || _drag) return;
+    if (_rotateArmed) {
+      _rotateArmed = false;
+      _updateSlotClasses();
+      _updatePowerBar();
+      return;
+    }
+    if (_rotateCharges <= 0 || !_anyRotatable()) return;
+    if (_selected >= 0 && _isRotatable(_tray[_selected])) {
+      _rotateSlot(_selected);
+      return;
+    }
+    _rotateArmed = true;
+    _selected = -1;
+    _hover = null;
+    _updateSlotClasses();
+    _updatePowerBar();
+    _render();
+  }
+
+  // Spend one rotate charge on a tray slot. Symmetric pieces never
+  // spend (rotateShape returns them unchanged). The piece stays
+  // selected afterwards so it can be turned again or placed.
+  function _rotateSlot(slot) {
+    if (_gameOver) return false;
+    var entry = _tray[slot];
+    if (!entry || _rotateCharges <= 0) return false;
+    var rotated = _rotatedShape(entry.shape);
+    if (rotated === entry.shape) return false;
+    _rotateCharges -= 1;
+    entry.shape = rotated;
+    _rotateArmed = false;
+    _selected = slot;
+    _hover = null;
+    // Turning the last charge into a dead tray is a real game over —
+    // but only when no banked rescue remains (_checkGameOver knows).
+    var over = _checkGameOver();
+    _updateSlotClasses();
+    _updatePowerBar();
+    _render();
+    _renderTray();
+    _call('onStateChange', state());
+    if (over) _call('onGameOver', { score: _score, best: _best });
+    return true;
+  }
+
+  // Spend one reroll charge: the whole tray is replaced by a fresh
+  // deal at the live score's difficulty weights. Disabled (and inert
+  // here) when the tray holds no piece.
+  function _onRerollTap() {
+    if (_gameOver || _drag) return;
+    if (_rerollCharges <= 0 || !_trayHasPiece()) return;
+    _rerollCharges -= 1;
+    _rotateArmed = false;
+    _selected = -1;
+    _hover = null;
+    _tray = _dealTray();
+    var over = _checkGameOver();
+    _updateSlotClasses();
+    _updatePowerBar();
+    _render();
+    _renderTray();
+    _call('onStateChange', state());
+    if (over) _call('onGameOver', { score: _score, best: _best });
   }
 
   // Convert a pointer event to canvas logical coordinates, accounting for
@@ -32753,6 +33478,14 @@ var BZGame = (function () {
   function _onSlotPointerDown(e, slot) {
     if (_gameOver) return;
     if (_drag) return; // one active pointer only; ignore multi-touch extras
+    if (_rotateArmed) {
+      // Armed rotate: this tap turns the piece, it never starts a
+      // drag or a selection. A symmetric/empty slot spends nothing
+      // and stays armed so another piece can be picked.
+      e.preventDefault();
+      if (_isRotatable(_tray[slot])) _rotateSlot(slot);
+      return;
+    }
     var entry = _tray[slot];
     if (!entry) {
       _select(-1);
@@ -32887,6 +33620,13 @@ var BZGame = (function () {
     var dx = e.clientX - start.x;
     var dy = e.clientY - start.y;
     if (dx * dx + dy * dy > TAP_SLOP * TAP_SLOP) return;
+    if (_rotateArmed) {
+      // Board tap cancels an armed rotate instead of placing.
+      _rotateArmed = false;
+      _updateSlotClasses();
+      _updatePowerBar();
+      return;
+    }
     if (_selected < 0) return;
     var entry = _tray[_selected];
     if (!entry) {
@@ -32905,8 +33645,12 @@ var BZGame = (function () {
   }
 
   function _onTrayPointerUp(e) {
-    // Tapping empty tray space (not a slot) deselects.
+    // Tapping empty tray space (not a slot) deselects. The power
+    // buttons are exempt: their pointerup fires before their click,
+    // and deselecting there would stop Rotate from turning the
+    // selected piece.
     if (_drag) return;
+    if (_closest(e.target, 'bz-powerbar')) return;
     if (!_closest(e.target, 'bz-tray-slot')) _select(-1);
   }
 
@@ -32955,6 +33699,10 @@ var BZGame = (function () {
       streak: _streak
     });
     _score += scored.points;
+    // Banked powers pay out on threshold crossings BEFORE the
+    // game-over check below, so a charge earned by this very move
+    // can rescue the tray it leaves behind.
+    var gains = _earnCharges();
 
     var clearedCells = _clearsToCells(clears);
     _board = hadClear ? _applyClears(after, clears) : after;
@@ -32987,6 +33735,8 @@ var BZGame = (function () {
     _render();
     _renderTray();
     if (_snap) _kickAnim();
+    if (gains.rotate > 0) _pulsePower(_rotateBtn, gains.rotate);
+    if (gains.reroll > 0) _pulsePower(_rerollBtn, gains.reroll);
 
     _call('onScore', { score: _score, points: scored.points });
     if (hadClear) {
@@ -33009,15 +33759,22 @@ var BZGame = (function () {
       var entry = _tray[i];
       if (!entry) continue;
       anyPiece = true;
-      // Pieces place only in their dealt orientation (rotation was
-      // removed Dec 11, 2026), so the plain placement check decides.
+      // Pieces place in their current tray orientation; turning one
+      // costs a banked rotate charge (Dec 12, 2026), so rotated
+      // orientations only count via _rescueAvailable below.
       if (_anyPlacement(_board, entry.shape)) return false;
     }
     // No pieces at all (deal failed) is not declared game over: the board
     // is merely waiting for a tray, and a false overlay would strand the
     // player. Game over requires pieces that cannot fit anywhere.
     if (!anyPiece) return false;
+    // Banked powers (Dec 12, 2026): a dead tray is not game over
+    // while a reroll charge remains, or a rotate charge can turn a
+    // piece into a fitting orientation. The power buttons stay live;
+    // spending the last charge without rescuing ends the run then.
+    if (_rescueAvailable()) return false;
     _gameOver = true;
+    _rotateArmed = false;
     _showOverlay();
     return true;
   }
@@ -33065,6 +33822,7 @@ var BZGame = (function () {
     // without this call the board never shrank at short heights and the
     // tray clipped below the fold (360x568: 60px over with the mode bar).
     _fitBoard();
+    _updateSlotClasses();
     _render();
     _renderTray();
     // HQ art (Nov 22, 2026): start preloading the theme scenes and
@@ -33096,6 +33854,12 @@ var BZGame = (function () {
     _tray = _dealTray();
     _score = 0;
     _streak = 0;
+    // Banked powers reset with the run.
+    _rotateCharges = 0;
+    _rotateEarned = 0;
+    _rerollCharges = 0;
+    _rerollEarned = 0;
+    _rotateArmed = false;
     _gameOver = false;
     _selected = -1;
     _drag = null;
@@ -33121,8 +33885,10 @@ var BZGame = (function () {
   function endGame(quit) {
     if (_gameOver) return false;
     _gameOver = true;
+    _rotateArmed = false;
     _showOverlay();
     _updateHeader();
+    _updateSlotClasses();
     _render();
     _renderTray();
     _call('onStateChange', state());
@@ -33150,7 +33916,11 @@ var BZGame = (function () {
       score: _score,
       streak: _streak,
       gameOver: _gameOver,
-      seed: _seed
+      seed: _seed,
+      rotateCharges: _rotateCharges,
+      rotateEarned: _rotateEarned,
+      rerollCharges: _rerollCharges,
+      rerollEarned: _rerollEarned
     };
   }
 
@@ -33171,8 +33941,23 @@ var BZGame = (function () {
     }
     _score = (typeof st.score === 'number') ? st.score : 0;
     _streak = (typeof st.streak === 'number') ? st.streak : 0;
-    // Old saves may carry rotCharges/rotEarned (rotation, removed
-    // Dec 11, 2026) — inert now, simply ignored.
+    // Banked powers (Dec 12, 2026). Old saves have none of these
+    // fields: charges start at 0 and the earned counters are derived
+    // from the saved score, so thresholds already crossed never pay
+    // out retroactively and a reload never double-earns. (The Dec 10
+    // rotCharges/rotEarned fields are a different, retired system and
+    // stay ignored.) Earned is also clamped up to the derived floor
+    // so a hand-edited save cannot re-earn a crossed threshold.
+    function _chargeCount(v) {
+      return (typeof v === 'number' && isFinite(v) && v > 0) ? Math.floor(v) : 0;
+    }
+    _rotateCharges = _chargeCount(st.rotateCharges);
+    _rerollCharges = _chargeCount(st.rerollCharges);
+    _rotateEarned = Math.max(_chargeCount(st.rotateEarned),
+      Math.floor(_score / _rotateEvery()));
+    _rerollEarned = Math.max(_chargeCount(st.rerollEarned),
+      Math.floor(_score / _rerollEvery()));
+    _rotateArmed = false;
     _gameOver = !!st.gameOver;
     _seed = (typeof st.seed === 'number') ? (st.seed >>> 0) : _seed;
     // Reseed deterministically from the restored position so the post-
@@ -33417,9 +34202,16 @@ if (typeof window !== 'undefined') {
 // Saved state shape (must match BZGame.state()):
 //   { board: Array(81) of numbers,
 //     tray: [{shapeId: string|null, color: number} | null, x3],
-//     score: number, streak: number, gameOver: boolean, seed: number }
-//   Old saves may also carry rotCharges / rotEarned (rotation charges,
-//   Dec 10, 2026; rotation removed Dec 11, 2026) — inert extra fields.
+//     score: number, streak: number, gameOver: boolean, seed: number,
+//     rotateCharges: number, rotateEarned: number,
+//     rerollCharges: number, rerollEarned: number }
+//   The four charge fields are the Dec 12, 2026 banked rotate/reroll
+//   powers; they ride inside this JSON, so autosave and the manual
+//   save slots (raw-key snapshots) carry them with no extra keys.
+//   Old saves without them still load (BZGame.restore derives the
+//   earned counters from score, charges start at 0). Old saves may
+//   also carry rotCharges / rotEarned (rotation charges, Dec 10,
+//   2026; that system was removed Dec 11, 2026) — inert extra fields.
 //   The validator below only checks the required fields, so they pass
 //   and old saves still load.
 // load() returns null on ANY parse error, shape violation, or storage
@@ -51880,7 +52672,10 @@ var BFGame = (function () {
   'use strict';
 
   // ------------------------------------------------------------- geometry
-  // Layout rule: the game root is capped at 390px (max-width, centered).
+  // Layout rule: the game root is capped at 430px (max-width, centered;
+  // no-wasted-space pass Dec 12, 2026 — was 390, which left dead
+  // gutters and a 250px board on 412/430px phones; now cell is 28 at
+  // 412 and 29 at 430, board 280x560 / 290x580).
   // The middle row is PAD_X + side panel + GAP + board + GAP + side panel
   // + PAD_X, centered as a group (the CSS centers .bf-main). cell is the
   // largest whole size that fits the width; when an available height is
@@ -51888,7 +52683,7 @@ var BFGame = (function () {
   // (never below MIN_CELL). Board rect coordinates are root-relative;
   // canvas drawing uses canvas-local coordinates (origin at the board's
   // top-left corner) because the canvas element is exactly board-sized.
-  var SCREEN_W = 390;          // logical phone screen width (CSS px)
+  var SCREEN_W = 430;          // logical phone screen width cap (CSS px)
   var SCREEN_H = 844;          // logical phone screen height (CSS px)
   var COLS = 10;
   var ROWS = 20;
@@ -52297,7 +53092,7 @@ var BFGame = (function () {
   }
 
   // Pure width rule (the wide-phone lesson): measure the game root first
-  // — the root is capped at 390px and centered, so it is the layout
+  // — the root is capped at 430px and centered, so it is the layout
   // container. The mount (full-width section) is only a fallback. Widths
   // outside 280..520 are distrusted (unlaid-out or absurd). The result is
   // always clamped to SCREEN_W.
@@ -73080,12 +73875,17 @@ function _measure() {
     w = (typeof window !== 'undefined' && window.innerWidth) || 390;
     h = (typeof window !== 'undefined' && window.innerHeight) || 700;
   }
-  /* House pattern: the game root caps at 390px, centered — the canvas
+  /* House pattern: the game root caps at 430px, centered — the canvas
    * is measured from the ROOT (the layout container), never the
-   * full-width section, so wide phones never oversize the board. */
+   * full-width section, so wide phones never oversize the board.
+   * No-wasted-space pass (Dec 12, 2026): cap 390 -> 430 (matches
+   * .am-game max-width) so 412/430px phones fill edge to edge; the
+   * camera scale (_aimScale/_followScale) already derives from
+   * _viewW, so the world view widens uniformly and pointer mapping
+   * (_pointerPos + _toWorld) stays exact. */
   var rootW = _root ? _root.clientWidth : 0;
-  if (rootW && rootW >= 280 && rootW <= 520) w = Math.min(rootW, 390);
-  else w = Math.min(w, 390);
+  if (rootW && rootW >= 280 && rootW <= 520) w = Math.min(rootW, 430);
+  else w = Math.min(w, 430);
   return { w: Math.max(280, Math.floor(w)), h: Math.max(320, Math.floor(h)) };
 }
 function _refit() {
@@ -124010,7 +124810,7 @@ var MRGame = (function () {
 
   function measureAndClampContainer() {
     if (!_root) return null;
-    var availW = 390;
+    var availW = 430;
     var availH = 844;
     try {
       if (typeof document !== 'undefined' && document) {
@@ -124025,8 +124825,9 @@ var MRGame = (function () {
       availW = _root.clientWidth;
       availH = _root.clientHeight || availH;
     }
-    /* Measure the layout container and clamp to the 390px cap. */
-    var w = Math.max(320, Math.min(390, Math.floor(availW || 390)));
+    /* Measure the layout container and clamp to the 430px cap
+       (space pass batch 2: full width on 412/430px phones). */
+    var w = Math.max(320, Math.min(430, Math.floor(availW || 430)));
     var h = Math.max(200, Math.floor(availH || 844));
     try {
       _root.style.setProperty('--mr-w', w + 'px');
@@ -131507,6 +132308,13 @@ var FLGame = (function () {
   var _arcTopY = 0; // /* LAVA2 */ M2: most negative y the arc SVG covers
   var _nextRungCache = -1; // platform id with the pulse, -1 = none
   var _camCache = -1;
+  // No-wasted-space pass (Dec 12, 2026): logical viewport height
+  // beyond the engine's 560px window. On tall phones the arena
+  // fills the whole wrap at the width scale and the viewport
+  // extends upward (more course visible above, bottom anchored),
+  // instead of leaving dead bands above/below a 360x560 box.
+  // Set by measureAndClampContainer; 0 on short phones.
+  var _viewExtra = 0;
   var _bgCache = ''; // /* LAVA-HAZARDS */ endless-backdrop key:
   // the four parallax layer offsets joined (1px-guarded)
   var _bgDriftCache = -1; // /* LAVA-HAZARDS */ slow color-drift offset key
@@ -134879,9 +135687,16 @@ var FLGame = (function () {
         // cameraY), same as the engine's lerped target.
         camTarget = Math.min(2440, hy - 350);
       }
-      if (Math.abs(camTarget - _camCache) > 0.5) {
-        _camCache = camTarget;
-        try { courseEl.style.transform = 'translateY(' + (-camTarget).toFixed(1) + 'px)'; } catch (e) { /* cosmetic */ }
+      // No-wasted-space: the applied translate includes _viewExtra
+      // (tall-phone viewport extension) so the extra logical height
+      // shows course ABOVE the engine's 560px window and the bottom
+      // stays anchored (start line / lava never float). The cache
+      // keys on the applied value so a resize that only changes
+      // _viewExtra still rewrites.
+      var appliedY = -camTarget + _viewExtra;
+      if (Math.abs(appliedY - _camCache) > 0.5) {
+        _camCache = appliedY;
+        try { courseEl.style.transform = 'translateY(' + appliedY.toFixed(1) + 'px)'; } catch (e) { /* cosmetic */ }
         if (_bgGiantActive) {
           // /* LAVA-BGFIX */ GIANT BACKGROUND: one 720x8960 scene
           // (8 stitched panels, arena base to summit sky) on the
@@ -134898,10 +135713,18 @@ var FLGame = (function () {
           var giantOff = Math.round(((2440 - camTarget) * 0.25) / 2) * 2;
           if (giantOff < 0) giantOff = 0;
           if (giantOff > 8400) giantOff = 8400;
-          if (giantOff !== _bgGiantCache) {
-            _bgGiantCache = giantOff;
+          // No-wasted-space: the giant layer is _viewExtra taller
+          // on tall phones and the course shifts down by the same
+          // amount, so the scene position shifts DOWN by _viewExtra
+          // too: image bottom stays at the element bottom and the
+          // scene stays registered with the platforms, revealing
+          // more scene above. Cache key includes the extra so
+          // resizes rewrite.
+          var giantKey = giantOff + '|' + Math.round(_viewExtra);
+          if (giantKey !== _bgGiantCache) {
+            _bgGiantCache = giantKey;
             var giantEl = doc.getElementById('fl-bg-giant');
-            if (giantEl) giantEl.style.backgroundPositionY = (-(8400 - giantOff)) + 'px';
+            if (giantEl) giantEl.style.backgroundPositionY = (-(8400 - giantOff) + _viewExtra) + 'px';
           }
         } else {
           // /* LAVA-HAZARDS */ Endless backdrop (fallback only —
@@ -135692,16 +136515,37 @@ var FLGame = (function () {
       var availW = w - padX;
       var availH = h - padY;
       if (availW <= 0 || availH <= 0) return false;
-      var scale = Math.min(availW / 360, availH / 560);
+      // No-wasted-space pass (Dec 12, 2026): when the width scale
+      // leaves logical height beyond the engine's 560px window
+      // (tall phones: 412x915 gave a 396x616 arena in a 675px wrap,
+      // ~29px dead bands top/bottom), keep the width scale and
+      // EXTEND the logical viewport height to fill the wrap —
+      // more course visible above, uniform scale, physics and
+      // platform-button hit mapping untouched (Feather Flight
+      // pattern). When height binds (short phones), the old
+      // min-scale 360x560 box stands exactly as before.
+      var scaleW = availW / 360;
+      var viewH = availH / scaleW;
+      var scale;
+      if (viewH >= 560) {
+        scale = scaleW;
+      } else {
+        scale = availH / 560;
+        viewH = 560;
+      }
       if (!(scale > 0)) return false;
+      _viewExtra = viewH - 560;
       arena.style.width = Math.floor(360 * scale) + 'px';
-      arena.style.height = Math.floor(560 * scale) + 'px';
+      arena.style.height = Math.floor(viewH * scale) + 'px';
       // Token/name/puff sizes scale with the arena (floored so they
       // stay legible at 320px); see fl-game.css --fl-arena-scale.
+      // --fl-view-h sizes the fixed-360px arena children (viewport,
+      // giant bg, drift, hazard fx) to the extended logical height.
       try {
         arena.style.setProperty('--fl-arena-scale', scale.toFixed(3));
+        arena.style.setProperty('--fl-view-h', viewH.toFixed(1) + 'px');
       } catch (e2) { /* cosmetic */ }
-      _lastMeasure = { w: availW, h: availH, scale: scale };
+      _lastMeasure = { w: availW, h: availH, scale: scale, viewH: viewH };
       return true;
     } catch (e) {
       return false;
@@ -173510,6 +174354,7 @@ var WordQuestGame = (function () {
       if (!bw) bw = 330;
       var fs = Math.max(11, Math.floor((bw / size) * 0.52));
       board.style.setProperty('--wq-fs', fs + 'px');
+      board.style.setProperty('--wq-size', String(size));
     } catch (e) { /* board shape is best-effort */ }
     var foundCells = {};
     for (var i = 0; i < _puzzle.placements.length; i++) {
