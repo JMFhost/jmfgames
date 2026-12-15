@@ -28707,8 +28707,8 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
   flex: 0 0 auto;
 }
 .gm-gold { font-weight: bold; color: #ffd94d; font-size: 15px; white-space: nowrap; }
-.gm-date { font-size: 13px; line-height: 1.1; text-align: center; }
-.gm-date span { display: block; font-size: 10px; color: #c9a86a; }
+.gm-date { font-size: 13px; line-height: 1.1; text-align: center; white-space: nowrap; }
+.gm-date span { display: block; font-size: 10px; color: #c9a86a; white-space: nowrap; }
 .gm-rank {
   font-size: 11px; color: #ffe9b0; border: 1px solid #a97c2f;
   border-radius: 999px; padding: 2px 7px; white-space: nowrap;
@@ -28889,16 +28889,24 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
   top: calc(50cqh + (var(--py, 0.5) - 0.5) * max(100cqh, 115.385cqw));
   background: rgba(29, 18, 6, 0.88); color: #ffe9b0;
   border: 1px solid #d8ab4e; border-radius: 10px;
-  padding: 4px 8px; font-size: 13px; text-align: center; min-height: 40px;
+  padding: 3px 6px; font-size: 11.5px; text-align: center; min-height: 36px;
+  max-width: 92px;
 }
 /* Saltmere sits at art x=80%: under a tall cover crop its label
    would clip the wrap's right edge, so shift the label left of
    the pin point once the crop is deep (dot stays near the town). */
-@container (max-aspect-ratio: 0.7) {
-  .gm-pin[data-v="saltmere"] { transform: translate(-68%, -100%); }
+/* Edge towns: keep labels inside the wrap at every aspect
+   (tall-phone cover crop pushes x=12%/84% pins off-screen). */
+.gm-pin[data-v="saltmere"] { transform: translate(-68%, -100%); }
+.gm-pin[data-v="thornwall"] { transform: translate(-74%, -100%); }
+.gm-pin[data-v="gullhaven"] { transform: translate(-74%, -100%); }
+.gm-pin[data-v="goldreach"] { transform: translate(-6%, -100%); }
+.gm-pin-dot { display: block; font-size: 13px; line-height: 1; }
+.gm-pin-name { font-weight: bold; white-space: nowrap; }
+.gm-crest {
+  display: inline-block; border-radius: 6px; padding: 0 4px;
+  font-size: 12px; line-height: 1.5; vertical-align: -1px;
 }
-.gm-pin-dot { display: block; font-size: 15px; line-height: 1; }
-.gm-pin-name { font-weight: bold; }
 .gm-pin-count, .gm-pin-event, .gm-pin-office, .gm-pin-mayor {
   display: block; font-size: 10.5px; color: #ffd94d;
 }
@@ -230490,7 +230498,18 @@ var GMData = (function () {
     ale:      { name: 'Ale',      base: 16,  icon: '🍺', perish: 0.01 },
     fish:     { name: 'Fish',     base: 8,   icon: '🐟', perish: 0.03 },
     books:    { name: 'Books',    base: 65,  icon: '📚', perish: 0 },
-    jewels:   { name: 'Jewels',   base: 300, icon: '👑', perish: 0 }
+    jewels:   { name: 'Jewels',   base: 300, icon: '👑', perish: 0 },
+    /* Dec 14, 2026 expansion goods (new business chains). */
+    wool:     { name: 'Wool',     base: 6,   icon: '🐑', perish: 0.001 },
+    grapes:   { name: 'Grapes',   base: 8,   icon: '🍇', perish: 0.02 },
+    wine:     { name: 'Wine',     base: 42,  icon: '🍷', perish: 0.004 },
+    stone:    { name: 'Stone',    base: 7,   icon: '🪨', perish: 0 },
+    hides:    { name: 'Hides',    base: 12,  icon: '🦌', perish: 0.004 },
+    leather:  { name: 'Leather',  base: 34,  icon: '🧥', perish: 0.001 },
+    glass:    { name: 'Glass',    base: 36,  icon: '🪟', perish: 0 },
+    pottery:  { name: 'Pottery',  base: 24,  icon: '🏺', perish: 0 },
+    perfume:  { name: 'Perfume',  base: 60,  icon: '🌸', perish: 0.002 },
+    horses:   { name: 'Horses',   base: 95,  icon: '🐴', perish: 0.001 }
   };
   var GOOD_IDS = Object.keys(GOODS);
 
@@ -230506,43 +230525,124 @@ var GMData = (function () {
     millbrook: {
       name: 'Millbrook', tag: 'Farm & market town', map: 'map-millbrook.webp',
       propertyRank: 0, priceLevel: 0.9,
-      supply: { grain: 14, bread: 8.76, tools: 1.46, furniture: 1.09, garments: 1.46, potions: 1.09, meals: 4.38, cloth: 2, wood: 7.5, iron: 0.5, herbs: 4.5, luxury: 0.1, ale: 3.3, fish: 0.6, books: 0.25, jewels: 0.05 },
-      demand: { grain: 10, bread: 16, tools: 3, furniture: 2, garments: 3, potions: 2, meals: 8, cloth: 4, wood: 5, iron: 1, herbs: 3, luxury: 0.2, ale: 6, fish: 3, books: 0.5, jewels: 0.15 },
-      priceMult: { grain: 0.7, herbs: 0.75, wood: 0.85, luxury: 1.3, tools: 1.1, ale: 0.9, fish: 1.15 }
+      supply: { grain: 14, bread: 8.76, tools: 1.46, furniture: 1.09, garments: 1.46, potions: 1.09, meals: 4.38, cloth: 2, wood: 7.5, iron: 0.5, herbs: 4.5, luxury: 0.1, ale: 3.3, fish: 0.6, books: 0.25, jewels: 0.05 , wool: 4.5, grapes: 3.2, wine: 1.25, stone: 1, hides: 3, leather: 0.9, glass: 0.6, pottery: 1.25, perfume: 0.25, horses: 0.5 },
+      demand: { grain: 10, bread: 16, tools: 3, furniture: 2, garments: 3, potions: 2, meals: 8, cloth: 4, wood: 5, iron: 1, herbs: 3, luxury: 0.2, ale: 6, fish: 3, books: 0.5, jewels: 0.15 , wool: 3, grapes: 2, wine: 2.5, stone: 3, hides: 2, leather: 1.8, glass: 1.2, pottery: 2.5, perfume: 0.5, horses: 1 },
+      priceMult: { grain: 0.7, herbs: 0.75, wood: 0.85, luxury: 1.3, tools: 1.1, ale: 0.9, fish: 1.15 , wool: 0.75, grapes: 0.75, hides: 0.8 }
     },
     ironhold: {
       name: 'Ironhold', tag: 'Mining & forge town', map: 'map-ironhold.webp',
       propertyRank: 1, priceLevel: 1.0,
-      supply: { grain: 6, bread: 7.67, iron: 12, tools: 3.65, furniture: 1.46, garments: 2.19, potions: 1.46, meals: 5.11, cloth: 2, wood: 9, herbs: 1, luxury: 0.2, ale: 4.4, fish: 0.5, books: 0.3, jewels: 0.08 },
-      demand: { grain: 12, bread: 14, iron: 8, tools: 6, furniture: 3, garments: 4, potions: 3, meals: 9, cloth: 4, wood: 7, herbs: 2, luxury: 0.4, ale: 8, fish: 3, books: 0.6, jewels: 0.2 },
-      priceMult: { iron: 0.65, tools: 0.9, grain: 1.25, bread: 1.15, luxury: 1.25, ale: 0.95, fish: 1.2 }
+      supply: { grain: 6, bread: 7.67, iron: 12, tools: 3.65, furniture: 1.46, garments: 2.19, potions: 1.46, meals: 5.11, cloth: 2, wood: 9, herbs: 1, luxury: 0.2, ale: 4.4, fish: 0.5, books: 0.3, jewels: 0.08 , wool: 0.8, grapes: 0.5, wine: 1.5, stone: 7, hides: 3.2, leather: 1.25, glass: 0.9, pottery: 1.5, perfume: 0.35, horses: 0.75 },
+      demand: { grain: 12, bread: 14, iron: 8, tools: 6, furniture: 3, garments: 4, potions: 3, meals: 9, cloth: 4, wood: 7, herbs: 2, luxury: 0.4, ale: 8, fish: 3, books: 0.6, jewels: 0.2 , wool: 2, grapes: 1.5, wine: 3, stone: 5, hides: 2.5, leather: 2.5, glass: 1.8, pottery: 3, perfume: 0.7, horses: 1.5 },
+      priceMult: { iron: 0.65, tools: 0.9, grain: 1.25, bread: 1.15, luxury: 1.25, ale: 0.95, fish: 1.2 , stone: 0.7, hides: 0.85, horses: 0.95 }
     },
     saltmere: {
       name: 'Saltmere', tag: 'Port of imports', map: 'map-saltmere.webp',
       propertyRank: 1, priceLevel: 1.05,
-      supply: { grain: 6.5, bread: 8.03, iron: 2, tools: 2.55, furniture: 2.19, garments: 3.65, potions: 2.19, meals: 6.57, cloth: 9, wood: 3, herbs: 3, luxury: 4, ale: 3.85, fish: 14, books: 0.5, jewels: 0.35 },
-      demand: { grain: 13, bread: 15, iron: 4, tools: 5, furniture: 4, garments: 6, potions: 4, meals: 12, cloth: 6, wood: 6, herbs: 4, luxury: 2.5, ale: 7, fish: 10, books: 1, jewels: 0.6 },
-      priceMult: { luxury: 0.7, cloth: 0.75, grain: 1.2, iron: 1.15, fish: 0.7, jewels: 0.9, ale: 1.05 }
+      supply: { grain: 6.5, bread: 8.03, iron: 2, tools: 2.55, furniture: 2.19, garments: 3.65, potions: 2.19, meals: 6.57, cloth: 9, wood: 3, herbs: 3, luxury: 4, ale: 3.85, fish: 14, books: 0.5, jewels: 0.35 , wool: 1, grapes: 1.2, wine: 2, stone: 1.2, hides: 0.8, leather: 1.25, glass: 1.25, pottery: 1.75, perfume: 0.75, horses: 0.6 },
+      demand: { grain: 13, bread: 15, iron: 4, tools: 5, furniture: 4, garments: 6, potions: 4, meals: 12, cloth: 6, wood: 6, herbs: 4, luxury: 2.5, ale: 7, fish: 10, books: 1, jewels: 0.6 , wool: 3, grapes: 2.5, wine: 4, stone: 3.5, hides: 2, leather: 2.5, glass: 2.5, pottery: 3.5, perfume: 1.5, horses: 1.2 },
+      priceMult: { luxury: 0.7, cloth: 0.75, grain: 1.2, iron: 1.15, fish: 0.7, jewels: 0.9, ale: 1.05 , grapes: 0.9, wine: 0.95, glass: 0.9, perfume: 0.85 }
     },
     crownspire: {
       name: 'Crownspire', tag: 'The capital', map: 'map-crownspire.webp',
       propertyRank: 2, priceLevel: 1.2,
-      supply: { grain: 8, bread: 12.41, iron: 4.5, tools: 4.38, furniture: 4.01, garments: 6.57, potions: 3.65, meals: 8.03, cloth: 6, wood: 5.5, herbs: 4, luxury: 3, ale: 5.5, fish: 1.2, books: 1.65, jewels: 0.66 },
-      demand: { grain: 18, bread: 24, iron: 7, tools: 9, furniture: 8, garments: 12, potions: 7, meals: 16, cloth: 9, wood: 8, herbs: 6, luxury: 7, ale: 10, fish: 5, books: 3, jewels: 1.2 },
-      priceMult: { grain: 1.45, bread: 1.35, luxury: 1.5, garments: 1.3, furniture: 1.25, potions: 1.2, meals: 1.25, ale: 1.2, fish: 1.3, books: 1.25, jewels: 1.35 }
+      supply: { grain: 8, bread: 12.41, iron: 4.5, tools: 4.38, furniture: 4.01, garments: 6.57, potions: 3.65, meals: 8.03, cloth: 6, wood: 5.5, herbs: 4, luxury: 3, ale: 5.5, fish: 1.2, books: 1.65, jewels: 0.66 , wool: 1.2, grapes: 0.8, wine: 3, stone: 1.5, hides: 0.7, leather: 2, glass: 2, pottery: 2.5, perfume: 1.25, horses: 1.1 },
+      demand: { grain: 18, bread: 24, iron: 7, tools: 9, furniture: 8, garments: 12, potions: 7, meals: 16, cloth: 9, wood: 8, herbs: 6, luxury: 7, ale: 10, fish: 5, books: 3, jewels: 1.2 , wool: 4, grapes: 3, wine: 6, stone: 5, hides: 2.5, leather: 4, glass: 4, pottery: 5, perfume: 2.5, horses: 2.2 },
+      priceMult: { grain: 1.45, bread: 1.35, luxury: 1.5, garments: 1.3, furniture: 1.25, potions: 1.2, meals: 1.25, ale: 1.2, fish: 1.3, books: 1.25, jewels: 1.35 , wine: 1.3, leather: 1.2, glass: 1.25, perfume: 1.35, horses: 1.25 }
     }
-  };
+,
+    thornwall: {
+      name: 'Thornwall', tag: 'Border fort', map: 'map-thornwall.webp',
+      propertyRank: 1, priceLevel: 1.0,
+      supply: { grain: 4, bread: 6, iron: 4, tools: 2, wood: 8, furniture: 1.83, cloth: 2.61, garments: 2.2, herbs: 1.83, potions: 2.48, meals: 7.15, luxury: 1.04, ale: 4.95, fish: 2.09, books: 0.52, jewels: 0.21, wool: 1.31, grapes: 1.04, wine: 1.83, stone: 6.5, hides: 3.4, leather: 1.6, glass: 1.15, pottery: 1.83, perfume: 0.63, horses: 1.76 },
+      demand: { grain: 15, bread: 19, iron: 3.8, tools: 9, wood: 5.7, furniture: 3.32, cloth: 4.75, garments: 4, herbs: 3.32, potions: 4.5, meals: 13, luxury: 1.9, ale: 9, fish: 3.8, books: 0.95, jewels: 0.38, wool: 2.38, grapes: 1.9, wine: 3.32, stone: 3.8, hides: 2.09, leather: 4, glass: 2.09, pottery: 3.32, perfume: 1.14, horses: 3.2 },
+      priceMult: { tools: 1.2, horses: 1.15, stone: 0.8, wood: 0.85, grain: 1.2, bread: 1.15, leather: 1.1 }
+    },
+    willowmere: {
+      name: 'Willowmere', tag: 'Lakeside spa & resort', map: 'map-willowmere.webp',
+      propertyRank: 1, priceLevel: 1.1,
+      supply: { grain: 5.94, bread: 7.92, iron: 1.98, tools: 2.48, wood: 2.97, furniture: 1.73, cloth: 2.48, garments: 3.85, herbs: 5.5, potions: 2.4, meals: 6, luxury: 1.2, ale: 3.47, fish: 6, books: 0.5, jewels: 0.2, wool: 1.24, grapes: 0.99, wine: 1.8, stone: 1.98, hides: 1.09, leather: 1.24, glass: 1.65, pottery: 2.2, perfume: 0.8, horses: 0.74 },
+      demand: { grain: 10.8, bread: 14.4, iron: 3.6, tools: 4.5, wood: 5.4, furniture: 3.15, cloth: 4.5, garments: 7, herbs: 3.15, potions: 5, meals: 14, luxury: 4.5, ale: 6.3, fish: 3.6, books: 0.9, jewels: 0.36, wool: 2.25, grapes: 1.8, wine: 6.5, stone: 3.6, hides: 1.98, leather: 2.25, glass: 3, pottery: 4, perfume: 3, horses: 1.35 },
+      priceMult: { perfume: 1.25, wine: 1.2, luxury: 1.3, herbs: 0.8, fish: 0.85, meals: 1.15 }
+    },
+    sagehaven: {
+      name: 'Sagehaven', tag: 'University town', map: 'map-sagehaven.webp',
+      propertyRank: 1, priceLevel: 1.05,
+      supply: { grain: 6.27, bread: 8.36, iron: 2.09, tools: 2.61, wood: 3.13, furniture: 1.83, cloth: 3, garments: 2.75, herbs: 4.5, potions: 2.2, meals: 6.05, luxury: 1.04, ale: 3.66, fish: 2.09, books: 1.9, jewels: 0.21, wool: 1.31, grapes: 1.04, wine: 1.83, stone: 2.09, hides: 1.15, leather: 1.31, glass: 1.2, pottery: 2.2, perfume: 0.63, horses: 0.78 },
+      demand: { grain: 11.4, bread: 15.2, iron: 3.8, tools: 4.75, wood: 5.7, furniture: 3.32, cloth: 8, garments: 5, herbs: 5, potions: 5, meals: 11, luxury: 1.9, ale: 6.65, fish: 3.8, books: 3.6, jewels: 0.38, wool: 2.38, grapes: 1.9, wine: 3.32, stone: 3.8, hides: 2.09, leather: 2.38, glass: 3, pottery: 4, perfume: 1.14, horses: 1.42 },
+      priceMult: { books: 1.2, cloth: 1.1, herbs: 0.85, potions: 1.1 }
+    },
+    goldreach: {
+      name: 'Goldreach', tag: 'Gold-rush mining town', map: 'map-goldreach.webp',
+      propertyRank: 1, priceLevel: 1.15,
+      supply: { grain: 3, bread: 5, iron: 7, tools: 2.2, wood: 4.4, furniture: 1.64, cloth: 2.34, garments: 3.3, herbs: 1.64, potions: 2.48, meals: 7.7, luxury: 3.6, ale: 6.05, fish: 1.87, books: 0.47, jewels: 0.85, wool: 1.17, grapes: 0.94, wine: 1.64, stone: 6.5, hides: 1.03, leather: 1.17, glass: 1.03, pottery: 1.64, perfume: 0.56, horses: 0.7 },
+      demand: { grain: 16, bread: 20, iron: 3.4, tools: 8, wood: 8, furniture: 2.98, cloth: 4.25, garments: 6, herbs: 2.98, potions: 4.5, meals: 14, luxury: 1.7, ale: 11, fish: 3.4, books: 0.85, jewels: 0.34, wool: 2.12, grapes: 1.7, wine: 2.98, stone: 3.4, hides: 1.87, leather: 2.12, glass: 1.87, pottery: 2.98, perfume: 1.02, horses: 1.27 },
+      priceMult: { jewels: 0.75, luxury: 0.8, iron: 0.8, grain: 1.4, bread: 1.3, ale: 1.25, meals: 1.2 }
+    },
+    gullhaven: {
+      name: 'Gullhaven', tag: 'Fishing port', map: 'map-gullhaven.webp',
+      propertyRank: 1, priceLevel: 0.95,
+      supply: { grain: 5.94, bread: 8.25, iron: 1.98, tools: 2.75, wood: 3.5, furniture: 1.73, cloth: 4, garments: 2.48, herbs: 1.73, potions: 1.73, meals: 5, luxury: 1.6, ale: 4.12, fish: 15, books: 0.5, jewels: 0.2, wool: 1.24, grapes: 0.99, wine: 1.73, stone: 1.98, hides: 1.09, leather: 1.24, glass: 1.09, pottery: 1.93, perfume: 0.59, horses: 0.74 },
+      demand: { grain: 10.8, bread: 15, iron: 3.6, tools: 5, wood: 7, furniture: 3.15, cloth: 5.5, garments: 4.5, herbs: 3.15, potions: 3.15, meals: 10, luxury: 1.8, ale: 7.5, fish: 3.6, books: 0.9, jewels: 0.36, wool: 2.25, grapes: 1.8, wine: 3.15, stone: 3.6, hides: 1.98, leather: 2.25, glass: 1.98, pottery: 3.5, perfume: 1.08, horses: 1.35 },
+      priceMult: { fish: 0.65, luxury: 0.9, wood: 1.1, bread: 1.05 }
+    },
+    vinehollow: {
+      name: 'Vinehollow', tag: 'Wine country', map: 'map-vinehollow.webp',
+      propertyRank: 0, priceLevel: 0.95,
+      supply: { grain: 8, bread: 8.25, iron: 1.98, tools: 2.75, wood: 2.97, furniture: 1.73, cloth: 2.48, garments: 2.48, herbs: 3.5, potions: 1.73, meals: 5.5, luxury: 0.99, ale: 3.47, fish: 1.98, books: 0.5, jewels: 0.2, wool: 3.6, grapes: 5.5, wine: 4.2, stone: 1.98, hides: 1.09, leather: 1.24, glass: 1, pottery: 1.6, perfume: 0.59, horses: 0.74 },
+      demand: { grain: 10.8, bread: 15, iron: 3.6, tools: 5, wood: 5.4, furniture: 3.15, cloth: 4.5, garments: 4.5, herbs: 3.15, potions: 3.15, meals: 10, luxury: 1.8, ale: 6.3, fish: 3.6, books: 0.9, jewels: 0.36, wool: 2.25, grapes: 1.8, wine: 3.15, stone: 3.6, hides: 1.98, leather: 2.25, glass: 3.5, pottery: 5, perfume: 1.08, horses: 1.35 },
+      priceMult: { grapes: 0.65, wine: 0.75, wool: 0.85, pottery: 1.1, glass: 1.1 }
+    }  };
   var TOWN_IDS = Object.keys(TOWNS);
 
   /* Caravan travel days between towns (symmetric) + base robbery
      risk per trip before guards. */
   var ROUTES = {
-    'millbrook|ironhold':   { days: 4, risk: 0.10 },
-    'millbrook|saltmere':   { days: 5, risk: 0.12 },
+    'millbrook|ironhold': { days: 4, risk: 0.1 },
+    'millbrook|saltmere': { days: 5, risk: 0.12 },
     'millbrook|crownspire': { days: 6, risk: 0.14 },
-    'ironhold|saltmere':    { days: 7, risk: 0.16 },
-    'ironhold|crownspire':  { days: 5, risk: 0.12 },
-    'saltmere|crownspire':  { days: 4, risk: 0.10 }
+    'millbrook|thornwall': { days: 7, risk: 0.141 },
+    'millbrook|willowmere': { days: 3, risk: 0.089 },
+    'millbrook|sagehaven': { days: 4, risk: 0.102 },
+    'millbrook|goldreach': { days: 2, risk: 0.076 },
+    'millbrook|gullhaven': { days: 6, risk: 0.128 },
+    'millbrook|vinehollow': { days: 2, risk: 0.076 },
+    'ironhold|saltmere': { days: 7, risk: 0.16 },
+    'ironhold|crownspire': { days: 5, risk: 0.12 },
+    'ironhold|thornwall': { days: 5, risk: 0.115 },
+    'ironhold|willowmere': { days: 4, risk: 0.102 },
+    'ironhold|sagehaven': { days: 2, risk: 0.076 },
+    'ironhold|goldreach': { days: 2, risk: 0.076 },
+    'ironhold|gullhaven': { days: 8, risk: 0.154 },
+    'ironhold|vinehollow': { days: 6, risk: 0.128 },
+    'saltmere|crownspire': { days: 4, risk: 0.1 },
+    'saltmere|thornwall': { days: 4, risk: 0.102 },
+    'saltmere|willowmere': { days: 3, risk: 0.089 },
+    'saltmere|sagehaven': { days: 4, risk: 0.102 },
+    'saltmere|goldreach': { days: 6, risk: 0.128 },
+    'saltmere|gullhaven': { days: 2, risk: 0.076 },
+    'saltmere|vinehollow': { days: 4, risk: 0.102 },
+    'crownspire|thornwall': { days: 2, risk: 0.076 },
+    'crownspire|willowmere': { days: 4, risk: 0.102 },
+    'crownspire|sagehaven': { days: 2, risk: 0.076 },
+    'crownspire|goldreach': { days: 5, risk: 0.115 },
+    'crownspire|gullhaven': { days: 7, risk: 0.141 },
+    'crownspire|vinehollow': { days: 6, risk: 0.128 },
+    'thornwall|willowmere': { days: 5, risk: 0.115 },
+    'thornwall|sagehaven': { days: 4, risk: 0.102 },
+    'thornwall|goldreach': { days: 7, risk: 0.141 },
+    'thornwall|gullhaven': { days: 6, risk: 0.128 },
+    'thornwall|vinehollow': { days: 7, risk: 0.141 },
+    'willowmere|sagehaven': { days: 2, risk: 0.076 },
+    'willowmere|goldreach': { days: 4, risk: 0.102 },
+    'willowmere|gullhaven': { days: 4, risk: 0.102 },
+    'willowmere|vinehollow': { days: 2, risk: 0.076 },
+    'sagehaven|goldreach': { days: 3, risk: 0.089 },
+    'sagehaven|gullhaven': { days: 5, risk: 0.115 },
+    'sagehaven|vinehollow': { days: 4, risk: 0.102 },
+    'goldreach|gullhaven': { days: 7, risk: 0.141 },
+    'goldreach|vinehollow': { days: 5, risk: 0.115 },
+    'gullhaven|vinehollow': { days: 4, risk: 0.102 }
   };
 
   /* Businesses. input null = produces from land/labor (farm).
@@ -230563,8 +230663,26 @@ var GMData = (function () {
     brewery:   { name: 'Brewery',    icon: '🍻', input: 'grain',  output: 'ale',    craft: 0.85, inputPer: 2, buy: 1100, maxWorkers: [3, 5, 8] },
     fishery:   { name: 'Fishery',    icon: '🎣', input: null,     output: 'fish',   craft: 2.2,  inputPer: 0, buy: 800,  maxWorkers: [3, 5, 8] },
     mine:      { name: 'Mine',       icon: '⛏️', input: null,     output: 'iron',   craft: 1.2,  inputPer: 0, buy: 2200, maxWorkers: [4, 6, 10] },
-    scriptorium:{ name: 'Scriptorium', icon: '📜', input: 'cloth', output: 'books',  craft: 0.28, inputPer: 2, buy: 2400, maxWorkers: [2, 4, 6] },
-    jeweler:   { name: 'Jeweler',    icon: '💍', input: 'luxury', output: 'jewels', craft: 0.12, inputPer: 2, buy: 4000, maxWorkers: [2, 3, 5] }
+    scriptorium:{ name: 'Scriptorium', icon: '📜', input: 'cloth', output: 'books',  craft: 0.24, inputPer: 2, buy: 2400, maxWorkers: [2, 4, 6] },
+    jeweler:   { name: 'Jeweler',    icon: '💍', input: 'luxury', output: 'jewels', craft: 0.10, inputPer: 2, buy: 4000, maxWorkers: [2, 3, 5] },
+    /* Dec 14, 2026 expansion (Jesse: "Add more businesses types").
+       Raw producers earn ~16.8 gold/worker/day at base prices like
+       farm/mine/fishery; crafters keep a 4.5–9.5 margin/worker
+       before wages, in line with the original roster. */
+    ranch:     { name: 'Ranch',      icon: '🐑', input: null,     output: 'wool',   craft: 2.8,  inputPer: 0, buy: 800,  maxWorkers: [3, 5, 8], seasonal: true },
+    vineyard:  { name: 'Vineyard',   icon: '🍇', input: null,     output: 'grapes', craft: 2.1,  inputPer: 0, buy: 950,  maxWorkers: [3, 5, 8], seasonal: true },
+    quarry:    { name: 'Quarry',     icon: '🧱', input: null,     output: 'stone',  craft: 2.4,  inputPer: 0, buy: 1600, maxWorkers: [4, 6, 10] },
+    lumberyard:{ name: 'Lumberyard', icon: '🪓', input: null,     output: 'wood',   craft: 2.8,  inputPer: 0, buy: 1000, maxWorkers: [3, 5, 8], seasonal: true },
+    herbGarden:{ name: 'Herb Garden',icon: '🌱', input: null,     output: 'herbs',  craft: 1.9,  inputPer: 0, buy: 750,  maxWorkers: [3, 5, 8], seasonal: true },
+    huntingLodge:{ name: 'Hunting Lodge', icon: '🏹', input: null, output: 'hides', craft: 1.4,  inputPer: 0, buy: 1200, maxWorkers: [3, 5, 8] },
+    weaver:    { name: 'Weaver',     icon: '🧶', input: 'wool',   output: 'cloth',  craft: 0.85, inputPer: 2, buy: 1100, maxWorkers: [3, 5, 8] },
+    winery:    { name: 'Winery',     icon: '🍷', input: 'grapes', output: 'wine',   craft: 0.36, inputPer: 2, buy: 1900, maxWorkers: [3, 5, 8] },
+    tannery:   { name: 'Tannery',    icon: '🐂', input: 'hides',  output: 'leather',craft: 0.58, inputPer: 2, buy: 1500, maxWorkers: [3, 5, 8] },
+    leatherworker:{ name: 'Leatherworker', icon: '🧤', input: 'leather', output: 'luxury', craft: 0.13, inputPer: 2, buy: 2800, maxWorkers: [2, 4, 6] },
+    glassworks:{ name: 'Glassworks', icon: '🔮', input: 'stone',  output: 'glass',  craft: 0.35, inputPer: 3, buy: 2000, maxWorkers: [3, 5, 8] },
+    pottery:   { name: 'Pottery',    icon: '🏺', input: 'stone',  output: 'pottery',craft: 0.55, inputPer: 2, buy: 1300, maxWorkers: [3, 5, 8] },
+    perfumery: { name: 'Perfumery',  icon: '🌸', input: 'herbs',  output: 'perfume',craft: 0.18, inputPer: 3, buy: 2600, maxWorkers: [2, 4, 6] },
+    stable:    { name: 'Stable',     icon: '🐴', input: 'grain',  output: 'horses', craft: 0.12, inputPer: 6, buy: 2400, maxWorkers: [2, 4, 6] }
   };
   var BUSINESS_IDS = Object.keys(BUSINESSES);
 
@@ -230572,10 +230690,20 @@ var GMData = (function () {
      offers what fits it; the player can still only buy where rank /
      reputation allows). */
   var TOWN_BUSINESSES = {
-    millbrook:  ['farm', 'bakery', 'inn', 'carpenter', 'apothecary', 'brewery'],
-    ironhold:   ['smithy', 'carpenter', 'inn', 'bakery', 'merchant', 'brewery', 'mine'],
-    saltmere:   ['merchant', 'tailor', 'inn', 'apothecary', 'bakery', 'fishery', 'jeweler'],
-    crownspire: ['merchant', 'tailor', 'apothecary', 'inn', 'smithy', 'carpenter', 'brewery', 'scriptorium', 'jeweler']
+    millbrook:  ['farm', 'bakery', 'inn', 'carpenter', 'apothecary', 'brewery',
+                 'ranch', 'vineyard', 'herbGarden', 'lumberyard', 'weaver', 'huntingLodge'],
+    ironhold:   ['smithy', 'carpenter', 'inn', 'bakery', 'merchant', 'brewery', 'mine',
+                 'quarry', 'lumberyard', 'tannery', 'leatherworker', 'glassworks', 'stable', 'huntingLodge'],
+    saltmere:   ['merchant', 'tailor', 'inn', 'apothecary', 'bakery', 'fishery', 'jeweler',
+                 'winery', 'weaver', 'glassworks', 'pottery', 'perfumery'],
+    crownspire: ['merchant', 'tailor', 'apothecary', 'inn', 'smithy', 'carpenter', 'brewery', 'scriptorium', 'jeweler',
+                 'winery', 'perfumery', 'leatherworker', 'stable', 'glassworks', 'pottery'],
+    thornwall:  ['smithy', 'stable', 'tannery', 'inn', 'bakery', 'quarry', 'lumberyard', 'huntingLodge', 'brewery'],
+    willowmere: ['inn', 'perfumery', 'apothecary', 'winery', 'tailor', 'fishery', 'herbGarden', 'pottery', 'merchant'],
+    sagehaven:  ['scriptorium', 'apothecary', 'weaver', 'inn', 'bakery', 'glassworks', 'herbGarden', 'merchant'],
+    goldreach:  ['mine', 'jeweler', 'quarry', 'smithy', 'inn', 'brewery', 'merchant', 'bakery', 'stable'],
+    gullhaven:  ['fishery', 'merchant', 'carpenter', 'inn', 'bakery', 'tailor', 'pottery', 'brewery'],
+    vinehollow: ['vineyard', 'winery', 'ranch', 'farm', 'pottery', 'glassworks', 'inn', 'weaver', 'herbGarden']
   };
 
   var RANKS = [
@@ -230598,7 +230726,7 @@ var GMData = (function () {
   /* Events: town-scoped, timed multipliers on supply/demand.
      fx maps goodId -> {supply: mult, demand: mult}. */
   var EVENTS = {
-    harvest:  { name: 'Bumper Harvest', days: 45, towns: ['millbrook'],
+    harvest:  { name: 'Bumper Harvest', days: 45, towns: ['millbrook', 'vinehollow'],
                 fx: { grain: { supply: 2.2 } },
                 text: 'A bumper harvest floods {town} with grain.' },
     drought:  { name: 'Drought', days: 60, towns: ['millbrook', 'ironhold'],
@@ -230608,23 +230736,24 @@ var GMData = (function () {
                 fx: { tools: { demand: 2.6 }, iron: { demand: 2.0 }, potions: { demand: 1.8 }, bread: { demand: 1.4 } },
                 text: 'War is declared — {town} scrambles for tools, iron and potions.' },
     festival: { name: 'Grand Festival', days: 21, towns: TOWN_IDS,
-                fx: { bread: { demand: 1.8 }, meals: { demand: 2.2 }, garments: { demand: 1.7 }, luxury: { demand: 2.0 } },
+                fx: { bread: { demand: 1.8 }, meals: { demand: 2.2 }, garments: { demand: 1.7 }, luxury: { demand: 2.0 }, wine: { demand: 1.9 }, perfume: { demand: 1.6 } },
                 text: 'A grand festival fills {town} with hungry, merry crowds.' },
     plague:   { name: 'Plague', days: 50, towns: TOWN_IDS,
                 fx: { potions: { demand: 3.0 }, herbs: { demand: 2.0 }, meals: { demand: 0.5 }, garments: { demand: 0.6 }, luxury: { demand: 0.4 } },
                 mortality: 2.5,
                 text: 'Plague stalks {town}. Potions are worth a fortune.' },
-    strike:   { name: 'Mine Strike', days: 40, towns: ['ironhold'],
+    strike:   { name: 'Mine Strike', days: 40, towns: ['ironhold', 'goldreach'],
                 fx: { iron: { supply: 0.25 } },
                 text: 'The miners of {town} down tools and strike.' },
-    storm:    { name: 'Storm Season', days: 35, towns: ['saltmere'],
+    storm:    { name: 'Storm Season', days: 35, towns: ['saltmere', 'gullhaven'],
                 fx: { luxury: { supply: 0.2 }, cloth: { supply: 0.3 } },
                 text: 'Storms close the harbor at {town}; imports dry up.' },
     /* Phase 2: a royal visit is Crownspire-only and in the random
        pool; office holders there gain reputation when it starts. */
     royal:    { name: 'Royal Visit', days: 14, towns: ['crownspire'],
                 fx: { luxury: { demand: 1.8 }, garments: { demand: 1.5 },
-                      meals: { demand: 1.4 } },
+                      meals: { demand: 1.4 }, wine: { demand: 1.6 },
+                      perfume: { demand: 1.7 }, horses: { demand: 1.5 } },
                 text: 'The royal court visits {town}; luxury, garments and fine meals are in demand.' },
     /* Phase 3: regional shortage hits every town at once; weight
        keeps it rare in the random pool. */
@@ -230684,7 +230813,7 @@ var GMData = (function () {
   var POLITICS = {
     termDays: 720,                 /* office term / election cycle */
     campaignWindowDays: 60,        /* campaign opens this long before */
-    firstElectionDay: { millbrook: 180, ironhold: 360, saltmere: 540, crownspire: 720 },
+    firstElectionDay: { millbrook: 180, ironhold: 360, saltmere: 540, crownspire: 720, thornwall: 240, willowmere: 300, sagehaven: 420, goldreach: 480, gullhaven: 600, vinehollow: 660 },
     campaignMinSpend: 25,
     voteThreshold: { 1: 12, 2: 30 }, /* unopposed still needs this score */
     eligibility: { 1: { rank: 1, localRep: 25 }, 2: { rank: 2, localRep: 75 } },
@@ -230738,7 +230867,7 @@ var GMData = (function () {
     contractMinCoffers: 700,
     contractChance: 0.6,
     contractCheckEveryDays: 30,
-    contractTownOffset: { millbrook: 0, ironhold: 7, saltmere: 14, crownspire: 21 },
+    contractTownOffset: { millbrook: 0, ironhold: 3, saltmere: 6, crownspire: 9, thornwall: 12, willowmere: 15, sagehaven: 18, goldreach: 21, gullhaven: 24, vinehollow: 27 },
     contractQtyMin: 20, contractQtyMax: 120, contractQtyDemandMult: 6,
     contractRewardMult: 1.35, contractDeadlineDays: 120,
     contractCoffersReserve: 300,   /* coffers must keep this after escrow */
@@ -230748,22 +230877,66 @@ var GMData = (function () {
   var MALE_NAMES = ['Aldric', 'Bram', 'Cedric', 'Dorian', 'Edmund', 'Felix',
     'Gareth', 'Hugo', 'Ivo', 'Jasper', 'Kaspar', 'Leopold', 'Marcus', 'Nico',
     'Otto', 'Percival', 'Quentin', 'Roland', 'Silas', 'Tobias', 'Ulrich',
-    'Victor', 'Wilhelm', 'Yorick'];
+    'Victor', 'Wilhelm', 'Yorick', 'Alban', 'Berin', 'Corin', 'Dain',
+    'Elias', 'Falk', 'Godwin', 'Hadrian', 'Ingmar', 'Joren', 'Kilian',
+    'Lucan', 'Mathis', 'Norbert', 'Osric', 'Perrin', 'Raban', 'Soren',
+    'Thaddeus', 'Ulric', 'Varian', 'Wendell', 'Xander', 'Yannick', 'Zephyr',
+    'Ansel', 'Baldwin', 'Caspar', 'Dietrich', 'Emmerich', 'Florian',
+    'Geralt', 'Henrik', 'Isidore', 'Joachim'];
   var FEMALE_NAMES = ['Adela', 'Beatrix', 'Cecily', 'Delia', 'Elinor', 'Freya',
     'Gisela', 'Helena', 'Isolde', 'Johanna', 'Katya', 'Livia', 'Mirabel',
     'Nadia', 'Odette', 'Petra', 'Rosalind', 'Sabine', 'Thea', 'Ulrica',
-    'Verena', 'Willa', 'Yseult', 'Zelda'];
+    'Verena', 'Willa', 'Yseult', 'Zelda', 'Alina', 'Berta', 'Cordelia',
+    'Dagmar', 'Elspeth', 'Fenella', 'Greta', 'Hedwig', 'Ingrid', 'Jolanta',
+    'Katrin', 'Lotte', 'Margit', 'Nora', 'Ottilie', 'Petronella', 'Renata',
+    'Sibyl', 'Tamsin', 'Ursula', 'Vera', 'Wilhelmina', 'Xenia', 'Yvonne',
+    'Zora', 'Amalia', 'Brunhilde', 'Cecilia', 'Dorothea', 'Ermengarde',
+    'Felicitas', 'Gertrude', 'Henriette', 'Irmgard', 'Josepha'];
   var FAMILY_NAMES = ['Ashworth', 'Blackwood', 'Corvane', 'Dunmore', 'Emberly',
     'Fairwind', 'Goldhart', 'Halloway', 'Ironhart', 'Kestrel', 'Lockhart',
     'Marlowe', 'Nightingale', 'Ostrov', 'Pemberton', 'Ravensworth',
     'Stonebridge', 'Thornbury', 'Underhill', 'Vance', 'Westbrook', 'Yardley'];
 
-  /* Rival dynasties: one anchored per town, fair rules, same prices. */
+  /* Rival dynasties: 30 houses (Dec 14, 2026 — Jesse: "Add 26
+     more rival houses"; the original four keep their town,
+     portrait, gender and trait). Spread 8/8/7/7 across the towns.
+     Fair rules, same prices. archetype bends AI temperament only:
+     trader (merchant-minded), builder (expands fast), schemer
+     (feuds and dirty deeds), magnate (rich, slow, political),
+     artisan (craft shops, well staffed), diplomat (campaigns
+     early, rarely feuds). gold = starting treasury; rank mostly
+     Citizen, a few Patricians in the richer towns. */
   var RIVALS = [
-    { family: 'Blackwood', town: 'millbrook',  portrait: 'rival-m1.webp', gender: 'Male',   trait: 'frugal' },
-    { family: 'Ironhart',  town: 'ironhold',   portrait: 'rival-m2.webp', gender: 'Male',   trait: 'diligent' },
-    { family: 'Marlowe',   town: 'saltmere',   portrait: 'rival-f1.webp', gender: 'Female', trait: 'shrewd' },
-    { family: 'Ravensworth', town: 'crownspire', portrait: 'rival-f3.webp', gender: 'Female', trait: 'charming' }
+    { family: 'Blackwood', town: 'millbrook',  portrait: 'rival-m1.webp', gender: 'Male',   trait: 'frugal',   crest: '🌲', color: '#2e5d3a', archetype: 'builder',  gold: 2400, rank: 1 },
+    { family: 'Ironhart',  town: 'ironhold',   portrait: 'rival-m2.webp', gender: 'Male',   trait: 'diligent', crest: '⚒️', color: '#7a3b2e', archetype: 'artisan',  gold: 2700, rank: 1 },
+    { family: 'Marlowe',   town: 'saltmere',   portrait: 'rival-f1.webp', gender: 'Female', trait: 'shrewd',   crest: '⚓', color: '#2e5d7a', archetype: 'trader',   gold: 3000, rank: 1 },
+    { family: 'Ravensworth', town: 'crownspire', portrait: 'rival-f3.webp', gender: 'Female', trait: 'charming', crest: '🐦‍⬛', color: '#4a2e6b', archetype: 'magnate', gold: 4000, rank: 2 },
+    { family: 'Aldermere', town: 'millbrook', portrait: 'hero-f5.webp',  gender: 'Female', trait: 'fertile',  crest: '🌾', color: '#8a6d1f', archetype: 'builder',  gold: 2000, rank: 1 },
+    { family: 'Elmsworth', town: 'vinehollow', portrait: 'hero-m6.webp',  gender: 'Male',   trait: 'diligent', crest: '🌳', color: '#3a6b2e', archetype: 'artisan',  gold: 1900, rank: 1 },
+    { family: 'Fenwick',   town: 'vinehollow', portrait: 'suitor-m2.webp', gender: 'Male',  trait: 'shrewd',   crest: '🦊', color: '#9c5a1f', archetype: 'schemer',  gold: 2100, rank: 1 },
+    { family: 'Larkspur',  town: 'willowmere', portrait: 'hero-f8.webp',  gender: 'Female', trait: 'charming', crest: '🪻', color: '#6b4a8a', archetype: 'diplomat', gold: 2200, rank: 1 },
+    { family: 'Oakenshield', town: 'millbrook', portrait: 'hero-m11.webp', gender: 'Male', trait: 'hale',     crest: '🛡️', color: '#5d4a2e', archetype: 'builder',  gold: 2300, rank: 1 },
+    { family: 'Brightholt', town: 'sagehaven', portrait: 'suitor-f3.webp', gender: 'Female', trait: 'frugal', crest: '☀️', color: '#a8842c', archetype: 'trader',   gold: 2050, rank: 1 },
+    { family: 'Honeybrook', town: 'vinehollow', portrait: 'hero-f12.webp', gender: 'Female', trait: 'fertile', crest: '🐝', color: '#b08a1e', archetype: 'artisan',  gold: 1950, rank: 1 },
+    { family: 'Cindervale', town: 'ironhold', portrait: 'hero-m8.webp',  gender: 'Male',   trait: 'diligent', crest: '🔥', color: '#8a2e1f', archetype: 'builder',  gold: 2500, rank: 1 },
+    { family: 'Frostgate', town: 'ironhold',  portrait: 'hero-f10.webp', gender: 'Female', trait: 'hale',     crest: '❄️', color: '#4a6b8a', archetype: 'magnate',  gold: 3200, rank: 1 },
+    { family: 'Grimshaw',  town: 'thornwall',  portrait: 'suitor-m4.webp', gender: 'Male',  trait: 'frugal',   crest: '🐺', color: '#3d3d4a', archetype: 'schemer',  gold: 2300, rank: 1 },
+    { family: 'Copperfield', town: 'goldreach', portrait: 'hero-m14.webp', gender: 'Male',  trait: 'shrewd',   crest: '🪙', color: '#9c6a2e', archetype: 'trader',   gold: 2600, rank: 1 },
+    { family: 'Dunhill',   town: 'goldreach',  portrait: 'hero-f14.webp', gender: 'Female', trait: 'diligent', crest: '⛰️', color: '#5d5d3a', archetype: 'artisan',  gold: 2200, rank: 1 },
+    { family: 'Ashforge',  town: 'goldreach',  portrait: 'hero-m17.webp', gender: 'Male',   trait: 'hale',     crest: '🌋', color: '#6b2e2e', archetype: 'builder',  gold: 2400, rank: 1 },
+    { family: 'Stonehelm', town: 'thornwall',  portrait: 'suitor-f1.webp', gender: 'Female', trait: 'charming', crest: '🪨', color: '#6b6b6b', archetype: 'diplomat', gold: 2550, rank: 1 },
+    { family: 'Goldmere',  town: 'saltmere',  portrait: 'hero-f6.webp',  gender: 'Female', trait: 'shrewd',   crest: '💰', color: '#a8842c', archetype: 'magnate',  gold: 3600, rank: 2 },
+    { family: 'Mistral',   town: 'saltmere',  portrait: 'hero-m9.webp',  gender: 'Male',   trait: 'charming', crest: '🌬️', color: '#2e7a7a', archetype: 'diplomat', gold: 2700, rank: 1 },
+    { family: 'Pearlshore', town: 'gullhaven', portrait: 'suitor-f4.webp', gender: 'Female', trait: 'fertile', crest: '🦪', color: '#8a7a9c', archetype: 'trader',   gold: 2800, rank: 1 },
+    { family: 'Saltwind',  town: 'gullhaven',  portrait: 'hero-m13.webp', gender: 'Male',   trait: 'hale',     crest: '⛵', color: '#2e4a7a', archetype: 'builder',  gold: 2500, rank: 1 },
+    { family: 'Jadebrook', town: 'willowmere',  portrait: 'hero-f16.webp', gender: 'Female', trait: 'diligent', crest: '💚', color: '#2e7a4a', archetype: 'artisan',  gold: 2400, rank: 1 },
+    { family: 'Tidewater', town: 'gullhaven',  portrait: 'suitor-m1.webp', gender: 'Male',  trait: 'frugal',   crest: '🌊', color: '#1f5d8a', archetype: 'schemer',  gold: 2650, rank: 1 },
+    { family: 'Harrowgate', town: 'crownspire', portrait: 'hero-m10.webp', gender: 'Male',  trait: 'shrewd',   crest: '🏰', color: '#5d2e4a', archetype: 'schemer',  gold: 3400, rank: 2 },
+    { family: 'Kingsmere', town: 'crownspire', portrait: 'hero-f9.webp',  gender: 'Female', trait: 'charming', crest: '👑', color: '#8a6d1f', archetype: 'magnate',  gold: 4200, rank: 2 },
+    { family: 'Amberlyn',  town: 'willowmere', portrait: 'suitor-f2.webp', gender: 'Female', trait: 'fertile', crest: '🧡', color: '#9c5a1f', archetype: 'diplomat', gold: 3100, rank: 1 },
+    { family: 'Duskmoor',  town: 'sagehaven', portrait: 'hero-m16.webp', gender: 'Male',   trait: 'frugal',   crest: '🌙', color: '#2e2e5d', archetype: 'trader',   gold: 3200, rank: 1 },
+    { family: 'Ivybridge', town: 'sagehaven', portrait: 'hero-f18.webp', gender: 'Female', trait: 'diligent', crest: '🌿', color: '#3a7a3a', archetype: 'artisan',  gold: 3000, rank: 1 },
+    { family: 'Vantmore',  town: 'thornwall', portrait: 'hero-m19.webp', gender: 'Male',   trait: 'hale',     crest: '🦅', color: '#7a1f2e', archetype: 'builder',  gold: 3300, rank: 1 }
   ];
 
   /* 20 founder portraits per gender; hero-m1..m3 / hero-f1..f3 keep
@@ -230775,6 +230948,32 @@ var GMData = (function () {
   var SUITOR_PORTRAITS = {
     Male: ['suitor-m1.webp', 'suitor-m2.webp', 'suitor-m3.webp', 'suitor-m4.webp'],
     Female: ['suitor-f1.webp', 'suitor-f2.webp', 'suitor-f3.webp', 'suitor-f4.webp']
+  };
+
+  /* Unique-portrait pools (Dec 14, 2026 — Jesse: "no duplicate
+     portraits for any characters"). Every character draws a face
+     nobody else in the world has: 91 adult faces per gender
+     (hero + suitor + rival + person-m/f sheets) and 9 child faces
+     per gender. The engine tracks used portraits and only ever
+     assigns unused ones; if a very long-lived world exhausts a
+     pool it derives hue-shifted variants rather than reusing a
+     face as-is. */
+  function numberedPortraits(prefix, n) {
+    var out = [];
+    for (var i = 1; i <= n; i++) out.push(prefix + i + '.webp');
+    return out;
+  }
+  var PORTRAITS = {
+    Male: HERO_PORTRAITS.Male.concat(SUITOR_PORTRAITS.Male,
+      ['rival-m1.webp', 'rival-m2.webp', 'rival-m3.webp'],
+      numberedPortraits('person-m', 64)),
+    Female: HERO_PORTRAITS.Female.concat(SUITOR_PORTRAITS.Female,
+      ['rival-f1.webp', 'rival-f2.webp', 'rival-f3.webp'],
+      numberedPortraits('person-f', 64))
+  };
+  var CHILD_PORTRAITS = {
+    Male: ['child-boy.webp'].concat(numberedPortraits('kid-boy', 8)),
+    Female: ['child-girl.webp'].concat(numberedPortraits('kid-girl', 8))
   };
 
   var ECON = {
@@ -230790,11 +230989,11 @@ var GMData = (function () {
     guardWage: 4,           /* gold per guard per trip-day */
     guardRiskCut: 0.45,     /* each guard multiplies risk by (1-this) */
     courtGift: 40,          /* gold per courtship gift */
-    householdUpkeep: 1.5,   /* gold per family member per day */
+    householdUpkeep: 0.9,   /* gold per family member per day */
     taxRateDaily: 0.0004,  /* property tax: fraction of buy value per day */
     priceMinMult: 0.35,
     priceMaxMult: 2.2,
-    sellAbsorbMult: 1.3    /* daily market absorption = demand * this */
+    sellAbsorbMult: 1.6    /* daily market absorption = demand * this */
   };
 
   /* Phase 3 regional titles, checked in order (highest wins). */
@@ -230819,7 +231018,7 @@ var GMData = (function () {
     educationCost: 250, educationDays: 720,
     allianceDays: 1800, allianceCooldownDays: 360, allianceMaxDowry: 2000,
     proposalWindowDays: 90, successionWindowDays: 90,
-    dynastyCap: 8, rivalExpansionCap: 8,
+    dynastyCap: 40, rivalExpansionCap: 6,
     auctionDays: 30, auctionReserveFrac: 0.45, auctionSalvageFrac: 0.3,
     immigrantGold: 1800, immigrantRiseEveryDays: 720
   };
@@ -230831,7 +231030,8 @@ var GMData = (function () {
     { id: 'citizen', name: 'Citizen', text: 'Rise to Citizen rank' },
     { id: 'patrician', name: 'Patrician', text: 'Rise to Patrician rank' },
     { id: 'noble', name: 'Noble House', text: 'Rise to Noble rank' },
-    { id: 'four-towns', name: 'Four Towns', text: 'Own property in all four towns' },
+    { id: 'four-towns', name: 'Four Towns', text: 'Own property in four different towns' },
+    { id: 'ten-towns', name: 'Ten Towns', text: 'Own property in all ten towns' },
     { id: 'fortune-10k', name: 'Wealthy', text: 'Hold 10,000 gold' },
     { id: 'fortune-50k', name: 'Magnate', text: 'Hold 50,000 gold' },
     { id: 'fortune-100k', name: 'Dynasty of Legend', text: 'Hold 100,000 gold' },
@@ -230864,6 +231064,7 @@ var GMData = (function () {
     MALE_NAMES: MALE_NAMES, FEMALE_NAMES: FEMALE_NAMES,
     FAMILY_NAMES: FAMILY_NAMES, RIVALS: RIVALS,
     HERO_PORTRAITS: HERO_PORTRAITS, SUITOR_PORTRAITS: SUITOR_PORTRAITS,
+    PORTRAITS: PORTRAITS, CHILD_PORTRAITS: CHILD_PORTRAITS,
     ECON: ECON, MILESTONES: MILESTONES,
     OFFICES: OFFICES, OFFICE_IDS: OFFICE_IDS, POLITICS: POLITICS,
     TITLES: TITLES, PHASE3: PHASE3
@@ -230878,9 +231079,15 @@ if (typeof window !== 'undefined') {
 <script>
 // source: gm-engine.js
 // GMEngine — Guildmaster simulation core. Pure logic, no DOM.
-// State is one JSON-serializable object; tick(state, days) advances
-// the world a day at a time (markets, businesses, caravans, people,
-// rivals, events). Player actions are functions that validate and
+// State is one JSON-serializable object; the world advances a day
+// at a time (markets, businesses, caravans, people, rivals,
+// events). Time of day lives in state.minuteOfDay (0..1439);
+// advanceMinutes(state, n) moves the clock and runs the daily
+// tick each time midnight passes, so every per-day rate in the
+// engine stays a per-day rate no matter how slowly real time
+// flows (Dec 14, 2026: 1 game minute per real second at speed 1,
+// a full day = 24 real minutes). tick(state, days) remains for
+// tests/sims. Player actions are functions that validate and
 // mutate state, returning {ok, error?}. Seeded RNG lives in state so
 // a save resumes deterministically and node tests are reproducible.
 //
@@ -230934,6 +231141,61 @@ var GMEngine = (function () {
     };
   }
 
+  /* ---------- clock (time of day) ----------
+     state.minuteOfDay: 0..1439. Pre-clock saves have no field and
+     default to 08:00 with their date preserved. The daily tick
+     runs at midnight, so production, wages, travel, construction,
+     markets, rivals, aging, elections — everything — keeps its
+     exact per-day rate; only the real-time flow changed. */
+  var MINUTES_PER_DAY = 1440;
+  var DAY_START_MINUTE = 480; /* 08:00 */
+
+  function ensureClock(state) {
+    var m = state.minuteOfDay;
+    if (typeof m !== 'number' || !isFinite(m)) m = DAY_START_MINUTE;
+    m = Math.floor(m) % MINUTES_PER_DAY;
+    if (m < 0) m += MINUTES_PER_DAY;
+    state.minuteOfDay = m;
+    return m;
+  }
+
+  function clockOf(state) {
+    var m = ensureClock(state);
+    var hour = Math.floor(m / 60);
+    var minute = m % 60;
+    return {
+      minuteOfDay: m, hour: hour, minute: minute,
+      text: (hour < 10 ? '0' : '') + hour + ':' +
+        (minute < 10 ? '0' : '') + minute
+    };
+  }
+
+  /* Advance the clock by whole game minutes, running one daily
+     tick per midnight crossed. Returns days elapsed. Fractional
+     minutes are the caller's accumulator problem — the engine
+     only ever moves in whole minutes, and a day is one tickDay,
+     never 1440 sub-ticks. */
+  function advanceMinutes(state, minutes) {
+    ensureClock(state);
+    minutes = Math.floor(minutes);
+    if (!(minutes > 0) || state.gameOver) return 0;
+    var days = 0;
+    while (minutes > 0) {
+      var toMidnight = MINUTES_PER_DAY - state.minuteOfDay;
+      if (minutes < toMidnight) {
+        state.minuteOfDay += minutes;
+        minutes = 0;
+      } else {
+        minutes -= toMidnight;
+        state.minuteOfDay = 0;
+        tickDay(state);
+        days += 1;
+        if (state.gameOver) { minutes = 0; break; }
+      }
+    }
+    return days;
+  }
+
   function alert(state, kind, text, important) {
     state.alerts.push({ day: state.day, kind: kind, text: text, important: !!important, read: false });
     if (state.alerts.length > 120) state.alerts.splice(0, state.alerts.length - 120);
@@ -230946,17 +231208,78 @@ var GMEngine = (function () {
   function isAdult(person) { return ageYears(person) >= 16; }
   function hasTrait(person, trait) { return person && person.traits.indexOf(trait) >= 0; }
 
+  /* ---------- unique portraits ----------
+     No two characters ever share a face (Jesse, Dec 14, 2026).
+     Assignment only draws portraits nobody in the world uses yet
+     (adult face + child face tracked separately). If a pool is
+     ever exhausted by a very long-lived world, a hue-shifted
+     variant of the least-used face is derived (portraitVariant)
+     instead of silently reusing a face as-is. */
+  function usedPortraitKeys(state) {
+    var used = {};
+    Object.keys(state.people || {}).forEach(function (id) {
+      var p = state.people[id];
+      if (p.portrait) used[p.portrait + '|' + (p.portraitVariant || 0)] = true;
+      if (p.childPortrait) {
+        used[p.childPortrait + '|' + (p.childPortraitVariant || 0)] = true;
+      }
+    });
+    return used;
+  }
+
+  function assignPortrait(state, gender, pool, preferred) {
+    var used = usedPortraitKeys(state);
+    if (preferred && !used[preferred + '|0']) {
+      return { portrait: preferred, variant: 0 };
+    }
+    var free = pool.filter(function (f) { return !used[f + '|0']; });
+    if (free.length) return { portrait: pick(state, free), variant: 0 };
+    /* Pool exhausted: derive a variant of the least-used face. */
+    var counts = {};
+    Object.keys(used).forEach(function (key) {
+      var file = key.slice(0, key.lastIndexOf('|'));
+      counts[file] = (counts[file] || 0) + 1;
+    });
+    var best = pool[0], bestCount = Infinity;
+    pool.forEach(function (f) {
+      var c = counts[f] || 0;
+      if (c < bestCount) { bestCount = c; best = f; }
+    });
+    var variant = 1;
+    while (used[best + '|' + variant]) variant += 1;
+    return { portrait: best, variant: variant };
+  }
+
+  function uniqueName(state, gender) {
+    var d = data();
+    var pool = gender === 'Male' ? d.MALE_NAMES : d.FEMALE_NAMES;
+    var used = {};
+    Object.keys(state.people || {}).forEach(function (id) {
+      var p = state.people[id];
+      if (p.alive && p.gender === gender) used[p.name] = true;
+    });
+    var free = pool.filter(function (n) { return !used[n]; });
+    return pick(state, free.length ? free : pool);
+  }
+
   function makePerson(state, opts) {
     var d = data();
     var gender = opts.gender || (chance(state, 0.5) ? 'Male' : 'Female');
-    var name = opts.name || pick(state, gender === 'Male' ? d.MALE_NAMES : d.FEMALE_NAMES);
-    var portrait = opts.portrait || pick(state, d.SUITOR_PORTRAITS[gender]);
+    var name = opts.name || uniqueName(state, gender);
+    var age = opts.age != null ? opts.age : 20;
+    var face = assignPortrait(state, gender, d.PORTRAITS[gender], opts.portrait);
+    var childFace = age < 13
+      ? assignPortrait(state, gender, d.CHILD_PORTRAITS[gender], null)
+      : null;
     var p = {
       id: 'p' + (state.nextId++),
       name: name,
       gender: gender,
-      portrait: portrait,
-      ageDays: (opts.age != null ? opts.age : 20) * d.DAYS_PER_YEAR + randInt(state, 0, 300),
+      portrait: face.portrait,
+      portraitVariant: face.variant,
+      childPortrait: childFace ? childFace.portrait : null,
+      childPortraitVariant: childFace ? childFace.variant : 0,
+      ageDays: age * d.DAYS_PER_YEAR + randInt(state, 0, 300),
       traits: opts.traits ? opts.traits.slice() : [],
       dynastyId: opts.dynastyId || null,
       spouseId: null,
@@ -231758,7 +232081,12 @@ var GMEngine = (function () {
     Object.keys(state.dynasties).forEach(function (id) {
       var dynasty = state.dynasties[id];
       if (dynasty.extinct) return;
-      var n = dynastyMembers(state, id).length;
+      /* Children cost less to keep than adults (Dec 14, 2026:
+         with full rival families, flat per-head upkeep bankrupted
+         most houses within a year). */
+      var n = dynastyMembers(state, id).reduce(function (sum, m) {
+        return sum + (ageYears(m) >= 16 ? 1 : 0.4);
+      }, 0);
       var upkeep = n * d.ECON.householdUpkeep * (1 + dynasty.rank * 0.6);
       var head = headOf(state, dynasty);
       if (head && hasTrait(head, 'frugal')) upkeep *= 0.8;
@@ -231772,7 +232100,7 @@ var GMEngine = (function () {
     var d = data();
     state.suitors = [];
     d.TOWN_IDS.forEach(function (townId) {
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         var gender = chance(state, 0.5) ? 'Male' : 'Female';
         var s = makePerson(state, {
           gender: gender,
@@ -231788,24 +232116,97 @@ var GMEngine = (function () {
   }
 
   /* ---------- rivals ---------- */
+  function archetypeOf(dynasty) {
+    return (dynasty && dynasty.archetype) || 'builder';
+  }
+
+  /* Create one rival house from a GMData.RIVALS entry: treasury,
+     crest/colors, archetype, head of house, and one starting
+     business. The starting trade rotates through the town's
+     profitable types (by roster index) so 7–8 houses in a town do
+     not all open the same shop and crash its price on day one.
+     Used by newGame and by the old-save roster expansion. */
+  function createRivalHouse(state, r, i, idOverride) {
+    var d = data();
+    var dyn = {
+      id: idOverride || ('dyn-rival-' + i), family: r.family,
+      gold: r.gold || 1500, rank: r.rank || 1, reputation: 20,
+      localRep: {}, headId: null, homeTown: r.town, generation: 1,
+      extinct: false, isPlayer: false, lastSabotageDay: -999,
+      crest: r.crest || '🏠', color: r.color || '#6b4a1f',
+      archetype: r.archetype || 'builder',
+      stagger: ((i % 7) + 7) % 7
+    };
+    d.TOWN_IDS.forEach(function (t) { dyn.localRep[t] = t === r.town ? 30 : 0; });
+    state.dynasties[dyn.id] = dyn;
+    var head = makePerson(state, {
+      gender: r.gender, portrait: r.portrait,
+      age: randInt(state, 28, 45), traits: [r.trait],
+      dynastyId: dyn.id, town: r.town, generation: 1
+    });
+    dyn.headId = head.id;
+    /* A house is a family, not a lone founder: spouse plus
+       0–2 children/kin, so every rival house arrives populated
+       (and every one of them has a unique portrait). */
+    var spouseGender = r.gender === 'Male' ? 'Female' : 'Male';
+    var spouse = makePerson(state, {
+      gender: spouseGender, age: randInt(state, 24, 42),
+      traits: randomTraits(state, randInt(state, 1, 2)),
+      dynastyId: dyn.id, town: r.town, generation: 1
+    });
+    head.spouseId = spouse.id;
+    spouse.spouseId = head.id;
+    var kin = randInt(state, 0, 2);
+    for (var k = 0; k < kin; k++) {
+      var childAge = randInt(state, 3, 22);
+      var child = makePerson(state, {
+        age: childAge, traits: inheritTraits(state, head, spouse),
+        dynastyId: dyn.id, town: r.town, generation: 2,
+        parentIds: [head.id, spouse.id]
+      });
+      head.childIds.push(child.id);
+      spouse.childIds.push(child.id);
+    }
+    var profitable = d.TOWN_BUSINESSES[r.town].slice()
+      .sort(function (a, b) {
+        return expectedProfit(state, r.town, b) - expectedProfit(state, r.town, a);
+      })
+      .filter(function (t) { return expectedProfit(state, r.town, t) > 1.5; });
+    if (!profitable.length) profitable = d.TOWN_BUSINESSES[r.town].slice();
+    var pool = profitable.slice(0, Math.min(8, profitable.length));
+    var type = pool[(i * 2 + 1) % pool.length];
+    var biz = makeBusiness(state, dyn.id, r.town, type);
+    biz.workers = 2;
+    biz.inputStock = 30;
+    return dyn;
+  }
   function tickRival(state, dynasty) {
-    /* Weekly decisions, same rules as the player. */
-    if (state.day % 7 !== 0 || dynasty.extinct) return;
+    /* Weekly decisions, same rules as the player. Staggered by
+       house (dynasty.stagger 0..6) so 30 rival AIs never all
+       decide on the same day — a few houses think each day. */
+    if (dynasty.extinct) return;
+    var stagger = typeof dynasty.stagger === 'number' ? dynasty.stagger : 0;
+    if ((state.day + stagger) % 7 !== 0) return;
     var d = data();
     var head = headOf(state, dynasty);
     if (!head) return;
     var mine = businessesOf(state, dynasty.id);
 
-    /* Keep businesses staffed and ordered. */
+    /* Keep businesses staffed and ordered. Artisans staff up
+       fastest; everyone else hires one hand a week. */
+    var arch = archetypeOf(dynasty);
     mine.forEach(function (biz) {
       var def = businessDef(biz.type);
       if (biz.type !== 'merchant' && biz.workers < maxWorkers(biz) && dynasty.gold > 200 &&
-          (biz.workers < 3 || biz.profitTotal > 0)) biz.workers += 1;
+          (biz.workers < 2 || biz.profitTotal > 0)) {
+        biz.workers += 1;
+        if (arch === 'artisan' && biz.profitTotal > 0 && biz.workers < maxWorkers(biz)) biz.workers += 1;
+      }
       if (!biz.orders.enabled) {
         biz.orders.enabled = true;
         if (def.input) {
-          biz.orders.buyBelow = round2(priceOf(state, biz.town, def.input) * 1.25);
-          biz.orders.inputTarget = 50;
+          biz.orders.buyBelow = round2(priceOf(state, biz.town, def.input) * 1.1);
+          biz.orders.inputTarget = 20;
         }
         if (def.output) biz.orders.sellAbove = round2(priceOf(state, biz.town, def.output) * 0.8);
         if (biz.type === 'merchant') {
@@ -231817,32 +232218,44 @@ var GMEngine = (function () {
       }
       /* Refresh thresholds monthly so rivals track the market. */
       if (state.day % 30 === 0) {
-        if (def.input) biz.orders.buyBelow = round2(priceOf(state, biz.town, def.input) * 1.25);
+        if (def.input) biz.orders.buyBelow = round2(priceOf(state, biz.town, def.input) * 1.1);
         if (def.output) biz.orders.sellAbove = round2(priceOf(state, biz.town, def.output) * 0.8);
       }
     });
 
     /* Expand when rich: buy another business, prefer home town,
-       sometimes a new town (same rank gates as the player). */
+       sometimes a new town (same rank gates as the player).
+       Archetype bends appetite: builders/traders expand eagerly,
+       magnates sit on their gold longer. */
     var wageBill = mine.reduce(function (sum, b) { return sum + b.workers * b.wage; }, 0);
+    var expandMult = arch === 'builder' ? 1.5 : arch === 'trader' ? 1.25
+      : arch === 'magnate' ? 0.65 : arch === 'schemer' ? 0.9 : 1;
+    var reserve = arch === 'builder' ? 250 : arch === 'magnate' ? 900 : 400;
     var expansionReady = mine.length === 0
       ? dynasty.gold > 700
-      : dynasty.gold > 2600 + wageBill * 60;
+      : dynasty.gold > 3400 + wageBill * 80;
     if (expansionReady && mine.length < data().PHASE3.rivalExpansionCap &&
-        chance(state, mine.length === 0 ? 0.6 : 0.28)) {
+        chance(state, Math.min(0.85,
+          (mine.length === 0 ? 0.6 : 0.2) * expandMult))) {
       var townId = chance(state, 0.65) ? dynasty.homeTown : pick(state, d.TOWN_IDS);
       if (canBuyProperty(state, dynasty, townId)) {
         var types = d.TOWN_BUSINESSES[townId].filter(function (t) {
           return !mine.some(function (b) { return b.town === townId && b.type === t; }) &&
-            expectedProfit(state, townId, t) > 1.5;
+            expectedProfit(state, townId, t) > 3.5;
         });
         if (types.length) {
           types.sort(function (a, b) {
-            return expectedProfit(state, townId, b) - expectedProfit(state, townId, a);
+            var pa = expectedProfit(state, townId, a);
+            var pb = expectedProfit(state, townId, b);
+            if (arch === 'trader') {
+              if (a === 'merchant') pa += 4;
+              if (b === 'merchant') pb += 4;
+            }
+            return pb - pa;
           });
           var type = types[0];
           var price = buyPrice(state, townId, type);
-          if (dynasty.gold > price + 400) {
+          if (dynasty.gold > price + reserve) {
             dynasty.gold = round2(dynasty.gold - price);
             var nb = makeBusiness(state, dynasty.id, townId, type);
             nb.workers = 2;
@@ -231858,7 +232271,9 @@ var GMEngine = (function () {
     }
 
     /* Recovery: a broke house sells its worst business to restart. */
-    if (dynasty.gold < 120 && mine.length > 1) {
+    if ((dynasty.gold < 120 && mine.length > 1) ||
+        (dynasty.gold < 600 && mine.length >= 1 &&
+         mine.some(function (b) { return b.profitTotal < -250; }))) {
       var worst = mine.slice().sort(function (a, b) {
         return a.profitTotal - b.profitTotal;
       })[0];
@@ -231958,6 +232373,7 @@ var GMEngine = (function () {
     var towns = {};
     mine.forEach(function (b) { towns[b.town] = true; });
     if (Object.keys(towns).length >= 4) checkMilestone(state, 'four-towns');
+    if (Object.keys(towns).length >= 10) checkMilestone(state, 'ten-towns');
     if (player.gold >= 10000) checkMilestone(state, 'fortune-10k');
     if (player.gold >= 50000) checkMilestone(state, 'fortune-50k');
     if (player.gold >= 100000) checkMilestone(state, 'fortune-100k');
@@ -231982,6 +232398,7 @@ var GMEngine = (function () {
       seed: seed >>> 0,
       rng: seed >>> 0,
       day: 0,
+      minuteOfDay: DAY_START_MINUTE,
       nextId: 1,
       people: {},
       dynasties: {},
@@ -232029,29 +232446,9 @@ var GMEngine = (function () {
     });
     player.headId = hero.id;
 
-    /* Rival dynasties with a starting business each. */
-    d.RIVALS.forEach(function (r, i) {
-      var dyn = {
-        id: 'dyn-rival-' + i, family: r.family, gold: 1600 + i * 300,
-        rank: 1, reputation: 20, localRep: {}, headId: null,
-        homeTown: r.town, generation: 1, extinct: false, isPlayer: false,
-        lastSabotageDay: -999
-      };
-      d.TOWN_IDS.forEach(function (t) { dyn.localRep[t] = t === r.town ? 30 : 0; });
-      state.dynasties[dyn.id] = dyn;
-      var head = makePerson(state, {
-        gender: r.gender, portrait: r.portrait,
-        age: randInt(state, 32, 45), traits: [r.trait],
-        dynastyId: dyn.id, town: r.town, generation: 1
-      });
-      dyn.headId = head.id;
-      var types = d.TOWN_BUSINESSES[r.town].slice().sort(function (a, b) {
-        return expectedProfit(state, r.town, b) - expectedProfit(state, r.town, a);
-      });
-      var biz = makeBusiness(state, dyn.id, r.town, types[0]);
-      biz.workers = 3;
-      biz.inputStock = 30;
-    });
+    /* Rival dynasties: 30 houses, 3 per town, each with family
+       and a starting business (see createRivalHouse). */
+    d.RIVALS.forEach(function (r, i) { createRivalHouse(state, r, i); });
 
     refreshSuitors(state);
     ensurePolitics(state);
@@ -232411,7 +232808,8 @@ var GMEngine = (function () {
   function ensurePolitics(state) {
     var d = data();
     if (!state || typeof state !== 'object') return state;
-    if (state.politics && state.politics.towns && state.politics.towns.crownspire &&
+    if (state.politics && state.politics.towns &&
+        d.TOWN_IDS.every(function (t) { return state.politics.towns[t]; }) &&
         state.feuds && state.contracts && state.stats) {
       return state;
     }
@@ -233534,13 +233932,21 @@ var GMEngine = (function () {
     var dynIds = Object.keys(state.dynasties).filter(function (id) {
       return !state.dynasties[id].extinct;
     });
+    /* Precompute each house's town|type footprint once — with 31
+       houses the naive pair scan was the daily tick's hot spot. */
+    var footprints = {};
+    dynIds.forEach(function (id) { footprints[id] = {}; });
+    Object.keys(state.businesses).forEach(function (bid) {
+      var biz = state.businesses[bid];
+      if (footprints[biz.ownerId]) {
+        footprints[biz.ownerId][biz.town + '|' + biz.type] = true;
+      }
+    });
     for (var i = 0; i < dynIds.length; i++) {
       for (var j = i + 1; j < dynIds.length; j++) {
         var a = dynIds[i], b = dynIds[j];
-        var shares = businessesOf(state, a).some(function (bizA) {
-          return businessesOf(state, b).some(function (bizB) {
-            return bizA.town === bizB.town && bizA.type === bizB.type;
-          });
+        var shares = Object.keys(footprints[a]).some(function (key) {
+          return footprints[b][key];
         });
         if (shares) addHeat(state, a, b, d.POLITICS.feudCompetitionDaily, true);
       }
@@ -233666,6 +234072,7 @@ var GMEngine = (function () {
        spending in weekly chunks up to a per-office cap. Same
        eligibility, costs and vote math as the player — including
        campaigning against player incumbents. */
+    var campaignOffices = 0;
     d.TOWN_IDS.forEach(function (townId) {
       var pol = state.politics.towns[townId];
       if (!pol.election) return;
@@ -233700,12 +234107,14 @@ var GMEngine = (function () {
           if (!person) return;
         }
         usedPersons[person.id] = true;
-        if (dynasty.gold <= 600) return; /* declared interest only when rich */
-        var cap = Math.min(700, dynasty.gold * 0.10);
+        if (campaignOffices >= 2) return;
+        if (dynasty.gold <= (archetypeOf(dynasty) === 'diplomat' ? 900 : 1600)) return; /* declared interest only when rich */
+        var cap = Math.min(350, dynasty.gold * 0.05);
         var spent = existing ? existing.spent : 0;
         var chunk = Math.max(d.POLITICS.campaignMinSpend, Math.round(cap / 6));
         var spend = Math.min(chunk, Math.floor(cap - spent));
         if (spend < d.POLITICS.campaignMinSpend) return;
+        campaignOffices += 1;
         campaignFor(state, dynasty, townId, officeId, person.id, spend);
       });
     });
@@ -233754,7 +234163,8 @@ var GMEngine = (function () {
       var didSabotage = false;
       if (hottestHeat >= 65 && dynasty.gold > 800 &&
           state.day - (typeof dynasty.lastSabotageDay === 'number' ? dynasty.lastSabotageDay : -999) >= d.POLITICS.sabotageCooldownDays &&
-          chance(state, 0.35)) {
+          chance(state, archetypeOf(dynasty) === 'schemer' ? 0.55
+            : archetypeOf(dynasty) === 'diplomat' ? 0.15 : 0.35)) {
         /* Target: partner's highest-profit business in a town we
            operate in, or their home town. */
         var myTowns = {};
@@ -233770,7 +234180,7 @@ var GMEngine = (function () {
           didSabotage = res.ok;
         }
       }
-      if (!didSabotage && chance(state, 0.3)) {
+      if (!didSabotage && chance(state, archetypeOf(dynasty) === 'schemer' ? 0.45 : 0.3)) {
         if (hottestHeat >= 65 && chance(state, 0.4)) {
           var poachTargets = businessesOf(state, hottest.id)
             .filter(function (b) { return b.workers >= 2; });
@@ -233914,6 +234324,79 @@ var GMEngine = (function () {
         assignAmbition(state, p);
       }
     });
+    /* Dec 14, 2026 roster expansion: crest/archetype/stagger
+       backfill for existing houses, then the 26 new rival houses
+       join an existing game once (modest treasury, family, one
+       starting business in their home town — documented in the
+       alert). Houses whose family name already exists in the save
+       (including extinct) are skipped, never duplicated. */
+    ensureClock(state); /* pre-clock saves start at 08:00 */
+    var rivalByFamily = {};
+    d.RIVALS.forEach(function (r, i) { rivalByFamily[r.family] = { r: r, i: i }; });
+    Object.keys(state.dynasties || {}).forEach(function (id) {
+      var dyn = state.dynasties[id];
+      var entry = rivalByFamily[dyn.family];
+      if (entry && !dyn.isPlayer) {
+        if (!dyn.crest) dyn.crest = entry.r.crest;
+        if (!dyn.color) dyn.color = entry.r.color;
+        if (!dyn.archetype) dyn.archetype = entry.r.archetype;
+        if (typeof dyn.stagger !== 'number') dyn.stagger = entry.i % 7;
+      } else if (typeof dyn.stagger !== 'number') {
+        dyn.stagger = id.length % 7;
+      }
+      if (!dyn.localRep) dyn.localRep = {};
+      d.TOWN_IDS.forEach(function (t) {
+        if (typeof dyn.localRep[t] !== 'number') dyn.localRep[t] = 0;
+      });
+    });
+    if (!state.rivalsExpandedV2) {
+      state.rivalsExpandedV2 = true;
+      var present = {};
+      Object.keys(state.dynasties || {}).forEach(function (id) {
+        present[state.dynasties[id].family] = true;
+      });
+      var added = 0;
+      d.RIVALS.forEach(function (r, i) {
+        if (present[r.family]) return;
+        createRivalHouse(state, r, i, 'dyn-rival-' + i + '-' + (state.nextId++));
+        added += 1;
+      });
+      if (added > 0 && state.day > 0) {
+        alert(state, 'regional',
+          added + ' new rival houses have risen across the ten towns. ' +
+          'The realm grows crowded — and competitive.', true);
+      }
+    }
+    /* Unique portraits for pre-expansion saves: first holder of a
+       face keeps it (player's family first), later duplicates are
+       reassigned an unused face; children gain a unique child
+       face. Runs once; new characters are unique by construction. */
+    if (!state.portraitsUniqueV1) {
+      state.portraitsUniqueV1 = true;
+      var seen = {};
+      var people = Object.keys(state.people || {}).map(function (id) {
+        return state.people[id];
+      }).sort(function (a, b) {
+        var ap = a.dynastyId === state.playerDynastyId ? 0 : 1;
+        var bp = b.dynastyId === state.playerDynastyId ? 0 : 1;
+        return ap - bp;
+      });
+      people.forEach(function (p) {
+        var key = p.portrait + '|' + (p.portraitVariant || 0);
+        if (!p.portrait || seen[key]) {
+          var face = assignPortrait(state, p.gender, d.PORTRAITS[p.gender], null);
+          p.portrait = face.portrait;
+          p.portraitVariant = face.variant;
+          key = p.portrait + '|' + p.portraitVariant;
+        }
+        seen[key] = true;
+        if (ageYears(p) < 13 && !p.childPortrait) {
+          var cf = assignPortrait(state, p.gender, d.CHILD_PORTRAITS[p.gender], null);
+          p.childPortrait = cf.portrait;
+          p.childPortraitVariant = cf.variant;
+        }
+      });
+    }
     state.version = d.VERSION;
     return state;
   }
@@ -235180,7 +235663,7 @@ var GMEngine = (function () {
     /* Immigrant house rises when rivals run thin. */
     var living = livingDynasties(state);
     var livingRivals = living.filter(function (dyn) { return !dyn.isPlayer; }).length;
-    if (livingRivals < 4 && living.length < d.PHASE3.dynastyCap &&
+    if (livingRivals < 16 && living.length < d.PHASE3.dynastyCap &&
         state.day >= state.nextRivalRiseDay) {
       spawnImmigrantRival(state);
     }
@@ -235355,6 +235838,8 @@ var GMEngine = (function () {
 
   return {
     newGame: newGame, tick: tick, tickDay: tickDay,
+    advanceMinutes: advanceMinutes, clockOf: clockOf,
+    ensureClock: ensureClock, MINUTES_PER_DAY: MINUTES_PER_DAY,
     dateOf: dateOf, priceOf: priceOf, tradePrice: tradePrice,
     buyPrice: buyPrice, storageCap: storageCap, maxWorkers: maxWorkers,
     businessesOf: businessesOf, dynastyMembers: dynastyMembers,
@@ -235475,6 +235960,15 @@ var GMSave = (function () {
       state.caravans = state.caravans || [];
       state.events = state.events || [];
       state.suitors = state.suitors || [];
+      /* Clock backfill (Dec 14, 2026): pre-clock saves keep their
+         date and start the day at 08:00. */
+      if (typeof state.minuteOfDay !== 'number' ||
+          !isFinite(state.minuteOfDay)) {
+        state.minuteOfDay = 480;
+      } else {
+        state.minuteOfDay = Math.floor(state.minuteOfDay) % 1440;
+        if (state.minuteOfDay < 0) state.minuteOfDay += 1440;
+      }
       /* Phase 3 backfill (additive; phase-1/2 saves gain
          offices/feuds/contracts/mayor/region here). Guarded: load never throws
          even if the engine segment is absent. */
@@ -235586,6 +236080,9 @@ var GMSave = (function () {
         family: dyn.family || '',
         head: head ? head.name : '',
         day: state.day,
+        minuteOfDay: (typeof state.minuteOfDay === 'number' &&
+          isFinite(state.minuteOfDay))
+          ? ((Math.floor(state.minuteOfDay) % 1440) + 1440) % 1440 : 480,
         season: date ? date.season : '',
         year: date ? date.year : null,
         dayOfSeason: date ? date.dayOfSeason : null,
@@ -235783,9 +236280,13 @@ var GuildmasterGame = (function () {
   var townId = 'millbrook';
   var sheetBizId = null;     /* business detail sheet */
   var modal = null;          /* {kind, ...} */
-  var speed = 1;             /* 0 pause, 1, 2, 3 */
+  var speed = 1;             /* 0 pause; 1/2/3 = game minutes per
+                                real second (Dec 14, 2026 pacing:
+                                1 game minute/sec, a full day =
+                                24 real minutes at speed 1) */
   var timer = null;
   var tickCount = 0;
+  var minuteAcc = 0;         /* fractional game-minute accumulator */
   var toast = null;
   var creation = { name: '', family: '', gender: 'Male', portraitIdx: 0 };
   var caravanForm = { from: 'millbrook', to: 'crownspire', good: 'grain', guards: 1, recurring: true };
@@ -235827,8 +236328,25 @@ var GuildmasterGame = (function () {
   function head() { return E.headOf(state, player()); }
   function personPortrait(p) {
     if (!p) return img('hero-m1.webp');
-    if (E.ageYears(p) < 13) return img(p.gender === 'Female' ? 'child-girl.webp' : 'child-boy.webp');
+    if (E.ageYears(p) < 13) {
+      return img(p.childPortrait ||
+        (p.gender === 'Female' ? 'child-girl.webp' : 'child-boy.webp'));
+    }
     return img(p.portrait || 'hero-m1.webp');
+  }
+  /* Derived-variant faces (pool exhausted in a very long world)
+     get a hue shift so they never look like the original. */
+  function personImg(p, cls) {
+    var variant = 0;
+    if (p) {
+      variant = E.ageYears(p) < 13
+        ? (p.childPortraitVariant || 0) : (p.portraitVariant || 0);
+    }
+    var style = variant
+      ? ' style="filter:hue-rotate(' + ((variant * 47) % 360) + 'deg) saturate(1.15)"'
+      : '';
+    return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' +
+      personPortrait(p) + '"' + style + ' alt="">';
   }
   function traitNames(p) {
     return (p.traits || []).map(function (t) { return D.TRAITS[t] ? D.TRAITS[t].name : t; }).join(' · ');
@@ -236259,19 +236777,33 @@ var GuildmasterGame = (function () {
     trade: 'Trade', letters: 'Letters', arms: 'Arms'
   };
 
-  /* ---------- clock ---------- */
+  /* ---------- clock ----------
+     1 game minute per real second at speed 1 (2 and 3 at the
+     faster speeds — proportional, as before). The interval fires
+     twice a second and accumulates fractional minutes, so the
+     engine only ever advances whole minutes and the daily tick
+     still runs exactly once per game day, at midnight. Renders
+     happen only when the displayed minute changes (once a second
+     at speed 1) — no churn. Autosave on day rollover and every
+     30 real seconds; player actions save immediately as before. */
   function startClock() {
     stopClock();
     timer = setInterval(function () {
       try {
         if (!state || speed === 0 || state.gameOver) return;
         if (modal && modal.kind === 'ceremony') return;
-        E.tick(state, speed);
+        minuteAcc += speed * 0.5;
+        var whole = Math.floor(minuteAcc);
+        var days = 0;
+        if (whole > 0) {
+          minuteAcc -= whole;
+          days = E.advanceMinutes(state, whole);
+        }
         tickCount += 1;
-        if (tickCount % 8 === 0) S.save(state);
+        if (days > 0 || tickCount % 60 === 0) S.save(state);
         checkCeremony();
         checkToasts();
-        renderTick();
+        if (whole > 0) renderTick();
       } catch (e) { /* clock must never throw */ }
     }, 500);
   }
@@ -236457,7 +236989,8 @@ var GuildmasterGame = (function () {
     var html = '';
     html += '<div class="gm-topbar">' +
       '<div class="gm-gold">🪙 ' + fmt(p.gold) + '</div>' +
-      '<div class="gm-date">' + date.season + ' ' + date.year + '<span>Day ' + date.dayOfSeason + '</span></div>' +
+      '<div class="gm-date">' + date.season + ' ' + date.year +
+        '<span>Day ' + date.dayOfSeason + ' · ' + E.clockOf(state).text + '</span></div>' +
       '<div class="gm-rank">' + esc(D.RANKS[p.rank].name) + '</div>' +
       '<div class="gm-speed">' +
         speedBtn(0, '⏸') + speedBtn(1, '▶') + speedBtn(2, '⏩') + speedBtn(3, '⏭') +
@@ -236479,8 +237012,12 @@ var GuildmasterGame = (function () {
     applyHtml(html);
   }
   function speedBtn(v, label) {
+    var desc = v === 0 ? 'Pause'
+      : 'Speed ' + v + ': ' + v + ' game minute' + (v === 1 ? '' : 's') +
+        ' per second';
     return '<button type="button" class="gm-speedbtn' + (speed === v ? ' on' : '') +
-      '" data-act="speed" data-v="' + v + '" aria-label="Speed ' + v + '">' + label + '</button>';
+      '" data-act="speed" data-v="' + v + '" aria-label="' + desc +
+      '" title="' + desc + '">' + label + '</button>';
   }
   function tabBtn(id, icon, label) {
     return '<button type="button" class="gm-tab' + (screen === id ? ' on' : '') +
@@ -236502,6 +237039,11 @@ var GuildmasterGame = (function () {
     var date = sum.season
       ? sum.season + ' ' + sum.year + ', Day ' + sum.dayOfSeason
       : 'Day ' + sum.day;
+    if (typeof sum.minuteOfDay === 'number') {
+      var hh = Math.floor(sum.minuteOfDay / 60);
+      var mm = sum.minuteOfDay % 60;
+      date += ' ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
     return 'House ' + sum.family +
       (sum.head ? ' · ' + sum.head : '') + ' · ' + date +
       ' · ' + fmt(sum.gold) + ' gold · ' + sum.rankName +
@@ -236608,7 +237150,7 @@ var GuildmasterGame = (function () {
       '<img class="gm-create-art" src="' + img('splash-art.webp') + '" alt="">' +
       '<h1 class="gm-title">Guildmaster</h1>' +
       '<p class="gm-sub">Start with nothing in Millbrook. Build businesses across ' +
-      'four towns, marry, raise heirs, and found a dynasty that outlives you.</p>';
+      'ten towns, marry, raise heirs, and found a dynasty that outlives you.</p>';
     var sums = S.summaries();
     if (sums.some(function (sum) { return !sum.empty; })) {
       html += '<div class="gm-card gm-loadcard"><h3>💾 Continue a dynasty</h3>' +
@@ -236648,7 +237190,13 @@ var GuildmasterGame = (function () {
     millbrook: { x: 22, y: 72 },
     ironhold: { x: 24, y: 26 },
     saltmere: { x: 80, y: 58 },
-    crownspire: { x: 56, y: 18 }
+    crownspire: { x: 56, y: 18 },
+    thornwall: { x: 82, y: 16 },
+    willowmere: { x: 48, y: 62 },
+    sagehaven: { x: 46, y: 38 },
+    goldreach: { x: 12, y: 48 },
+    gullhaven: { x: 84, y: 84 },
+    vinehollow: { x: 44, y: 86 }
   };
   function renderMap() {
     var p = player();
@@ -237040,7 +237588,7 @@ var GuildmasterGame = (function () {
   function personCard(person, role) {
     var spouse = person.spouseId ? state.people[person.spouseId] : null;
     return '<div class="gm-person">' +
-      '<img src="' + personPortrait(person) + '" alt="">' +
+      personImg(person) +
       '<div class="gm-personinfo"><b>' + esc(person.name) + '</b>' +
       (role ? ' <span class="gm-role">' + esc(role) + '</span>' : '') +
       '<small>Age ' + E.ageYears(person) + ' · ' + esc(D.TOWNS[person.town].name) +
@@ -237164,7 +237712,7 @@ var GuildmasterGame = (function () {
         .filter(function (s) { return s && s.alive; });
       html += suitors.map(function (s) {
         var targets = singles.filter(function (person) { return person.gender !== s.gender; });
-        return '<div class="gm-person"><img src="' + personPortrait(s) + '" alt="">' +
+        return '<div class="gm-person">' + personImg(s) +
           '<div class="gm-personinfo"><b>' + esc(s.name) + '</b>' +
           '<small>Age ' + E.ageYears(s) + ' · ' + esc(D.TOWNS[s.town].name) +
           (s.dowry ? ' · dowry ' + fmt(s.dowry) + ' 🪙' : '') + '</small>' +
@@ -237202,8 +237750,7 @@ var GuildmasterGame = (function () {
       if (!person) return;
       var isChosen = pending.chosenId === personId;
       var isHead = p.headId === personId;
-      html += '<div class="gm-person"><img src="' +
-        personPortrait(person) + '" alt="">' +
+      html += '<div class="gm-person">' + personImg(person) +
         '<div class="gm-personinfo"><b>' + esc(person.name) + '</b>' +
         (isHead ? ' <span class="gm-role">Head of house (interim)</span>'
           : '') +
@@ -237314,20 +237861,31 @@ var GuildmasterGame = (function () {
         '</b> — ' + esc(m.text) + '</p>';
     }).join('') + '</div>';
 
-    html += '<div class="gm-card"><h3>Rival houses</h3>' +
-      Object.keys(state.dynasties).map(function (id) { return state.dynasties[id]; })
-        .filter(function (dyn) { return !dyn.isPlayer; })
-        .map(function (dyn) {
+    var rivalList = Object.keys(state.dynasties)
+      .map(function (id) { return state.dynasties[id]; })
+      .filter(function (dyn) { return !dyn.isPlayer; })
+      .sort(function (a, b) {
+        if (!!a.extinct !== !!b.extinct) return a.extinct ? 1 : -1;
+        return E.netWorth(state, b) - E.netWorth(state, a);
+      });
+    html += '<div class="gm-card"><h3>Rival houses (' +
+      rivalList.filter(function (d) { return !d.extinct; }).length +
+      ')</h3>' +
+      rivalList.map(function (dyn) {
           var rHead = E.headOf(state, dyn);
           return '<div class="gm-person">' +
-            (rHead ? '<img src="' + personPortrait(rHead) + '" alt="">' : '') +
-            '<div class="gm-personinfo"><b>House ' + esc(dyn.family) + '</b>' +
+            (rHead ? personImg(rHead) : '') +
+            '<div class="gm-personinfo"><b><span class="gm-crest" style="background:' +
+            esc(dyn.color || '#6b4a1f') + '">' + esc(dyn.crest || '🏠') +
+            '</span> House ' + esc(dyn.family) + '</b>' +
             '<small>' + esc(D.TOWNS[dyn.homeTown].name) + ' · ' + esc(D.RANKS[dyn.rank].name) +
+            (dyn.archetype ? ' · ' + esc(dyn.archetype) : '') +
             ' · ' + E.businessesOf(state, dyn.id).length + ' businesses · worth ' +
             fmt(E.netWorth(state, dyn)) + ' gold' +
             (dyn.extinct ? ' · EXTINCT' : '') + '</small></div></div>';
         }).join('') +
-      '<p class="gm-note">Rivals trade under the same prices and costs as you. No rigged dice.</p></div>';
+      '<p class="gm-note">Thirty rival houses across ten towns, ranked by net worth. ' +
+      'They trade under the same prices and costs as you. No rigged dice.</p></div>';
 
     html += '<div class="gm-card"><h3>Chronicle</h3>' +
       state.log.slice(-14).reverse().map(function (entry) {
@@ -237337,6 +237895,11 @@ var GuildmasterGame = (function () {
       }).join('') + '</div>';
 
     html += '<div class="gm-card"><h3>How to play</h3>' +
+      '<p class="gm-note">Time flows at 1 game minute per real second ' +
+      '(a full day takes 24 real minutes; ⏩ and ⏭ run two and three ' +
+      'times as fast, ⏸ pauses). Businesses settle their accounts at ' +
+      'midnight — production, wages, caravan arrivals and elections ' +
+      'all land with the new day.</p>' +
       '<p class="gm-note">Buy businesses where their inputs are cheap and outputs dear. ' +
       'Workers craft daily; shops restock and sell on their own. Standing orders ' +
       '(2nd business or Citizen) let you set buy/sell price limits once and forget them. ' +
@@ -237366,6 +237929,12 @@ var GuildmasterGame = (function () {
       'house dies with several heirs, choose wisely — the passed-over ' +
       'may found a cadet branch of their own. New trades await too: ' +
       'breweries, fisheries, mines, scriptoriums and jewelers.</p>' +
+      '<p class="gm-note">Twenty-seven trades in all: ranches and ' +
+      'weavers, vineyards and wineries, quarries feeding glassworks ' +
+      'and potteries, hunting lodges, tanneries and leatherworkers, ' +
+      'lumberyards, herb gardens, perfumeries and stables breeding ' +
+      'horses for the capital. Each town offers the trades that fit ' +
+      'it — check the Businesses for sale list in every town.</p>' +
       '<button type="button" class="gm-bigbtn" data-act="saves-open">💾 Saves — save, load or delete</button>' +
       '<p class="gm-note">Autosave plus five manual slots. The 💾 button ' +
       'in the top bar opens the same sheet from anywhere.</p>' +
@@ -238077,13 +238646,13 @@ var GuildmasterGame = (function () {
       if (c.kind === 'marriage') {
         var spouse = state.people[c.personId];
         title = '💍 Wedding bells';
-        body = (spouse ? '<img class="gm-ceremony-img" src="' + personPortrait(spouse) + '" alt="">' : '') +
+        body = (spouse ? personImg(spouse, 'gm-ceremony-img') : '') +
           '<p>' + esc(spouse ? spouse.name : 'Your spouse') +
           ' joins House ' + esc(player().family) + '. May your line flourish.</p>';
       } else if (c.kind === 'succession') {
         var heir = state.people[c.personId];
         title = '👑 A new head of house';
-        body = (heir ? '<img class="gm-ceremony-img" src="' + personPortrait(heir) + '" alt="">' : '') +
+        body = (heir ? personImg(heir, 'gm-ceremony-img') : '') +
           '<p>' + esc(heir ? heir.name : 'Your heir') +
           ' now leads House ' + esc(player().family) +
           ', inheriting all businesses, wealth and rank.</p>';
@@ -238092,8 +238661,7 @@ var GuildmasterGame = (function () {
         var winner = (c.personId && state.people[c.personId]) ||
           (held && held.person) || null;
         title = '🏛️ Elected!';
-        body = (winner ? '<img class="gm-ceremony-img" src="' +
-            personPortrait(winner) + '" alt="">' : '') +
+        body = (winner ? personImg(winner, 'gm-ceremony-img') : '') +
           '<p><b>' + esc(winner ? winner.name : 'Your house') + '</b> is now ' +
           esc(officeTitle(c.town, c.officeId)) +
           (c.town && D.TOWNS[c.town]
@@ -238102,8 +238670,7 @@ var GuildmasterGame = (function () {
       } else if (c.kind === 'mayor') {
         var mayor = (c.personId && state.people[c.personId]) || mayorPerson();
         title = '👑 Mayor of Crownspire!';
-        body = (mayor ? '<img class="gm-ceremony-img" src="' +
-            personPortrait(mayor) + '" alt="">' : '') +
+        body = (mayor ? personImg(mayor, 'gm-ceremony-img') : '') +
           '<p><b>' + esc(mayor ? mayor.name : 'Your house') +
           '</b> has won the mayoralty of Crownspire — a four-year term ' +
           'with a salary, a regional levy, and the power to set regional ' +
@@ -238363,7 +238930,7 @@ var GuildmasterGame = (function () {
     if (!state) return;
 
     if (act === 'tab') { screen = v; sheetBizId = null; render(); return; }
-    if (act === 'speed') { speed = parseInt(v, 10) || 0; render(); return; }
+    if (act === 'speed') { speed = parseInt(v, 10) || 0; minuteAcc = 0; render(); return; }
     if (act === 'goto-town') { townId = v; screen = 'town'; render(); return; }
     if (act === 'alerts') {
       modal = { kind: 'alerts' };
@@ -239005,7 +239572,7 @@ var GuildmasterGame = (function () {
     reloadSave: reloadSave,
     toMenu: toMenu,
     _state: function () { return state; },
-    _setSpeed: function (v) { speed = v; render(); }
+    _setSpeed: function (v) { speed = v; minuteAcc = 0; render(); }
   };
 })();
 
