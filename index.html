@@ -243309,6 +243309,91 @@ var MythGame = (function () {
   }
 
   // ---------- canvas render ----------
+  // Real character sprites (full-body art), not discs. Sprites preload
+  // at init; portrait-disc fallback only while an image is in flight.
+  var sprites = {};   // id -> Image (humans + skinwalker)
+  var envImgs = {};   // tree/cabin/tent/bush/rock/fire/crate -> Image
+  var tintCache = {}; // id+color -> tinted canvas (hurt/dead flashes)
+  function loadSprites() {
+    if (!D) return;
+    D.CHARACTERS.forEach(function (c) {
+      var img = new Image(); img.src = D.ASSET + 'sprite-' + c.id + '.webp';
+      sprites[c.id] = img;
+    });
+    var sw = new Image(); sw.src = D.ASSET + 'sprite-skinwalker.webp';
+    sprites.skinwalker = sw;
+    ['tree', 'cabin', 'tent', 'bush', 'rock', 'fire', 'crate'].forEach(function (k) {
+      var img = new Image(); img.src = D.ASSET + 'env-' + k + '.webp';
+      envImgs[k] = img;
+    });
+  }
+  function imgReady(img) { return img && img.complete && img.naturalWidth > 0; }
+  function tinted(id, img, color) {
+    var key = id + color;
+    if (tintCache[key]) return tintCache[key];
+    if (!imgReady(img)) return null;
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    tintCache[key] = c;
+    return c;
+  }
+  function hashId(id) {
+    var n = 0;
+    for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 997;
+    return n / 997;
+  }
+  // Draw a full-body sprite anchored at feet (sx, feetY), height h px.
+  // flip: -1 faces left. lean: radians. Returns drawn width.
+  function drawSprite(ctx, img, sx, feetY, h, flip, lean, alpha) {
+    var w = h * img.naturalWidth / img.naturalHeight;
+    ctx.save();
+    ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    ctx.translate(sx, feetY);
+    if (lean) ctx.rotate(lean);
+    ctx.scale(flip, 1);
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore();
+    return w;
+  }
+  // Weapon silhouette in hand, rotated to facing. (hx,hy) = hand point.
+  function drawWeapon(ctx, kind, hx, hy, face, sc, swing) {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(face + (swing || 0));
+    ctx.lineCap = 'round';
+    if (kind === 'axe') {
+      ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 4.5 * sc;
+      ctx.beginPath(); ctx.moveTo(-6 * sc, 0); ctx.lineTo(26 * sc, 0); ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(18 * sc, -3 * sc); ctx.lineTo(30 * sc, -11 * sc);
+      ctx.lineTo(33 * sc, 2 * sc); ctx.lineTo(20 * sc, 5 * sc);
+      ctx.closePath(); ctx.fill();
+    } else if (kind === 'pistol') {
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(0, -3 * sc, 20 * sc, 6 * sc);
+      ctx.fillRect(2 * sc, 2 * sc, 6 * sc, 10 * sc);
+      ctx.fillStyle = '#475569'; ctx.fillRect(16 * sc, -2 * sc, 5 * sc, 4 * sc);
+    } else if (kind === 'flare') {
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(0, -4 * sc, 18 * sc, 8 * sc);
+      ctx.fillRect(2 * sc, 3 * sc, 6 * sc, 9 * sc);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(15 * sc, -3 * sc, 5 * sc, 6 * sc);
+    } else { // shotgun / rifle: long gun
+      var len = kind === 'rifle' ? 46 : 40;
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(6 * sc, -2.5 * sc, len * sc, 5 * sc);
+      ctx.fillStyle = '#7c4a21';
+      ctx.fillRect(-12 * sc, -2 * sc, 20 * sc, 7 * sc);
+      ctx.fillRect(12 * sc, 2 * sc, 14 * sc, 5 * sc);
+      if (kind === 'rifle') { ctx.fillStyle = '#111827'; ctx.fillRect(16 * sc, -7 * sc, 12 * sc, 4 * sc); }
+    }
+    ctx.restore();
+  }
   function viewSize() {
     var c = els.canvas;
     return { w: c.width, h: c.height, scale: Math.max(0.92, Math.min(1.45, c.width / 400)) };
@@ -243335,17 +243420,27 @@ var MythGame = (function () {
     var shy = cam.shake ? (Math.random() - 0.5) * cam.shake : 0;
     function X(wx) { return W / 2 + (wx - cam.x) * sc + shx; }
     function Y(wy) { return H / 2 + (wy - cam.y) * sc + shy; }
-    // ground
+    var now = performance.now();
+    // ground: forest floor with grass tufts and dirt patches
     var dawnFrac = Math.min(1, state.time / state.dawn);
     ctx.fillStyle = dawnFrac > 0.85 ? '#3d5a48' : '#2c4a3a';
     ctx.fillRect(0, 0, W, H);
-    // ground texture dots (deterministic-ish)
-    ctx.fillStyle = 'rgba(84,140,92,0.32)';
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < 130; i++) {
       var gx = ((i * 173) % 1600), gy = ((i * 311) % 1600);
-      var sx = X(gx), sy = Y(gy);
-      if (sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20) {
-        ctx.beginPath(); ctx.arc(sx, sy, 13 * sc, 0, 7); ctx.fill();
+      var gsx = X(gx), gsy = Y(gy);
+      if (gsx < -30 || gsx > W + 30 || gsy < -30 || gsy > H + 30) continue;
+      if (i % 5 === 0) {
+        ctx.fillStyle = 'rgba(90,70,45,0.20)';
+        ctx.beginPath(); ctx.ellipse(gsx, gsy, 26 * sc, 12 * sc, i, 0, 7); ctx.fill();
+      }
+      ctx.strokeStyle = i % 3 ? 'rgba(96,160,105,0.55)' : 'rgba(70,130,85,0.55)';
+      ctx.lineWidth = 1.6;
+      for (var bld = -1; bld <= 1; bld++) {
+        ctx.beginPath();
+        ctx.moveTo(gsx + bld * 4 * sc, gsy);
+        ctx.quadraticCurveTo(gsx + bld * 6 * sc, gsy - 7 * sc,
+                             gsx + bld * 9 * sc, gsy - 13 * sc);
+        ctx.stroke();
       }
     }
     // campfire light pool
@@ -243357,84 +243452,42 @@ var MythGame = (function () {
     fg.addColorStop(1, 'rgba(234,88,12,0)');
     ctx.fillStyle = fg;
     ctx.beginPath(); ctx.arc(X(state.fire.x), Y(state.fire.y), fireR * 1.5, 0, 7); ctx.fill();
-    // bushes
-    state.bushes.forEach(function (b) {
-      ctx.fillStyle = 'rgba(46,125,70,0.95)';
-      ctx.beginPath(); ctx.arc(X(b.x), Y(b.y), b.r * sc, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(74,160,94,0.85)';
-      ctx.beginPath(); ctx.arc(X(b.x) - 8 * sc, Y(b.y) - 6 * sc, b.r * 0.62 * sc, 0, 7); ctx.fill();
-    });
-    // loot
+    // loot crates
     state.loot.forEach(function (l) {
       if (l.taken) return;
       var sx = X(l.x), sy = Y(l.y);
-      if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) return;
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(sx - 13 * sc, sy - 10 * sc, 26 * sc, 20 * sc);
-      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.4;
-      ctx.strokeRect(sx - 13 * sc, sy - 10 * sc, 26 * sc, 20 * sc);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold ' + Math.max(14, 17 * sc) + 'px sans-serif';
+      if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return;
+      var bob = Math.sin(now / 500 + l.x) * 1.5 * sc;
+      if (imgReady(envImgs.crate)) {
+        var cw = 46 * sc, ch = cw * envImgs.crate.naturalHeight / envImgs.crate.naturalWidth;
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath(); ctx.ellipse(sx, sy + 12 * sc, 20 * sc, 6 * sc, 0, 0, 7); ctx.fill();
+        ctx.drawImage(envImgs.crate, sx - cw / 2, sy + 12 * sc - ch + bob, cw, ch);
+      } else {
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(sx - 13 * sc, sy - 10 * sc, 26 * sc, 20 * sc);
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.4;
+        ctx.strokeRect(sx - 13 * sc, sy - 10 * sc, 26 * sc, 20 * sc);
+      }
+      ctx.font = 'bold ' + Math.max(13, 16 * sc) + 'px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(l.item.kind === 'weapon' ? '🔫' : l.item.kind === 'silver' ? '🥈' :
-                   l.item.kind === 'medkit' ? '✚' : '•', sx, sy + 6 * sc);
+                   l.item.kind === 'medkit' ? '✚' : '•', sx, sy - 16 * sc + bob);
     });
-    // traps
-    state.traps.forEach(function (t) {
-      var sx = X(t.x), sy = Y(t.y);
-      if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return;
-      ctx.globalAlpha = t.armed || t.kind === 'barricade' ? 1 : 0.35;
-      ctx.font = Math.max(20, 28 * sc) + 'px sans-serif';
-      ctx.textAlign = 'center';
-      var icon = { bear: '🪤', snare: '🪢', alarm: '🔔', spikes: '⚔', barricade: '🧱' }[t.kind] || '•';
-      if (t.kind === 'barricade') {
-        ctx.fillStyle = '#7c4a21';
-        ctx.fillRect(sx - 30 * sc, sy - 10 * sc, 60 * sc, 20 * sc);
-        ctx.strokeStyle = '#a16207'; ctx.strokeRect(sx - 30 * sc, sy - 10 * sc, 60 * sc, 20 * sc);
-      }
-      ctx.fillText(icon, sx, sy + 7 * sc);
-      ctx.globalAlpha = 1;
-    });
-    // obstacles
-    state.obstacles.forEach(function (o) {
-      var sx = X(o.x), sy = Y(o.y);
-      if (sx < -140 || sx > W + 140 || sy < -140 || sy > H + 140) return;
-      if (o.kind === 'cabin') {
-        ctx.fillStyle = '#6b4a2f';
-        ctx.fillRect(sx - o.w / 2 * sc, sy - o.h / 2 * sc, o.w * sc, o.h * sc);
-        ctx.fillStyle = '#8a5a33';
-        ctx.beginPath();
-        ctx.moveTo(sx - o.w / 2 * sc - 8, sy - o.h / 2 * sc);
-        ctx.lineTo(sx, sy - o.h / 2 * sc - 30 * sc);
-        ctx.lineTo(sx + o.w / 2 * sc + 8, sy - o.h / 2 * sc);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(251,191,36,0.85)';
-        ctx.fillRect(sx - 16 * sc, sy - 8 * sc, 13 * sc, 13 * sc);
-        ctx.fillRect(sx + 8 * sc, sy - 8 * sc, 13 * sc, 13 * sc);
-      } else if (o.kind === 'tent') {
-        ctx.fillStyle = '#4d7c0f';
-        ctx.beginPath();
-        ctx.moveTo(sx, sy - o.h / 2 * sc);
-        ctx.lineTo(sx + o.w / 2 * sc, sy + o.h / 2 * sc);
-        ctx.lineTo(sx - o.w / 2 * sc, sy + o.h / 2 * sc);
-        ctx.closePath(); ctx.fill();
-      } else if (o.kind === 'tree') {
-        ctx.fillStyle = '#2f6b45';
-        ctx.beginPath(); ctx.arc(sx, sy, o.r * 1.7 * sc, 0, 7); ctx.fill();
-        ctx.fillStyle = '#3f9d63';
-        ctx.beginPath(); ctx.arc(sx, sy - 6 * sc, o.r * 1.25 * sc, 0, 7); ctx.fill();
-        ctx.fillStyle = '#3f2d1d';
-        ctx.fillRect(sx - 3 * sc, sy, 6 * sc, 14 * sc);
-      } else {
-        ctx.fillStyle = '#64748b';
-        ctx.beginPath(); ctx.arc(sx, sy, o.r * sc, 0, 7); ctx.fill();
-      }
-    });
+    // traps: drawn devices, not emoji
+    state.traps.forEach(function (t) { drawTrap(ctx, t, X, Y, sc, W, H); });
     // campfire
     var fx0 = X(state.fire.x), fy0 = Y(state.fire.y);
-    ctx.font = Math.max(22, 34 * sc) + 'px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(state.fire.fuel > 4 ? '🔥' : '🪵', fx0, fy0 + 10 * sc);
+    if (imgReady(envImgs.fire) && state.fire.fuel > 4) {
+      var flick = 1 + Math.sin(now / 130) * 0.05 + Math.sin(now / 47) * 0.03;
+      var fw = 92 * sc * flick;
+      var fh = fw * envImgs.fire.naturalHeight / envImgs.fire.naturalWidth;
+      ctx.drawImage(envImgs.fire, fx0 - fw / 2, fy0 + 20 * sc - fh, fw, fh);
+    } else {
+      ctx.font = Math.max(22, 34 * sc) + 'px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.fire.fuel > 4 ? '🔥' : '🪵', fx0, fy0 + 10 * sc);
+    }
     // objective marker
     if (state.objective) {
       var ox = X(state.objective.tx), oy = Y(state.objective.ty);
@@ -243442,23 +243495,48 @@ var MythGame = (function () {
       oy = Math.max(70, Math.min(H - 90, oy));
       ctx.fillStyle = '#fbbf24';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('🎯', ox, oy + Math.sin(performance.now() / 240) * 4);
+      ctx.fillText('🎯', ox, oy + Math.sin(now / 240) * 4);
     }
     fx.forEach(function (f) {
       if (f.kind === 'ping') {
         ctx.strokeStyle = 'rgba(251,191,36,0.9)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), 20 * sc + Math.sin(performance.now() / 200) * 5, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), 20 * sc + Math.sin(now / 200) * 5, 0, 7); ctx.stroke();
       }
     });
-    // skin walker (only if player could see it, or revealed)
+    // depth-sorted: obstacles, walker, humans by ground Y
     var sw = state.sw;
     var pAlive = p && !p.dead;
     var swVisible = sw.hp > 0 && (!pAlive || sw.revealT > 0 ||
       E.humanSees(state, p, sw.x, sw.y) ||
       Math.hypot(p.x - sw.x, p.y - sw.y) < 120);
-    if (swVisible) drawWalker(ctx, X, Y, sc);
-    // humans
-    state.humans.forEach(function (h) { drawHuman(ctx, h, X, Y, sc); });
+    var drawList = [];
+    state.obstacles.forEach(function (o) {
+      drawList.push({ y: o.y + (o.kind === 'cabin' ? o.h / 2 : o.kind === 'tent' ? o.h / 2 : 10),
+                      fn: function () { drawObstacle(ctx, o, X, Y, sc, W, H); } });
+    });
+    if (swVisible) drawList.push({ y: sw.y, fn: function () { drawWalker(ctx, X, Y, sc); } });
+    state.humans.forEach(function (h) {
+      drawList.push({ y: h.y, fn: function () { drawHuman(ctx, h, X, Y, sc); } });
+    });
+    drawList.sort(function (a, b) { return a.y - b.y; });
+    drawList.forEach(function (d) { d.fn(); });
+    // bushes overlay (hiding cover reads as foliage in front)
+    state.bushes.forEach(function (b) {
+      var sx = X(b.x), sy = Y(b.y);
+      if (sx < -160 || sx > W + 160 || sy < -160 || sy > H + 160) return;
+      if (imgReady(envImgs.bush)) {
+        var bw = b.r * 2.5 * sc;
+        var bh = bw * envImgs.bush.naturalHeight / envImgs.bush.naturalWidth;
+        ctx.globalAlpha = 0.94;
+        ctx.drawImage(envImgs.bush, sx - bw / 2, sy + b.r * 0.55 * sc - bh, bw, bh);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = 'rgba(46,125,70,0.95)';
+        ctx.beginPath(); ctx.arc(sx, sy, b.r * sc, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(74,160,94,0.85)';
+        ctx.beginPath(); ctx.arc(sx - 8 * sc, sy - 6 * sc, b.r * 0.62 * sc, 0, 7); ctx.fill();
+      }
+    });
     // fx
     fx = fx.filter(function (f) { f.t -= 0.016; return f.t > 0; });
     fx.forEach(function (f) {
@@ -243491,91 +243569,314 @@ var MythGame = (function () {
       }
     }
   }
-  function drawHuman(ctx, h, X, Y, sc) {
-    var sx = X(h.x), sy = Y(h.y);
-    if (sx < -70 || sx > els.canvas.width + 70 || sy < -70 || sy > els.canvas.height + 70) return;
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath(); ctx.ellipse(sx, sy + 16 * sc, 17 * sc, 7 * sc, 0, 0, 7); ctx.fill();
-    var img = portraits[h.id];
-    var r = (h.crouch ? 22 : 27) * sc;
+  function drawObstacle(ctx, o, X, Y, sc, W, H) {
+    var sx = X(o.x), sy = Y(o.y);
+    if (sx < -220 || sx > W + 220 || sy < -260 || sy > H + 220) return;
+    var img = envImgs[o.kind];
+    if (imgReady(img)) {
+      var w, baseY;
+      if (o.kind === 'cabin') { w = o.w * 1.55 * sc; baseY = sy + o.h * 0.62 * sc; }
+      else if (o.kind === 'tent') { w = o.w * 1.7 * sc; baseY = sy + o.h * 0.62 * sc; }
+      else if (o.kind === 'tree') { w = o.r * 3.7 * sc; baseY = sy + 16 * sc; }
+      else { w = o.r * 3.4 * sc; baseY = sy + o.r * 0.8 * sc; }
+      var h = w * img.naturalHeight / img.naturalWidth;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(sx, baseY - 2, w * 0.36, Math.max(5, w * 0.07), 0, 0, 7); ctx.fill();
+      ctx.drawImage(img, sx - w / 2, baseY - h, w, h);
+      return;
+    }
+    // fallback shapes while art loads
+    if (o.kind === 'cabin') {
+      ctx.fillStyle = '#6b4a2f';
+      ctx.fillRect(sx - o.w / 2 * sc, sy - o.h / 2 * sc, o.w * sc, o.h * sc);
+      ctx.fillStyle = '#8a5a33';
+      ctx.beginPath();
+      ctx.moveTo(sx - o.w / 2 * sc - 8, sy - o.h / 2 * sc);
+      ctx.lineTo(sx, sy - o.h / 2 * sc - 30 * sc);
+      ctx.lineTo(sx + o.w / 2 * sc + 8, sy - o.h / 2 * sc);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(251,191,36,0.85)';
+      ctx.fillRect(sx - 16 * sc, sy - 8 * sc, 13 * sc, 13 * sc);
+      ctx.fillRect(sx + 8 * sc, sy - 8 * sc, 13 * sc, 13 * sc);
+    } else if (o.kind === 'tent') {
+      ctx.fillStyle = '#4d7c0f';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - o.h / 2 * sc);
+      ctx.lineTo(sx + o.w / 2 * sc, sy + o.h / 2 * sc);
+      ctx.lineTo(sx - o.w / 2 * sc, sy + o.h / 2 * sc);
+      ctx.closePath(); ctx.fill();
+    } else if (o.kind === 'tree') {
+      ctx.fillStyle = '#3f2d1d';
+      ctx.fillRect(sx - 4 * sc, sy - 10 * sc, 8 * sc, 26 * sc);
+      ctx.fillStyle = '#2f6b45';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - o.r * 4.4 * sc);
+      ctx.lineTo(sx + o.r * 1.8 * sc, sy - 6 * sc);
+      ctx.lineTo(sx - o.r * 1.8 * sc, sy - 6 * sc);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(sx - o.r * sc, sy + o.r * 0.6 * sc);
+      ctx.lineTo(sx - o.r * 0.4 * sc, sy - o.r * 0.8 * sc);
+      ctx.lineTo(sx + o.r * 0.5 * sc, sy - o.r * sc);
+      ctx.lineTo(sx + o.r * sc, sy + o.r * 0.6 * sc);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  function drawTrap(ctx, t, X, Y, sc, W, H) {
+    var sx = X(t.x), sy = Y(t.y);
+    if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) return;
     ctx.save();
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.clip();
-    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, sx - r, sy - r, r * 2, r * 2);
-    else { ctx.fillStyle = h.color; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); }
+    ctx.globalAlpha = t.armed || t.kind === 'barricade' ? 1 : 0.35;
+    ctx.translate(sx, sy);
+    ctx.scale(sc, sc);
+    if (t.kind === 'bear') {
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0.25, Math.PI - 0.25); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 17, Math.PI + 0.25, -0.25); ctx.stroke();
+      ctx.fillStyle = '#d1d5db';
+      for (var i = 0; i < 7; i++) {
+        var a = 0.4 + i * (Math.PI - 0.8) / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 17, -Math.sin(a) * 17);
+        ctx.lineTo(Math.cos(a) * 11, -Math.sin(a) * 11);
+        ctx.lineTo(Math.cos(a + 0.12) * 17, -Math.sin(a + 0.12) * 17);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 17, Math.sin(a) * 17);
+        ctx.lineTo(Math.cos(a) * 11, Math.sin(a) * 11);
+        ctx.lineTo(Math.cos(a + 0.12) * 17, Math.sin(a + 0.12) * 17);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#6b7280';
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.fill();
+    } else if (t.kind === 'snare') {
+      ctx.strokeStyle = '#d6b25e'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.ellipse(0, 2, 19, 11, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, -4); ctx.quadraticCurveTo(30, -22, 24, -38); ctx.stroke();
+      ctx.fillStyle = '#8a5a33'; ctx.fillRect(20, -42, 7, 14);
+    } else if (t.kind === 'alarm') {
+      ctx.strokeStyle = 'rgba(226,232,240,0.8)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-30, 6); ctx.lineTo(30, -8); ctx.stroke();
+      ctx.fillStyle = '#8a5a33';
+      ctx.fillRect(-33, -6, 5, 18); ctx.fillRect(28, -20, 5, 18);
+      ctx.fillStyle = '#fbbf24';
+      [-14, 2, 16].forEach(function (bx) {
+        var by = 6 + (bx + 30) * (-14 / 60);
+        ctx.beginPath(); ctx.arc(bx, by + 6, 5.5, 0, 7); ctx.fill();
+        ctx.fillRect(bx - 1.5, by - 2, 3, 4);
+      });
+    } else if (t.kind === 'spikes') {
+      ctx.fillStyle = 'rgba(60,45,30,0.9)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 26, 13, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c9a86a';
+      for (var s2 = -2; s2 <= 2; s2++) {
+        ctx.beginPath();
+        ctx.moveTo(s2 * 10 - 4, 8); ctx.lineTo(s2 * 10, -16 - Math.abs(s2) * -2);
+        ctx.lineTo(s2 * 10 + 4, 8); ctx.closePath(); ctx.fill();
+      }
+    } else if (t.kind === 'barricade') {
+      ctx.fillStyle = '#7c4a21';
+      ctx.fillRect(-32, -16, 64, 11);
+      ctx.fillRect(-32, -2, 64, 11);
+      ctx.fillStyle = '#96622e';
+      ctx.fillRect(-32, -16, 64, 3); ctx.fillRect(-32, -2, 64, 3);
+      ctx.fillStyle = '#5b3a1a';
+      ctx.fillRect(-26, -22, 7, 34); ctx.fillRect(19, -22, 7, 34);
+      ctx.strokeStyle = '#a16207'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-32, 12); ctx.lineTo(32, -18); ctx.stroke();
+    }
     ctx.restore();
-    ctx.strokeStyle = h.isPlayer ? '#fbbf24' : h.down ? '#ef4444' : h.color;
-    ctx.lineWidth = h.isPlayer ? 3 : 2;
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke();
-    // facing tick + weapon
-    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(sx + Math.cos(h.face) * r * 0.7, sy + Math.sin(h.face) * r * 0.7);
-    ctx.lineTo(sx + Math.cos(h.face) * (r + 13 * sc), sy + Math.sin(h.face) * (r + 13 * sc));
-    ctx.stroke();
+  }
+  function drawHuman(ctx, h, X, Y, sc) {
+    drawFigure(ctx, h, X, Y, sc, false);
+  }
+  // Shared figure renderer: real human sprite, or the mimic wearing one.
+  function drawFigure(ctx, h, X, Y, sc, isMimic) {
+    var sx = X(h.x), sy = Y(h.y);
+    if (sx < -110 || sx > els.canvas.width + 110 || sy < -190 || sy > els.canvas.height + 90) return;
+    var now = performance.now();
+    var speed = Math.hypot(h.vx || 0, h.vy || 0);
+    var moving = speed > 12 && !h.down && !h.dead;
+    var phase = now / 95 + hashId(h.id) * 20;
+    var bob = moving ? Math.abs(Math.sin(phase)) * 5 * sc : Math.sin(now / 700 + hashId(h.id) * 9) * 1.2 * sc;
+    var lean = moving ? Math.sin(phase) * 0.055 : (isMimic ? Math.sin(now / 1600) * 0.035 : 0);
+    var flip = Math.cos(h.face) < -0.08 ? -1 : 1;
+    var HGT = (h.crouch && !h.down ? 78 : 104) * sc * (isMimic ? 1.07 : 1);
+    var feetY = sy + 20 * sc;
+    // ground shadow + player ring
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(sx, feetY, 24 * sc, 8 * sc, 0, 0, 7); ctx.fill();
+    if (h.isPlayer && !h.dead) {
+      ctx.strokeStyle = 'rgba(251,191,36,0.95)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(sx, feetY, 30 * sc, 11 * sc, 0, 0, 7); ctx.stroke();
+    }
+    var img = sprites[h.id];
+    var headY = feetY - HGT;
+    if (imgReady(img)) {
+      if (h.down || h.dead) {
+        // fallen body lying on the ground
+        ctx.save();
+        ctx.translate(sx, feetY - 6 * sc);
+        ctx.rotate(flip * 1.45);
+        ctx.globalAlpha = h.dead ? 0.55 : 0.95;
+        var fw = HGT * img.naturalWidth / img.naturalHeight;
+        ctx.drawImage(img, -fw / 2, -HGT, fw, HGT);
+        ctx.restore();
+        headY = feetY - 34 * sc;
+      } else {
+        if (h.inBush && h.crouch) ctx.globalAlpha = 0.75;
+        drawSprite(ctx, img, sx, feetY - bob, HGT, flip, lean * flip);
+        ctx.globalAlpha = 1;
+        if (h.hurtT > 0) {
+          var red = tinted(h.id, img, 'rgba(220,38,38,0.85)');
+          if (red) drawSprite(ctx, red, sx, feetY - bob, HGT, flip, lean * flip, 0.55);
+        }
+        // weapon in hand (mimic carries none: wrong-gear tell)
+        if (!isMimic && h.weapon) {
+          var wcd = D.WEAPONS[h.weapon] ? D.WEAPONS[h.weapon].cd : 0.5;
+          var swing = h.weapon === 'axe' && h.cd > wcd - 0.22
+            ? -1.1 + (wcd - h.cd) / 0.22 * 1.7 : 0;
+          var hx = sx + Math.cos(h.face) * 14 * sc;
+          var hy = feetY - HGT * 0.44 - bob + Math.sin(h.face) * 10 * sc;
+          drawWeapon(ctx, h.weapon, hx, hy, h.face, sc, swing * flip);
+        }
+        // flashlight glow at hand
+        if (h.light && h.battery > 0) {
+          var lx = sx + Math.cos(h.face) * 20 * sc;
+          var ly = feetY - HGT * 0.55 - bob + Math.sin(h.face) * 10 * sc;
+          var lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 16 * sc);
+          lg.addColorStop(0, 'rgba(254,243,199,0.55)');
+          lg.addColorStop(1, 'rgba(254,243,199,0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(lx, ly, 16 * sc, 0, 7); ctx.fill();
+        }
+      }
+    } else {
+      // loading fallback: portrait disc (brief, until sprite arrives)
+      var pimg = portraits[h.id];
+      var r = 27 * sc;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.clip();
+      if (imgReady(pimg)) ctx.drawImage(pimg, sx - r, sy - r, r * 2, r * 2);
+      else { ctx.fillStyle = h.color; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); }
+      ctx.restore();
+      headY = sy - r;
+    }
+    // name + HP above head
     ctx.font = 'bold ' + Math.max(14, 16 * sc) + 'px sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
     var label = h.dead ? '☠ ' + h.name : h.name + (h.isPlayer ? ' (you)' : '');
-    ctx.strokeText(label, sx, sy - r - 18 * sc);
+    ctx.strokeText(label, sx, headY - 14 * sc);
     ctx.fillStyle = h.dead ? '#94a3b8' : '#ffffff';
-    ctx.fillText(label, sx, sy - r - 18 * sc);
+    ctx.fillText(label, sx, headY - 14 * sc);
     if (!h.dead) {
       ctx.fillStyle = 'rgba(15,23,42,0.85)';
-      ctx.fillRect(sx - 28 * sc, sy - r - 14 * sc, 56 * sc, 7);
+      ctx.fillRect(sx - 28 * sc, headY - 10 * sc, 56 * sc, 7);
       ctx.fillStyle = h.down ? '#ef4444' : '#22c55e';
-      ctx.fillRect(sx - 28 * sc, sy - r - 14 * sc,
+      ctx.fillRect(sx - 28 * sc, headY - 10 * sc,
         56 * sc * (h.down ? Math.max(0, h.bleed / 34) : Math.max(0, h.hp / 100)), 7);
-      if (h.down && h.reviveT > 0) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(sx - 28 * sc, sy + r + 6, 56 * sc * Math.min(1, h.reviveT / 5), 7);
+      if (h.down) {
+        var pulse = 1 + Math.sin(now / 220) * 0.18;
+        ctx.font = 'bold ' + Math.round(20 * pulse) + 'px sans-serif';
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('✚', sx + 36 * sc, headY - 2);
+        if (h.reviveT > 0) {
+          ctx.fillStyle = 'rgba(15,23,42,0.85)';
+          ctx.fillRect(sx - 28 * sc, feetY + 8, 56 * sc, 7);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(sx - 28 * sc, feetY + 8, 56 * sc * Math.min(1, h.reviveT / 5), 7);
+        }
       }
     }
     if (h.grabbed) {
       ctx.font = '18px sans-serif';
-      ctx.fillText('🆘', sx, sy - r - 26 * sc);
+      ctx.fillText('🆘', sx, headY - 26 * sc);
     }
   }
   function drawWalker(ctx, X, Y, sc) {
     var sw = state.sw, sx = X(sw.x), sy = Y(sw.y);
+    var now = performance.now();
     if (sw.disguised) {
       var mimic = E.humanById(state, sw.mimicId);
-      // wrong shadow: tall with antlers
+      // wrong shadow: tall with antlers, cast beside the "human"
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.beginPath(); ctx.ellipse(sx + 14 * sc, sy + 20 * sc, 15 * sc, 34 * sc, 0.4, 0, 7); ctx.fill();
-      var fake = { id: sw.mimicId, name: mimic ? mimic.name : '???', color: mimic ? mimic.color : '#999',
-                   x: sw.x, y: sw.y, face: sw.face, hp: 100, down: false, dead: false,
-                   crouch: false, isPlayer: false, grabbed: false, bleed: 0, reviveT: 0 };
-      drawHuman(ctx, fake, X, Y, sc);
+      ctx.beginPath(); ctx.ellipse(sx + 26 * sc, sy + 22 * sc, 17 * sc, 46 * sc, 0.35, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 4 * sc; ctx.lineCap = 'round';
+      [-1, 1].forEach(function (s) {
+        var bx = sx + 26 * sc + s * 7 * sc, by = sy - 18 * sc;
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + s * 16 * sc, by - 22 * sc, bx + s * 22 * sc, by - 42 * sc);
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx + s * 10 * sc, by - 16 * sc);
+        ctx.lineTo(bx + s * 20 * sc, by - 26 * sc); ctx.stroke();
+      });
+      var fake = { id: sw.mimicId, name: mimic ? mimic.name : '???',
+                   color: mimic ? mimic.color : '#999',
+                   x: sw.x, y: sw.y, vx: sw.vx, vy: sw.vy, face: sw.face,
+                   hp: 100, down: false, dead: false, crouch: false,
+                   isPlayer: false, grabbed: false, bleed: 0, reviveT: 0,
+                   weapon: null, light: false, battery: 0, hurtT: 0, inBush: false };
+      drawFigure(ctx, fake, X, Y, sc, true);
       // amber eye glint when player's light is on it
       var p = player();
       if (p && p.light && E.tellsFor(state, p).some(function (t) { return /glint/.test(t); })) {
+        var ey = sy + 20 * sc - 104 * sc * 1.07 + 16 * sc;
         ctx.fillStyle = '#f59e0b';
-        ctx.beginPath(); ctx.arc(sx - 6 * sc, sy - 3 * sc, 2.6, 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.arc(sx + 6 * sc, sy - 3 * sc, 2.6, 0, 7); ctx.fill();
+        ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(sx - 6 * sc, ey, 3, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 6 * sc, ey, 3, 0, 7); ctx.fill();
+        ctx.shadowBlur = 0;
       }
       return;
     }
+    var speed = Math.hypot(sw.vx || 0, sw.vy || 0);
+    var phase = now / 80;
+    var bob = speed > 12 ? Math.abs(Math.sin(phase)) * 7 * sc : Math.sin(now / 900) * 2 * sc;
+    var lean = speed > 12 ? Math.sin(phase) * 0.06 + 0.05 : 0.03;
+    var flip = Math.cos(sw.face) < -0.08 ? -1 : 1;
+    var HGT = 162 * sc;
+    var feetY = sy + 26 * sc;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.beginPath(); ctx.ellipse(sx, sy + 26 * sc, 26 * sc, 10 * sc, 0, 0, 7); ctx.fill();
-    var img = portraits.skinwalker;
-    var r = 46 * sc;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.clip();
-    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, sx - r, sy - r, r * 2, r * 2);
-    else { ctx.fillStyle = '#1f2937'; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); }
-    ctx.restore();
-    ctx.strokeStyle = sw.hurtT > 0 ? '#ef4444' : '#7f1d1d';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(sx, feetY, 38 * sc, 12 * sc, 0, 0, 7); ctx.fill();
+    var img = sprites.skinwalker;
+    if (imgReady(img)) {
+      drawSprite(ctx, img, sx, feetY - bob, HGT, flip, lean * flip);
+      if (sw.hurtT > 0) {
+        var red = tinted('skinwalker', img, 'rgba(220,38,38,0.85)');
+        if (red) drawSprite(ctx, red, sx, feetY - bob, HGT, flip, lean * flip, 0.6);
+      }
+      // burning reveal glow
+      if (sw.burnT > 0) {
+        var bg = ctx.createRadialGradient(sx, feetY - HGT / 2, 6, sx, feetY - HGT / 2, 90 * sc);
+        bg.addColorStop(0, 'rgba(249,115,22,0.4)');
+        bg.addColorStop(1, 'rgba(249,115,22,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(sx, feetY - HGT / 2, 90 * sc, 0, 7); ctx.fill();
+      }
+    } else {
+      var pimg = portraits.skinwalker;
+      var r = 46 * sc;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.clip();
+      if (imgReady(pimg)) ctx.drawImage(pimg, sx - r, sy - r, r * 2, r * 2);
+      else { ctx.fillStyle = '#1f2937'; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); }
+      ctx.restore();
+    }
+    var headY = feetY - HGT;
     ctx.fillStyle = '#fca5a5';
     ctx.font = 'bold ' + Math.max(15, 18 * sc) + 'px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SKIN WALKER', sx, sy - r - 16 * sc);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText('SKIN WALKER', sx, headY - 14 * sc);
+    ctx.fillText('SKIN WALKER', sx, headY - 14 * sc);
     ctx.fillStyle = 'rgba(15,23,42,0.85)';
-    ctx.fillRect(sx - 34 * sc, sy - r - 12 * sc, 68 * sc, 6);
+    ctx.fillRect(sx - 40 * sc, headY - 10 * sc, 80 * sc, 7);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(sx - 34 * sc, sy - r - 12 * sc, 68 * sc * Math.max(0, sw.hp / sw.maxHp), 6);
+    ctx.fillRect(sx - 40 * sc, headY - 10 * sc, 80 * sc * Math.max(0, sw.hp / sw.maxHp), 7);
   }
   function drawDarkness(ctx, W, H, X, Y, sc) {
     var p = player();
@@ -243594,9 +243895,9 @@ var MythGame = (function () {
     ctx.restore();
     // flashlight cone (additive glow)
     if (p && p.light && p.battery > 0 && !p.dead) {
-      var sx = X(p.x), sy = Y(p.y);
+      var sx = X(p.x), sy = Y(p.y) - 34 * sc;
       var grad = ctx.createRadialGradient(sx, sy, 10, sx, sy, 480 * sc);
-      grad.addColorStop(0, 'rgba(254,243,199,0.34)');
+      grad.addColorStop(0, 'rgba(254,243,199,0.20)');
       grad.addColorStop(1, 'rgba(254,243,199,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -243677,6 +243978,7 @@ var MythGame = (function () {
     profile = Save ? Save.load() : { sfx: true };
     if (Audio) Audio.setEnabled(profile.sfx !== false);
     loadPortraits();
+    loadSprites();
     buildGameDom();
     renderHelp();
     bindKeys();
