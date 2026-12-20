@@ -242136,8 +242136,8 @@ var MythAudio = (function () {
 <script>
 // source: md-game.js
 // md-game.js — Myth of Dead NOVEL RPG. 2D animated stage:
-// articulated anime characters (idle/walk/run/crouch/kneel/down/
-// attack reactions), animated backgrounds (fire flicker, fog,
+// Japanese anime illustration characters (idle/walk/run/crouch/
+// kneel/down/attack reactions), animated backgrounds (fire flicker, fog,
 // flashlight sweeps, walker eyes, dawn), typewriter dialogue,
 // dramatized choices, stats/backlog/chapters/endings, save slots.
 // Shell music only; SFX via MythAudio.
@@ -242623,8 +242623,8 @@ var MythGame = (function () {
   // ---------- animated stage ----------
   function slotX(slot, W) {
     // slots -3..4 across stage
-    var frac = { '-3': 0.10, '-2': 0.24, '-1': 0.38, '0': 0.50,
-                 '1': 0.62, '2': 0.74, '3': 0.86, '4': 0.95 };
+    var frac = { '-3': 0.11, '-2': 0.24, '-1': 0.37, '0': 0.50,
+                 '1': 0.62, '2': 0.73, '3': 0.83, '4': 0.89 };
     return (frac[String(slot)] || 0.5) * W;
   }
   function setActor(id, pose, slot, opts) {
@@ -242661,222 +242661,215 @@ var MythGame = (function () {
     });
   }
 
-  // FF1-style pixel characters (Dec 20, 2026, Jesse: "make them into
-  // final fantasy 1 characters"). Original 20x27 pixel maps, chunky
-  // pixels, bold outlines, limited palette — drawn crisp, integer
-  // pixel size, no blur/stretch. Same drawHuman/drawWalker interface
-  // and unit space (human ~102 units tall, walker ~142).
+  // Japanese anime stage characters (Dec 20, 2026, Jesse: FF1 pixel
+  // characters "looking too weird. Lets make it Japanese anime style
+  // instead"). Full-body anime illustration sprites (anime-<id>.webp,
+  // transparent), natural proportions, drawn at native aspect — never
+  // stretched. Animation is whole-figure: breathing bob, walk sway,
+  // speaker lift, hurt flash/shake, crouch squash, fallen down/dead,
+  // attack lunge + weapon overlay, walker sway/claw slash, mimic
+  // tells (too tall, sway, amber eye glint, no weapon). Same
+  // drawHuman/drawWalker interface and unit space (human ~102 units
+  // tall, walker ~142).
   var MDAnim = (function () {
-  var BASE = [
-    '......KKKKKKKK......',
-    '....KKHHHHHHHHKK....',
-    '...KHHHHHHHHHHHHK...',
-    '...KHHhhHHHHHHhhK...',
-    '...KHHKKKKKKKKHHK...',
-    '...KHKSsSSSSsSKHK...',
-    '...KHKSSSSSSSSKHK...',
-    '....KSSKESSKESSK....',
-    '....KSSSSSSSSSSK....',
-    '.....KSSSSssSSSK....',
-    '......KKSSSSKK......',
-    '..KKKKCCCCCCCCCCKK..',
-    '.KCCCCcTTTTTTcCCCCK.',
-    '.KCCcKCTTTTTTCKcCCK.',
-    '.KCCcKCTATATCKcCCK.',
-    '.KSScKCTTTTTTCKcSSK.',
-    '.KSScKcTTTTTTcKcSSK.',
-    '..KKKcKKKKKKKKcKKK..',
-    '.....KPPPPPPPPK.....',
-    '.....KPPpKKpPPK.....',
-    '.....KPPpKKpPPK.....',
-    '.....KPPpKKpPPK.....',
-    '.....KPPpKKpPPK.....',
-    '.....KPPpKKpPPK.....',
-    '....KBBBK..KBBBK....',
-    '....KBBBBK.KBBBBK...',
-    '...KKKKKKK.KKKKKKK..'
-  ];
-  var LEGS_B = [
-    '.....KPPPPPPPPK.....',
-    '....KPPpK..KpPPK....',
-    '...KPPpK....KpPPK...',
-    '...KPPpK....KpPPK...',
-    '..KPPpK......KpPPK..',
-    '..KPPK........KPPK..',
-    '.KBBBK........KBBBK.',
-    '.KBBBBK......KBBBBK.',
-    'KKKKKKK......KKKKKKK'
-  ];
-  var WALKER_MAP = [
-    '..K...K......K...K..',
-    '.K.K.K.K....K.K.K.K.',
-    '..K.K..K....K..K.K..',
-    '...KK...KKKK...KK...',
-    '......KDDDDDDK......',
-    '.....KDDKDDKDDK.....',
-    '.....KDAADDAADK.....',
-    '.....KDDDDDDDDK.....',
-    '......KDKKKKDK......',
-    '.......KDDDDK.......',
-    '....KKKDDDDDDKKK....',
-    '..KKDDKDDDDDDKDDKK..',
-    '.KDDK.KDDDDDDK.KDDK.',
-    '.KDK..KDDDDDDK..KDK.',
-    '.KDK..KDDDDDDK..KDK.',
-    'KDK...KDDDDDDK...KDK',
-    'KDK...KDDDDDDK...KDK',
-    'KWK...KDDDDDDK...KWK',
-    'KWK...KDDDDDDK...KWK',
-    '.....KDDDKKDDDK.....',
-    '.....KDDK..KDDK.....',
-    '.....KDDK..KDDK.....',
-    '....KDDK....KDDK....',
-    '....KDK......KDK....',
-    '...KDK........KDK...',
-    '..KWK..........KWK..',
-    '..KK............KK..'
-  ];
-  var CHARS = {
-    alex: { S:'#f0c096',s:'#d99e6f',H:'#4a3220',h:'#6e4f33',C:'#4a5a78',c:'#35425c',T:'#c8ccd4',P:'#3a4460',p:'#2b3349',B:'#4a3220',A:'#cc3333',E:'#20242c',K:'#181820',
-      acc:[[5,3,10,1,'A'],[9,12,2,2,'A']] },
-    mara: { S:'#f6d3ae',s:'#e2b183',H:'#23232e',h:'#45455c',C:'#e8e4da',c:'#c9c2b2',T:'#b03030',P:'#5a6a7a',p:'#44525f',B:'#33302b',A:'#d42a2a',E:'#20242c',K:'#181820',W:'#ffffff',
-      acc:[[13,12,3,3,'W'],[14,12,1,3,'A'],[13,13,3,1,'A']] },
-    cole: { S:'#e6ab7c',s:'#c98a5a',H:'#3a2a1c',h:'#57402a',C:'#8a4a2a',c:'#6b3820',T:'#5a6e3a',P:'#5a4a33',p:'#453825',B:'#2e2118',A:'#3a3a3a',E:'#20242c',K:'#181820',
-      acc:[[4,0,12,3,'T'],[3,3,14,1,'K']] },
-    june: { S:'#f8dcc0',s:'#eec39c',H:'#c4551f',h:'#e8843d',C:'#b3352c',c:'#8c2721',T:'#e8e0d0',P:'#35507a',p:'#2a4062',B:'#4a3220',A:'#e8c33a',E:'#1e5c38',K:'#181820',
-      acc:[[14,4,3,11,'H'],[14,7,3,1,'A'],[14,11,3,1,'A'],[15,15,1,2,'H']] },
-    eli: { S:'#f6d3ae',s:'#e2b183',H:'#e3bd5e',h:'#f4dc96',C:'#3a5a8c',c:'#2b4468',T:'#94a3b8',P:'#475569',p:'#39465a',B:'#33302b',A:'#f4dc96',E:'#20508c',K:'#181820',
-      acc:[[4,0,12,3,'C'],[4,3,2,5,'C'],[14,3,2,5,'C']] },
-    rosa: { S:'#d99a68',s:'#bd7c4e',H:'#2e1a12',h:'#54341f',C:'#5f6b3a',c:'#48522c',T:'#e07a2a',P:'#3a3f4a',p:'#2d313a',B:'#2e2118',A:'#c0c8d0',E:'#20242c',K:'#181820',
-      acc:[[4,0,12,2,'T'],[9,0,2,2,'A']] },
-    hank: { S:'#dfa878',s:'#c4885a',H:'#9aa0a3',h:'#c3c8ca',C:'#3d5238',c:'#2e402b',T:'#8a7a5a',P:'#4b4237',p:'#3b342b',B:'#292524',A:'#c9b458',E:'#20242c',K:'#181820',
-      acc:[[6,8,8,3,'H'],[6,10,8,1,'h']] },
-    walker: { K:'#0c0c12', D:'#2e3440', A:'#ffb020', W:'#e8e4da' }
-  };
-  var cache = {};
-  function spriteCanvas(id, frame, grey) {
-    var key = id + '|' + frame + '|' + (grey ? 1 : 0);
-    if (cache[key]) return cache[key];
-    var pal = CHARS[id] || CHARS.alex;
-    var rows = (id === 'walker' ? WALKER_MAP : BASE).slice();
-    if (id !== 'walker' && frame === 1)
-      rows = rows.slice(0, 18).concat(LEGS_B);
-    var grid = rows.map(function (r) { return r.split(''); });
-    (pal.acc || []).forEach(function (a) {
-      for (var y = a[1]; y < a[1] + a[3]; y++)
-        for (var x = a[0]; x < a[0] + a[2]; x++)
-          if (grid[y] && x < grid[y].length) grid[y][x] = a[4];
-    });
+  var IDS = ['alex', 'mara', 'cole', 'june', 'eli', 'rosa', 'hank', 'walker'];
+  var imgs = {}, tintCache = {};
+  IDS.forEach(function (id) {
+    var img = new Image();
+    img.src = 'assets/myth-of-dead/anime-' + id + '.webp';
+    imgs[id] = img;
+  });
+  function ready(img) { return img && img.complete && img.naturalWidth > 0; }
+  // Pre-rendered red silhouette for hurt flash (source-atop on an
+  // offscreen copy so the background is never tinted).
+  function tinted(id, color) {
+    var key = id + '|' + color;
+    if (tintCache[key]) return tintCache[key];
+    var img = imgs[id];
+    if (!ready(img)) return null;
     var cvs = document.createElement('canvas');
-    cvs.width = 20; cvs.height = grid.length;
+    cvs.width = img.naturalWidth; cvs.height = img.naturalHeight;
     var g = cvs.getContext('2d');
-    for (var yy = 0; yy < grid.length; yy++)
-      for (var xx = 0; xx < grid[yy].length; xx++) {
-        var col = pal[grid[yy][xx]];
-        if (!col) continue;
-        if (grey) {
-          var n = parseInt(col.slice(1), 16);
-          var gr = Math.round(((n >> 16 & 255) + (n >> 8 & 255) + (n & 255)) / 3);
-          col = 'rgb(' + gr + ',' + gr + ',' + gr + ')';
-        }
-        g.fillStyle = col; g.fillRect(xx, yy, 1, 1);
-      }
-    cache[key] = cvs;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color; g.fillRect(0, 0, cvs.width, cvs.height);
+    tintCache[key] = cvs;
     return cvs;
   }
-  // weapon pixel stamps drawn beside the sprite (facing +x)
+  // Weapon overlays drawn at the figure's hand (facing +x, unit space:
+  // figure spans y -102..0, hand around (16,-52)).
   function drawWeapon(ctx, kind, swing, t) {
     ctx.save();
-    ctx.translate(30, -52);
+    ctx.translate(17, -50);
+    ctx.lineCap = 'round';
     if (kind === 'rifle' || kind === 'shotgun') {
-      ctx.rotate(-0.12 - swing * 0.2);
-      ctx.fillStyle = '#5a3d22'; ctx.fillRect(-14, -3, 16, 6);
-      ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, -2, 30, 4);
-      ctx.fillStyle = '#454b54'; ctx.fillRect(24, -3, 6, 2);
+      ctx.rotate(-0.10 - swing * 0.15);
+      ctx.fillStyle = '#6b4423';
+      ctx.beginPath(); ctx.roundRect(-16, -3, 17, 6.5, 3); ctx.fill();
+      ctx.fillStyle = '#2b2f36';
+      ctx.beginPath(); ctx.roundRect(0, -2.2, 32, 4.4, 2); ctx.fill();
+      ctx.fillStyle = '#565e68'; ctx.fillRect(25, -3.6, 7, 2);
+      if (swing > 0.85) { // muzzle flash at swing peak
+        ctx.fillStyle = 'rgba(255,210,90,0.9)';
+        ctx.beginPath(); ctx.arc(36, 0, 5.5, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,140,40,0.7)';
+        ctx.beginPath(); ctx.arc(36, 0, 9, 0, 7); ctx.fill();
+      }
     } else if (kind === 'pistol') {
-      ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, -2, 14, 4);
-      ctx.fillRect(0, 2, 5, 8);
+      ctx.rotate(-swing * 0.3);
+      ctx.fillStyle = '#2b2f36';
+      ctx.beginPath(); ctx.roundRect(0, -2.4, 15, 4.8, 2); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(1, 1.5, 5.5, 9, 2); ctx.fill();
+      if (swing > 0.85) {
+        ctx.fillStyle = 'rgba(255,210,90,0.9)';
+        ctx.beginPath(); ctx.arc(18, 0, 4.5, 0, 7); ctx.fill();
+      }
     } else if (kind === 'axe') {
-      ctx.rotate(-0.7 + swing * 1.5);
-      ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, -26, 4, 34);
-      ctx.fillStyle = '#b8c0c8';
-      ctx.beginPath(); ctx.moveTo(2, -26); ctx.lineTo(16, -20);
-      ctx.lineTo(16, -8); ctx.lineTo(2, -12); ctx.closePath(); ctx.fill();
+      ctx.rotate(-0.75 + swing * 1.6);
+      ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -26); ctx.stroke();
+      ctx.fillStyle = '#c3ccd4';
+      ctx.beginPath();
+      ctx.moveTo(1, -27); ctx.quadraticCurveTo(17, -24, 16, -11);
+      ctx.quadraticCurveTo(9, -14, 1, -13); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8d97a1'; ctx.fillRect(-3, -27, 5, 6);
     } else if (kind === 'flare' || kind === 'torch') {
-      ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, -6, 4, 18);
-      var fl = 1 + Math.sin(t * 13) * 0.18;
-      ctx.fillStyle = '#ff8c2a';
-      ctx.beginPath(); ctx.ellipse(0, -14, 6 * fl, 10 * fl, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffd23a';
-      ctx.beginPath(); ctx.ellipse(0, -12, 3.4 * fl, 6 * fl, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -6); ctx.stroke();
+      var fl = 1 + Math.sin(t * 13) * 0.16 + Math.sin(t * 29) * 0.07;
+      var fg = ctx.createRadialGradient(0, -14, 1, 0, -14, 26 * fl);
+      fg.addColorStop(0, 'rgba(255,220,130,0.95)');
+      fg.addColorStop(0.35, 'rgba(255,140,40,0.75)');
+      fg.addColorStop(1, 'rgba(255,90,20,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(0, -14, 26 * fl, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.ellipse(0, -13, 3.2 * fl, 5.5 * fl, 0, 0, 7); ctx.fill();
     } else if (kind === 'wrench') {
-      ctx.rotate(0.5 - swing * 0.8);
-      ctx.fillStyle = '#b8c0c8'; ctx.fillRect(-2, -18, 4, 22);
-      ctx.beginPath(); ctx.arc(0, -20, 6, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0)';
+      ctx.rotate(0.45 - swing * 0.9);
+      ctx.strokeStyle = '#c3ccd4'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -15); ctx.stroke();
+      ctx.fillStyle = '#c3ccd4';
+      ctx.beginPath(); ctx.arc(0, -19, 6, 0.7, 5.6); ctx.lineTo(0, -19);
+      ctx.closePath(); ctx.fill();
     }
     ctx.restore();
   }
-  function drawSprite(ctx, id, o, px) {
+  function drawFigure(ctx, id, o, unitH) {
     var pose = o.pose || 'idle', t = o.t || 0, ph = o.phase || 0;
+    var img = imgs[id];
     var moving = pose === 'walk' || pose === 'run' || pose === 'lope';
-    var frame = moving && Math.sin(ph * 2) > 0 ? 1 : 0;
-    var img = spriteCanvas(id, frame, pose === 'dead');
-    var w = 20 * px, h = img.height * px;
-    var bob = moving ? Math.abs(Math.sin(ph * 2)) * -px
-      : Math.round(Math.sin(t * 2.1 + (o.blinkSeed || 0) * 7)) * (px * 0.34);
-    var lunge = (o.swing || 0) * 14 + (o.swipe || 0) * 18;
-    var shakeX = o.hurt ? Math.sin(t * 40) * 2.4 : 0;
+    var seed = (o.blinkSeed || 0) * 7;
+    // whole-figure animation values
+    var bob = 0, tilt = 0, squash = 1, lift = 0;
+    if (moving) {
+      var sp = pose === 'run' || pose === 'lope' ? 1.5 : 1;
+      bob = -Math.abs(Math.sin(ph * 2.4)) * 2.6 * sp;
+      tilt = Math.sin(ph * 2.4) * 0.045 * sp + 0.03;
+    } else if (pose === 'crouch' || pose === 'kneel' || pose === 'build') {
+      squash = 0.84; bob = Math.sin(t * 2.4 + seed) * 0.5;
+      tilt = 0.06;
+    } else if (pose === 'scared') {
+      bob = Math.sin(t * 26 + seed) * 0.7; tilt = -0.05;
+    } else { // idle breathing
+      bob = Math.sin(t * 2.0 + seed) * 0.9;
+      squash = 1 + Math.sin(t * 2.0 + seed) * 0.006;
+      tilt = Math.sin(t * 0.8 + seed) * 0.012;
+    }
+    if (o.speaker) { lift = -2.2 + Math.sin(t * 3.2) * 0.5; }
+    if (o.mimic) { squash *= 1.09; tilt += Math.sin(t * 0.9) * 0.035; }
+    if (id === 'walker' && !moving) tilt += Math.sin(t * 0.7) * 0.03;
+    var lunge = (o.swing || 0) * 13 + (o.swipe || 0) * 16;
+    var shakeX = o.hurt ? Math.sin(t * 42) * 2.2 : 0;
+    if (!ready(img)) {
+      // loading fallback: soft silhouette, never a weird shape
+      ctx.save();
+      ctx.fillStyle = 'rgba(10,14,22,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(0, -unitH * 0.5, unitH * 0.20, unitH * 0.5, 0, 0, 7);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    var h = unitH, w = h * img.naturalWidth / img.naturalHeight;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     if (pose === 'down' || pose === 'dead') {
-      // fallen: rotate flat around ground point
-      ctx.translate(shakeX, -h * 0.16);
-      ctx.rotate(-1.35);
+      // fallen flat on the ground, head toward facing
+      ctx.translate(shakeX, -h * 0.10);
+      ctx.rotate(-1.42);
+      if (pose === 'dead') ctx.filter = 'grayscale(0.85) brightness(0.75)';
       ctx.drawImage(img, -w / 2, -h, w, h);
+      ctx.filter = 'none';
+      if (pose === 'down') { // pulsing revive cross
+        var pu = 0.65 + Math.sin(t * 4) * 0.35;
+        ctx.rotate(1.42);
+        ctx.fillStyle = 'rgba(74,222,128,' + pu + ')';
+        ctx.fillRect(-2, -h * 0.34, 4, 13);
+        ctx.fillRect(-6.5, -h * 0.34 + 4.5, 13, 4);
+      }
     } else {
-      var squash = (pose === 'crouch' || pose === 'kneel' || pose === 'build') ? 0.8 : 1;
-      var tall = o.mimic ? 1.09 : 1;
-      var sway = o.mimic ? Math.sin(t * 0.9) * 2.2 : 0;
-      ctx.translate(lunge + shakeX + sway, bob);
-      ctx.scale(1, squash * tall);
-      ctx.drawImage(img, -w / 2, -h, w, h);
-      if (o.hurt) { // red flash, pixel-crisp
-        ctx.globalCompositeOperation = 'source-atop';
+      ctx.translate(lunge + shakeX, bob + lift);
+      ctx.rotate(tilt);
+      ctx.scale(1, squash);
+      var grow = o.speaker ? 1.035 : 1;
+      ctx.drawImage(img, -w * grow / 2, -h * grow, w * grow, h * grow);
+      if (o.hurt) {
+        var sil = tinted(id, '#dc2626');
+        if (sil) {
+          ctx.globalAlpha = 0.45;
+          ctx.drawImage(sil, -w * grow / 2, -h * grow, w * grow, h * grow);
+          ctx.globalAlpha = 1;
+        }
       }
     }
     ctx.restore();
-    if (o.hurt && pose !== 'down' && pose !== 'dead') {
-      ctx.save();
-      ctx.globalAlpha = 0.35; ctx.fillStyle = '#dc2626';
-      ctx.fillRect(-w / 2 + shakeX, -h + bob, w, h);
-      ctx.restore();
+    if (o.mimic && pose !== 'down' && pose !== 'dead') {
+      // amber eye glint tell (eyes sit ~11% below sprite top)
+      var ey = -h * 1.09 * 0.89 + bob;
+      ctx.fillStyle = 'rgba(255,176,32,0.95)';
+      ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 6;
+      ctx.beginPath(); ctx.arc(-w * 0.075, ey, 1.7, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.075, ey, 1.7, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0;
     }
-    if (o.mimic) { // amber eye glint tell
-      ctx.fillStyle = '#ffb020';
-      ctx.fillRect(-w * 0.16, -h * 0.86 + bob, px * 0.9, px * 0.9);
-      ctx.fillRect(w * 0.08, -h * 0.86 + bob, px * 0.9, px * 0.9);
-    }
-    if (o.light) { // flashlight glow
-      var lg = ctx.createRadialGradient(26, -52, 2, 26, -52, 60);
-      lg.addColorStop(0, 'rgba(255,240,190,0.5)');
+    if (o.light && pose !== 'down' && pose !== 'dead') {
+      var lg = ctx.createRadialGradient(20, -50, 2, 20, -50, 62);
+      lg.addColorStop(0, 'rgba(255,240,190,0.42)');
       lg.addColorStop(1, 'rgba(255,240,190,0)');
       ctx.fillStyle = lg;
-      ctx.beginPath(); ctx.arc(26, -52, 60, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(20, -50, 62, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff6d8';
+      ctx.beginPath(); ctx.arc(20, -50, 2.6, 0, 7); ctx.fill();
+    }
+    if ((o.swipe || 0) > 0.15) { // walker claw slash arc
+      ctx.save();
+      ctx.translate(14, -unitH * 0.62);
+      ctx.rotate(-0.6 + o.swipe * 1.5);
+      ctx.strokeStyle = 'rgba(255,220,180,' + (0.75 * o.swipe) + ')';
+      ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      for (var i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 30 + i * 7, -0.5, 0.55);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
   function drawHuman(ctx, id, o) {
-    drawSprite(ctx, CHARS[id] ? id : 'alex', o, 3.7);
+    drawFigure(ctx, imgs[id] ? id : 'alex', o, 102);
     if (o.weapon && o.pose !== 'down' && o.pose !== 'dead')
       drawWeapon(ctx, o.weapon, o.swing || 0, o.t || 0);
     else if (id === 'rosa' && o.pose === 'build')
       drawWeapon(ctx, 'wrench', 0.5 + Math.sin((o.t || 0) * 7) * 0.5, o.t || 0);
   }
   function drawWalker(ctx, o) {
-    drawSprite(ctx, 'walker', o, 5.2);
+    drawFigure(ctx, 'walker', o, 142);
   }
-  return { drawHuman: drawHuman, drawWalker: drawWalker, CHARS: CHARS };
+  return { drawHuman: drawHuman, drawWalker: drawWalker };
   })();
+
 
   var particles = [];
   function drawStage(now) {
@@ -242996,7 +242989,7 @@ var MythGame = (function () {
       if (!moving && (pose === 'walk' || pose === 'run') && !a.leaving) pose = 'idle';
       var isWalker = a.id === 'walker';
       var scaleBase = Math.min(W, 520) / 400;
-      var HGT = (isWalker ? 205 : 150) * scaleBase;
+      var HGT = (isWalker ? 268 : 202) * scaleBase;
       if (pose === 'crouch' || pose === 'kneel') HGT *= 0.82;
       var dim = speaker && speaker !== 'narr' && speaker !== a.id &&
                 screen === 'story' ? 0.72 : 1;
@@ -243014,7 +243007,8 @@ var MythGame = (function () {
         aiming: !!a.weapon, weapon: a.mimic ? null : a.weapon,
         swing: pose === 'attack' ? (0.5 + Math.sin(t * 6) * 0.5) : 0,
         recoil: 0, hurt: pose === 'hurt', scared: pose === 'scared',
-        mimic: !!a.mimic, light: a.light, blinkSeed: a.slot * 0.37 };
+        mimic: !!a.mimic, light: a.light, speaker: speaker === a.id,
+        blinkSeed: a.slot * 0.37 };
       if (pose === 'attack') opts.pose = 'idle';
       if (pose === 'hurt' || pose === 'scared') opts.pose = 'idle';
       if (isWalker) {
