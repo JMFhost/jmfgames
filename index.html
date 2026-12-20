@@ -29248,12 +29248,12 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
   background:radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(0,0,0,.55) 100%); }
 
 #app-myth .mdn-topbar { position:absolute; top:calc(clamp(48px, calc(100dvh - 596px), 66px) + 4px);
-  left:6px; right:6px; display:flex; align-items:center; gap:5px; z-index:6; }
+  left:6px; right:6px; display:flex; align-items:center; gap:5px; z-index:6; flex-wrap:wrap; }
 #app-myth .mdn-chapter { background:rgba(7,11,22,.78); border:1px solid #3a4a6b;
   border-radius:9px; padding:5px 8px; font-size:13px; font-weight:800; color:#fbbf24; }
 #app-myth .mdn-meters { background:rgba(7,11,22,.78); border:1px solid #3a4a6b;
-  border-radius:9px; padding:5px 8px; font-size:12.5px; font-weight:700; flex:1;
-  white-space:nowrap; overflow:hidden; }
+  border-radius:9px; padding:5px 8px; font-size:12px; font-weight:700;
+  flex:1 1 100%; order:10; white-space:nowrap; overflow:hidden; }
 #app-myth .mdn-iconbtn { min-width:40px; min-height:40px; border-radius:10px;
   border:1px solid #3a4a6b; background:rgba(22,35,63,.88); color:#e8ecf4;
   font-size:16px; padding:0 7px; }
@@ -29272,8 +29272,8 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
 @keyframes mdn-bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(4px); } }
 
 #app-myth .mdn-choices { position:absolute; left:14px; right:14px; bottom:150px; z-index:7;
-  display:flex; flex-direction:column; gap:9px; max-height:52%; overflow-y:auto; }
-#app-myth .mdn-choice { min-height:52px; text-align:left; border-radius:14px;
+  display:flex; flex-direction:column; gap:7px; max-height:56%; overflow-y:auto; padding:2px; }
+#app-myth .mdn-choice { min-height:48px; flex:none; text-align:left; border-radius:14px;
   border:1.5px solid #fbbf24; background:rgba(16,24,44,.94); color:#f8fafc;
   padding:10px 14px; box-shadow:0 6px 22px rgba(0,0,0,.55);
   animation:mdn-in .28s ease both; }
@@ -31967,6 +31967,13 @@ if (typeof window !== 'undefined') {
         }
       } catch (e) { /* cosmetic */ }
     }
+    /* Custom credit replaces the generic tagline (Dec 20, 2026:
+       Myth of Dead showed both lines stacked — Jesse flagged the
+       repeat). Games without a custom credit keep the tagline. */
+    try {
+      var tagline = el.querySelector ? el.querySelector('.ph-splash-tagline') : null;
+      if (tagline) tagline.style.display = (theme && theme.credit) ? 'none' : '';
+    } catch (e) { /* cosmetic */ }
     try { renderSplashBg(theme); } catch (e) { /* cosmetic */ }
     try { renderSplashMotif(theme); } catch (e) { /* cosmetic */ }
     if (splashTimer !== null) _clearTimer(splashTimer);
@@ -240653,11 +240660,13 @@ var MythData = (function () {
   };
 
   var CHAPTERS = [
-    { n: 1, title: 'The Last Evening', start: 'c1_start', walkerStart: 'w1_start' },
-    { n: 2, title: 'Something in the Trees', start: 'c2_start', walkerStart: 'w2_start' },
-    { n: 3, title: 'The Stolen Face', start: 'c3_start', walkerStart: 'w3_start' },
-    { n: 4, title: 'The Longest Hour', start: 'c4_start', walkerStart: 'w4_start' },
-    { n: 5, title: 'Dawn', start: 'c5_start', walkerStart: 'w5_start' }
+    { n: 1, title: 'Week 1 — Learning the Trees', startNight: 1 },
+    { n: 2, title: 'Week 2 — The Stolen Face', startNight: 8 },
+    { n: 3, title: 'Week 3 — Hunger', startNight: 15 },
+    { n: 4, title: 'Week 4 — Storm and Fire', startNight: 22 },
+    { n: 5, title: 'Week 5 — Suspicion', startNight: 29 },
+    { n: 6, title: 'Week 6 — The Den', startNight: 36 },
+    { n: 7, title: 'Week 7 — The Longest Week', startNight: 43 }
   ];
 
   var ENDINGS = {
@@ -240670,7 +240679,9 @@ var MythData = (function () {
     secret_name: { title: 'The Name It Buried', kind: 'secret' },
     walker_dawn: { title: 'Seven Empty Chairs', kind: 'walker' },
     walker_driven:{ title: 'Driven Into the Dark', kind: 'walker' },
-    walker_burned:{ title: 'Ashes of the Old Hunger', kind: 'walker' }
+    walker_burned:{ title: 'Ashes of the Old Hunger', kind: 'walker' },
+    lone_survivor:{ title: 'One Chair at the Rescue', kind: 'pyrrhic' },
+    rescue_partial:{ title: 'What the River Gave Back', kind: 'pyrrhic' }
   };
 
   function charById(id) {
@@ -240716,19 +240727,28 @@ var MythStory = (function () {
       hero: hero.id, node: null, ch: chapter || 1,
       flags: {}, trust: {}, inv: { silver: 0, medkit: 0, flare: 0, scrap: 0 },
       hp: 100, sanity: 100, susp: 0, kills: 0, clues: 0,
+      night: 1, res: { food: 6, wood: 6, water: 4 }, shelter: 1, fire: 1,
       alive: {}, hurt: {}, seen: {}, backlog: [], made: [],
       ending: null, startedAt: Date.now()
     };
     HUMAN_IDS.forEach(function (id) { st.alive[id] = true; st.trust[id] = 0; });
     for (var k in hero.gear) st.inv[k] = hero.gear[k];
+    // 49-nights campaign: chapter param = week (1..7) jump start.
+    var startNight = 1;
     if (chapter && chapter > 1) {
-      // Chapter-select replay: fair baseline so later checks work.
+      var wk = D.CHAPTERS[Math.min(7, chapter) - 1];
+      startNight = wk && wk.startNight ? wk.startNight : 1;
       st.inv.silver += 2; st.inv.medkit += 1; st.inv.flare += 1; st.inv.scrap += 2;
+      st.res.food += 4; st.res.wood += 4; st.shelter = 2; st.fire = 2;
       HUMAN_IDS.forEach(function (id) { st.trust[id] = 1; });
-      st.flags.chapter_select = true;
+      st.flags.week_select = true;
     }
-    var chDef = D.CHAPTERS[(chapter || 1) - 1];
-    st.node = hero.id === 'walker' ? chDef.walkerStart : chDef.start;
+    st.night = startNight; st.ch = Math.min(7, Math.floor((startNight - 1) / 7) + 1);
+    if (startNight === 1)
+      st.node = hero.id === 'walker' ? 'ms_walkerIntro_0' : 'ms_intro_0';
+    else
+      st.node = hero.id === 'walker' ? 'w' + startNight + '_hunt'
+                                     : 'n' + startNight + '_day';
     return st;
   }
 
@@ -240764,8 +240784,12 @@ var MythStory = (function () {
       return cmp(st.trust[m[1]] || 0, m[2], +m[3]);
     if ((m = r.match(/^stat:(\w+)(>=|<=|>|<|=)(-?\d+)$/)))
       return cmp(D.charById(st.hero).stats[m[1]] || 0, m[2], +m[3]);
-    if ((m = r.match(/^(hp|sanity|susp|kills|clues|aliveCount)(>=|<=|>|<|=)(-?\d+)$/))) {
-      var v = m[1] === 'aliveCount' ? aliveCount(st) : st[m[1]];
+    if ((m = r.match(/^res:(\w+)(>=|<=|>|<|=)(-?\d+)$/)))
+      return cmp((st.res || {})[m[1]] || 0, m[2], +m[3]);
+    if ((m = r.match(/^(hp|sanity|susp|kills|clues|aliveCount|shelter|fire|night|week)(>=|<=|>|<|=)(-?\d+)$/))) {
+      var v = m[1] === 'aliveCount' ? aliveCount(st)
+        : m[1] === 'week' ? Math.min(7, Math.floor(((st.night || 1) - 1) / 7) + 1)
+        : st[m[1]];
       return cmp(v, m[2], +m[3]);
     }
     return false;
@@ -240794,6 +240818,75 @@ var MythStory = (function () {
         if (m[1] === 'susp') st.susp = Math.max(0, st.susp);
         return;
       }
+      if ((m = f.match(/^res:(\w+)([+-]\d+)$/))) {
+        st.res = st.res || { food: 0, wood: 0, water: 0 };
+        st.res[m[1]] = Math.max(0, (st.res[m[1]] || 0) + (+m[2])); return;
+      }
+      if ((m = f.match(/^(shelter|fire)([+-]\d+)$/))) {
+        var cap = m[1] === 'shelter' ? 5 : 3;
+        st[m[1]] = Math.max(0, Math.min(cap, (st[m[1]] || 0) + (+m[2]))); return;
+      }
+      if ((m = f.match(/^night:(\d+)$/))) { st.night = +m[1]; return; }
+      if ((m = f.match(/^trustAll([+-]\d+)$/))) {
+        HUMAN_IDS.forEach(function (id) {
+          if (id !== st.hero && st.alive[id])
+            st.trust[id] = Math.max(-5, Math.min(10, (st.trust[id] || 0) + (+m[1])));
+        }); return;
+      }
+      if (f === 'walkerDefense') {
+        var wk2 = Math.min(7, Math.floor(((st.night || 1) - 1) / 7) + 1);
+        var dmg = Math.max(1, wk2 - 1) + (st.kills || 0) * 2;
+        st.hp = Math.max(0, st.hp - dmg);
+        return;
+      }
+      if (f === 'dawnToll') {
+        // untreated wounds turn fatal in later weeks
+        var wk = Math.min(7, Math.floor(((st.night || 1) - 1) / 7) + 1);
+        if (wk >= 3 && (st.night || 1) % 4 === 0) {
+          var hurtOnes = HUMAN_IDS.filter(function (id) {
+            return st.alive[id] && id !== st.hero && st.hurt[id];
+          });
+          if (hurtOnes.length) {
+            st.alive[hurtOnes[0]] = false; st.hurt[hurtOnes[0]] = false;
+            st.flags['dead_' + hurtOnes[0]] = true; st.sanity -= 8;
+          }
+        }
+        return;
+      }
+      if (f === 'lureKill') {
+        if ((st.susp || 0) >= 8) { // they have learned the voice
+          st.hp = Math.max(0, st.hp - 15); st.susp = 2;
+          applyFx(st, ['hurtWeakest']);
+        } else applyFx(st, ['killWeakest']);
+        return;
+      }
+      if (f === 'hurtWeakest' || f === 'killWeakest' || f === 'healWeakest') {
+        var cands = HUMAN_IDS.filter(function (id) {
+          return st.alive[id] && id !== st.hero;
+        });
+        if (!cands.length) {
+          if (f !== 'healWeakest') st.hp = Math.max(0, st.hp - 25);
+          return;
+        }
+        cands.sort(function (a, b) {
+          var ha = st.hurt[a] ? 0 : 1, hb = st.hurt[b] ? 0 : 1;
+          if (ha !== hb) return ha - hb;
+          return (st.trust[a] || 0) - (st.trust[b] || 0);
+        });
+        var target = cands[(st.night || 1) % Math.min(2, cands.length)];
+        if (f === 'hurtWeakest') { st.hurt[target] = true;
+          if (st.hero === 'walker') st.hp = Math.min(100, st.hp + 4); }
+        else if (f === 'healWeakest') {
+          var hurtOnes = cands.filter(function (id) { return st.hurt[id]; });
+          if (hurtOnes.length) st.hurt[hurtOnes[0]] = false;
+        } else {
+          st.alive[target] = false; st.hurt[target] = false;
+          if (st.hero === 'walker') { st.kills++;
+            st.hp = Math.min(100, st.hp + 14); }
+          st.flags['dead_' + target] = true;
+        }
+        return;
+      }
       if ((m = f.match(/^kill:(\w+)$/))) { st.alive[m[1]] = false; st.hurt[m[1]] = false; return; }
       if ((m = f.match(/^hurt:(\w+)$/))) { if (st.alive[m[1]]) st.hurt[m[1]] = true; return; }
       if ((m = f.match(/^(heal|revive):(\w+)$/))) {
@@ -240820,7 +240913,9 @@ var MythStory = (function () {
     if (!text) return '';
     var hero = D.charById(st.hero);
     return text.replace(/\{hero\}/g, hero.name)
-               .replace(/\{role\}/g, hero.role);
+               .replace(/\{role\}/g, hero.role)
+               .replace(/\{night\}/g, String(st.night || 1))
+               .replace(/\{alive\}/g, String(aliveCount(st)));
   }
 
   function speakerName(st, who) {
@@ -240853,7 +240948,7 @@ var MythStory = (function () {
   // returning index among AVAILABLE choices. Returns end state.
   function playthrough(heroId, strategy, maxSteps) {
     var st = newRun(heroId, 1), steps = 0;
-    while (steps++ < (maxSteps || 600)) {
+    while (steps++ < (maxSteps || 3000)) {
       st.node = resolve(st, st.node);
       var n = node(st.node);
       if (!n) return { st: st, error: 'missing node ' + st.node };
@@ -241582,6 +241677,276 @@ var MythStory = (function () {
     cast: ['walker:down:0'], who: 'narr',
     text: 'Fire and silver and sunrise, all at once. You burn with a hundred stolen voices screaming out of you, one by one, until only your own is left — small, old, and finally silent. The ash smells of pine and rain.' });
 
+
+  // ================= 49 NIGHTS CAMPAIGN (Dec 20, 2026) =================
+  // Seven friends lost in the woods; flood took the road, rescue
+  // after 49 nights. Day actions -> dusk upkeep -> night event /
+  // milestone -> resolution -> dawn. Persistent resources, shelter,
+  // fire, trust, permanent deaths. Walker path hunts across 49.
+  var CAMP_EVENTS = [{"id":"ev_w1_1","week":1,"bg":"campfire","cast":["alex:idle:-1","mara:idle:0","hank:kneel:2"],"who":"narr","text":"The flood took the road in one brown, roaring hour, and by dark the seven of you are a circle of wet faces around a fire too small for the trees. Something out beyond the light walks a slow ring around camp, stopping whenever anyone looks up. Hank feeds the flames like a man paying a debt and says, “Whatever that is, it hates fire. Remember that before you remember anything else.”","choices":[{"t":"Build the fire big and bright","sub":"Safety tonight, wood gone tomorrow","fx":["res:wood-2","fire+1","sanity+1"],"out":"The flames stand tall and the circling steps fade into the trees. Everyone sleeps — but the woodpile is visibly smaller by dawn."},{"t":"Keep it low and post a watch","sub":"Save wood, lose sleep","fx":["hp-1","clues+1"],"out":"{hero} takes the long watch and counts the steps: two feet, then four, then two again, always just past the light. Nobody is rested, but now you know it changes."},{"t":"Ask Hank what he knows","sub":"The old man is hiding something","fx":["trust:hank+1","clues+1","susp+1"],"out":"“Skin walker,” Hank says at last, and will not say it twice. “It wears faces; it fears fire and silver; and it is patient,”andthe word follows everyone into their sleeping bags.","who2":"hank"},{"t":"Shout into the dark to scare it off","sub":"Brave, loud, and stupid","fx":["sanity-1","susp+1"],"out":"Your voice comes back half a second late, in your own voice, saying your name. Nobody shouts again."}]},{"id":"ev_w1_2","week":1,"bg":"lake","cast":["mara:kneel:-1","eli:idle:1","alex:idle:-3"],"who":"mara","text":"The lake is black glass at dawn, and Mara is already kneeling at the shore with a test strip between her teeth. “We can drink this if we boil it,” she says, “but something died in it upstream — maybe a lot of somethings.” Out on the water, a pale shape that might be a log turns slowly against the current.","choices":[{"t":"Boil every drop, no exceptions","sub":"Safe water, slow and smoky","fx":["res:water+3","res:wood-1"],"out":"Rosa rigs a boiling station and the camp drinks clean for the first time in days. The smoke column can be seen for miles — by anyone, or anything, watching."},{"t":"Drink it raw and save the wood","sub":"Fast, and Mara hates it","fx":["res:water+2","hp-1","trust:mara-1"],"out":"It tastes of pennies and pond-bottom. By evening two stomachs are cramping, and Mara pointedly says nothing at all.","who2":"mara"},{"t":"Follow the shore upstream","sub":"Find what died — maybe find food","fx":["clues+1","sanity-1","res:food+1"],"out":"A drowned deer, antlers tangled in roots, eyes gone white. Beside it, pressed deep in the mud, is a bare human footprint with toes far too long."},{"t":"Set June’s fish traps in the shallows","sub":"Food later, hands in dark water now","fx":["res:food+2","trust:june+1"],"out":"June baits the traps with grubs and confidence. Something bumps the wire from below, hard, and she jerks her hands out with a laugh that is not quite a laugh.","who2":"june"}]},{"id":"ev_w1_3","week":1,"bg":"trail","cast":["cole:crouch:-1","june:idle:1","walker:idle:3"],"who":"cole","text":"Cole finds the deer tracks at first light and goes quiet in a way that empties the trail of birdsong. “Deer walk on two toes,” he says, touching the print. “This walked on two toes, then five, then two again — same stride, same weight.” The trail leads toward camp, not away from it.","choices":[{"t":"Follow the tracks to their end","sub":"Answers, at whatever is waiting","fx":["clues+1","sanity-1"],"out":"The tracks end mid-clearing, in a perfect circle of flattened grass where something stood for hours, facing the camp. The grass is still warm."},{"t":"Erase the trail and move camp","sub":"Lose the cabin site, lose the watcher","fx":["shelter+1","res:wood-1","trust:cole+1"],"out":"You shift camp to higher ground and Cole brushes out every print behind you. That night the circling steps take much longer to find you."},{"t":"Set a snare on the trail","sub":"June’s craft against its habits","fx":["trust:june+1","inv:scrap-1"],"out":"June builds a snare that would hold a bear and hides it under fern and pride. At dawn it is sprung, empty, and tied in a neat bow.","who2":"june"},{"t":"Tell no one what Cole found","sub":"Keep morale, carry it alone","fx":["sanity-1","susp+1"],"out":"Dinner is almost cheerful. Cole eats facing the trees, rifle across his knees, and only {hero} knows why."}]},{"id":"ev_w1_4","week":1,"bg":"trail","cast":["june:kneel:0","eli:crouch:2","alex:idle:-2"],"who":"june","text":"June’s snare line comes up empty for the third morning, but every trigger stick is laid out in a row, longest to shortest, like cutlery. “I didn’t do that,” she says. “And nothing with paws did that.” From the ridge above, a twig snaps — once, deliberately, like a finger raised for attention.","choices":[{"t":"Hang bells and cans on every line","sub":"An alarm the whole camp can hear","fx":["inv:scrap-1","shelter+1","clues+1"],"out":"That night the bells ring once, all of them, at the same instant, though there is no wind. Then silence, which is somehow worse."},{"t":"Abandon the snares, hunt with Cole instead","sub":"Meat now, noise and risk","fx":["res:food+2","trust:cole+1","sanity-1"],"out":"Cole drops a rabbit at forty paces and grins like a boy. The shot echoes for a long time, and something in the far trees echoes it back, softer."},{"t":"Leave an offering at the snare line","sub":"Hank’s idea, and he won’t explain it","fx":["res:food-1","trust:hank+1","flag:offering_left"],"out":"A strip of jerky on a flat stone. By morning it is gone, and in its place sits a single silver coin, old and black at the edges.","who2":"hank"},{"t":"Move the lines closer to camp","sub":"Safer hands, poorer hunting","fx":["res:food+1","hp+1"],"out":"The close lines catch squirrels and one very offended opossum. Nobody has to walk the dark trail at dawn, and shoulders come down an inch."}]},{"id":"ev_w1_5","week":1,"bg":"trail","cast":["eli:walk:-1","alex:idle:1","rosa:idle:-3"],"who":"eli","text":"Eli comes down from the ridge at a run, signal mirror flashing in his fist. “There’s a road cut on the far side, maybe six miles,” he pants. “And a fire tower. But the slope between is all scree and flood-gullies,”andbelow him, the valley mist is rising in a shape that almost has shoulders.","choices":[{"t":"Flash the mirror at the tower all afternoon","sub":"Hope, aimed at an empty window","fx":["sanity+1","flag:signaled_tower"],"out":"No answering flash comes. But Eli swears, twice, that a curtain moved — and hope, even borrowed, feeds people."},{"t":"Scout the scree route with Eli","sub":"A way out, or a broken ankle","fx":["clues+1","hp-1","trust:eli+1"],"out":"The gullies are worse than they looked, undercut and crumbling, and the far road is washed out too. You come back scratched, certain, and strangely calmer for knowing."},{"t":"Keep Eli in camp — no one goes alone","sub":"Safety over scouting","fx":["trust:eli-1","shelter+1"],"out":"Eli argues, then obeys, then sharpens sticks with unnecessary violence. The camp is whole tonight, and that has to be enough."},{"t":"Send Eli and Cole together at dawn","sub":"Two pairs of eyes, half the camp guard","fx":["clues+1","res:food+1"],"out":"They return at dusk with berries, a map sketched on bark, and a story about a second set of footprints that paced them, politely, all day.","who2":"cole"}]},{"id":"ev_w1_6","week":1,"bg":"cabin","cast":["rosa:build:-1","alex:idle:1","mara:idle:-3"],"who":"rosa","text":"The old hunting cabin has a sound roof, a stove with a cracked door, and a previous owner who carved tallies into the doorframe — forty-nine of them, then stopped. Rosa is already measuring the windows for boards. “Give me scrap and an hour,” she says, “and this place holds. Give me neither and we sleep in a tent it can unzip.”","choices":[{"t":"Board every window, bar the door","sub":"A fort with one way out","fx":["inv:scrap-2","shelter+1","sanity+1"],"out":"The cabin becomes a wooden fist. Inside, lamplight feels like a country with borders, and for one night everyone breathes like it."},{"t":"Fix the stove first","sub":"Warmth and cooked food","fx":["inv:scrap-1","res:food+1","hp+1"],"out":"Rosa seals the crack with clay and spite, and the first hot meal in days silences the room. Outside, something presses its face to the glass to watch you eat."},{"t":"Leave one window open as a lookout","sub":"See it coming — or let it in","fx":["clues+1","sanity-1"],"out":"The watch rotation sees it on the second night: tall, patient, wearing a shape like a man remembering how men stand. It leaves when the lamp is raised."},{"t":"Strip the cabin for supplies instead","sub":"Take everything, sleep rough","fx":["inv:medkit+1","inv:flare+1","inv:scrap+2","sanity-1"],"out":"Under the floorboards: a medkit, a flare, good nails, and a child’s shoe, very old. You take it all and do not discuss the shoe.","who2":"mara"}]},{"id":"ev_w2_1","week":2,"bg":"campfire","cast":["mara:idle:-1","alex:idle:1","walker:idle:3:mimic"],"who":"narr","text":"On the ninth night, Mara’s voice calls {hero} by name from the black between the trees — sweet, urgent, exactly right. Mara herself is asleep three feet away, mouth open, snoring faintly. The voice calls again, and this time it has learned to sound afraid.","choices":[{"t":"Wake everyone, weapons up","sub":"No one answers a voice alone","fx":["sanity-1","susp+1","clues+1"],"out":"Seven people stand in firelight with sticks and a rifle while the voice cycles through all your names, faster, like a radio searching. Then it stops mid-syllable."},{"t":"Answer it, and ask a question only Mara knows","sub":"Test the face it wears","fx":["clues+1","flag:voice_tested"],"out":"It answers perfectly — until you ask what Mara’s brother is called. The pause that follows is long, wet, and furious; it does not know; yet."},{"t":"Throw a burning branch toward the voice","sub":"Fire tells the truth","fx":["fire-1","sanity+1"],"out":"The branch lands in empty fern and something huge moves away through the dark on too many joints. The camp cheers like it won a game."},{"t":"Go toward it, slowly, lantern raised","sub":"See it. Know it. Maybe die knowing","fx":["hp-2","sanity-2","clues+1"],"out":"For one lantern-lit instant it is Mara, smiling with all of Mara’s teeth and several more. You fall backward into the firelight and it lets you, laughing in her voice."}]},{"id":"ev_w2_2","week":2,"bg":"lake","cast":["cole:idle:-1","cole:idle:2:mimic","june:idle:-3"],"who":"cole","text":"Cole stops mid-sentence at the lake shore, rifle half-raised, staring across the water. A man stands on the far bank in Cole’s jacket, with Cole’s stance, holding a rifle exactly as Cole holds his. It raises one hand, friendly as a neighbor. Cole’s own hand rises before he can stop it, answering.","choices":[{"t":"Order Cole to fire","sub":"Silver or lead, make it move","fx":["inv:silver-1","clues+1","sanity-1"],"out":"The shot takes it in the shoulder and it folds — not like a man, like a coat dropped off a hook. By the time you circle the lake there is only blood, black and steaming, and a jacket that is not Cole’s."},{"t":"Wave back, all of you, smiling","sub":"Mockery as armor","fx":["sanity+1","trustAll+1"],"out":"Seven people wave at the thing wearing Cole until it slowly lowers its hand, confused by joy. June laughs until she cries, and it is the best sound of the week.","who2":"june"},{"t":"Back away and never use the far shore again","sub":"Give it the lake, keep your skins","fx":["res:water-1","susp+1"],"out":"You haul water from the creek instead, a longer walk under thicker trees. That night, wet footprints circle the cabin, patient as tide."},{"t":"Send Eli around to flank it","sub":"Fast feet, terrible idea","fx":["hp-1","trust:eli+1","clues+1"],"out":"Eli comes back white and shaking, with a torn sleeve and a story about the far bank being empty except for a smell like a slaughterhouse in summer. It was never there; it was always there."}]},{"id":"ev_w2_3","week":2,"bg":"cabin","cast":["eli:scared:0","hank:idle:-2","alex:idle:2"],"who":"eli","text":"Eli wakes screaming that his mother is at the window, tapping the glass in the rhythm she used on his childhood door. His mother is four hundred miles away. The tapping continues, gentle and exact, and Hank crosses himself with a hand that does not shake, which frightens everyone more than the tapping.","choices":[{"t":"Hank speaks to it in the old language","sub":"Words older than the cabin","fx":["trust:hank+1","sanity-1","clues+1"],"out":"Hank’s voice goes low and rhythmic, and the tapping falters, then stops. “It knows names now,” he says; “It learned them from our dreams, maybe; guard your sleep.”","who2":"hank"},{"t":"Cover every window with blankets","sub":"Blind the house, calm the boy","fx":["inv:scrap-1","sanity+1","trust:eli+1"],"out":"The cabin goes dark and close as a held breath. Eli sleeps at last with his back to the wall, and the tapping, denied an audience, wanders off."},{"t":"Open the door with fire and rifle ready","sub":"End this tonight, one way or another","fx":["hp-1","fire-1","clues+1"],"out":"The porch is empty except for five long scratches in the wood, still curling with fresh sap. Whatever tapped had claws, and patience, and your mother’s rhythm."},{"t":"Tell Eli it was only a dream","sub":"A kind lie, badly told","fx":["trust:eli-1","susp+1"],"out":"Eli nods like he believes you and sleeps with his knife in his hand from then on. Trust, once spent on a lie, does not refill."}]},{"id":"ev_w2_4","week":2,"bg":"trail","cast":["june:crouch:-1","cole:crouch:1","walker:walk:3"],"who":"june","text":"At dawn the mud around the cabin is a palimpsest: bare human feet circling clockwise, and inside that ring, clawed prints circling the other way, and inside that, one single set of boot prints leading from the door to the woodpile and back. June looks up slowly. “Who got up in the night?” Nobody answers; everybody is doing arithmetic.","choices":[{"t":"Count boots and check the mud on each","sub":"Evidence over accusation","fx":["clues+1","susp+1"],"out":"Every boot is clean except Hank’s, and Hank, unembarrassed, says he went out to piss and pray. Both, he adds, were necessary.","who2":"hank"},{"t":"Pair up for every night errand from now on","sub":"No one walks alone, ever","fx":["shelter+1","sanity+1","flag:buddy_rule"],"out":"The buddy rule chafes for a day and then becomes religion. The circling prints continue, but the boot prints never appear again."},{"t":"Follow the clawed ring to where it breaks","sub":"Find where it changes","fx":["clues+1","sanity-1"],"out":"Where the ring breaks, the mud is churned and steaming faintly, and a strip of shed skin hangs on a thorn — pale, human, and warm."},{"t":"Accuse the quietest person at breakfast","sub":"Suspicion needs a target","fx":["susp+2","trustAll-1"],"out":"The accusation lands like a stone in still water and the ripples do not stop all day. It wanted this; you can feel it enjoying this."}]},{"id":"ev_w2_5","week":2,"bg":"cabin","cast":["hank:idle:-1","hank:idle:2:mimic","rosa:scared:-3"],"who":"rosa","text":"Rosa freezes with the kettle in her hand, staring at the cabin window. Hank’s face is pressed to the glass from outside, smiling too wide, fogging the pane with breath that comes too fast. Hank himself is at the table, spoon halfway to his mouth, saying, “Don’t open it. Don’t even look at it long; it’s learning my face.”","choices":[{"t":"Rosa slams the shutter and bars it","sub":"Fast hands, faster heart","fx":["trust:rosa+1","sanity-1","shelter+1"],"out":"The shutter bangs shut on that widening smile. From outside comes a sound like a man trying to remember how to knock, and failing, and trying harder."},{"t":"Hold a silver coin to the glass","sub":"Test Hank’s teaching","fx":["inv:silver-1","clues+1","flag:silver_tested"],"out":"The face recoils so violently it leaves skin on the glass. Silver works; silver works; the cabin erupts — and then everyone counts how little silver you have.","who2":"hank"},{"t":"Ask the face a question through the glass","sub":"It wants conversation. Use that","fx":["clues+1","sanity-2"],"out":"“What do you want?” you ask, and Hank’s mouth outside shapes the words a moment before the sound arrives: “To be let in; to be one of you; to be warm.”"},{"t":"Douse the lamp and sit in the dark","sub":"Starve it of faces to learn","fx":["sanity-1","susp+1"],"out":"In the dark you hear it move from window to window, trying each face it knows against the glass, whispering your names in your own voices, practicing."}]},{"id":"ev_w2_6","week":2,"bg":"campfire","cast":["eli:idle:-1:mimic","eli:walk:2","alex:idle:0","cole:idle:-3"],"who":"narr","text":"Eli returns from the creek at dusk, wet to the knees, grinning, with a string of fish — and ninety seconds later Eli returns from the creek again, dry, empty-handed, and stops dead at the sight of himself by the fire. Both of them look at {hero}. Both of them say, at the same time, “That’s not me.”","choices":[{"t":"Silver to both hands, now","sub":"The coin does not lie","fx":["inv:silver-1","clues+1","trust:eli+1"],"out":"The wet Eli takes the coin and his palm smokes. He is gone over the fire in one impossible leap, fish and all, and the real Eli sits down hard and laughs until it turns into something else."},{"t":"Ask each Eli what he fears most","sub":"It knows facts, not hearts","fx":["clues+1","sanity-1"],"out":"“Drowning,” says one. “Being left,” says the other, and starts to cry; you choose the crying one, and you choose right, and you will never be sure why."},{"t":"Cole fires at the wet one’s feet","sub":"Make the wrong one run","fx":["hp-1","susp+1"],"out":"Both Elis bolt in opposite directions and the camp spends a panicked hour calling the real one home with a code word invented on the spot. It works; this time."},{"t":"Feed them both and watch who eats","sub":"Hunger is honest","fx":["res:food-1","clues+1"],"out":"One Eli eats like a starving boy. The other holds the fish and watches you eat, smiling, forgetting to chew; you are already reaching for the firebrand when it understands.","who2":"mara"}]},{"id":"ev_w3_1","week":3,"bg":"cabin","cast":["mara:kneel:-1","rosa:idle:1","alex:idle:-3"],"who":"mara","text":"Mara opens the food cache and the smell rolls out like a held-back tide: the flood got in, and half the stores are green, slimed, and moving faintly. She does the arithmetic twice, hoping. “Twelve days if we’re careful,” she says. “Rescue is not twelve days away; nothing is twelve days away.”","choices":[{"t":"Cut rations to two-thirds, starting now","sub":"Hungry longer, alive longer","fx":["res:food+2","sanity-1","trust:mara+1"],"out":"The smaller portions are met with silence, then jokes, then a grim kind of pride. Hunger becomes a schedule instead of a surprise."},{"t":"Eat well tonight, worry tomorrow","sub":"Morale is a ration too","fx":["res:food-2","sanity+1","hp+1"],"out":"A feast of everything that would spoil anyway, eaten by firelight with real laughter. Tomorrow will be leaner, but tonight the seven of you remember being people."},{"t":"Burn the spoiled stores far from camp","sub":"No carrion smell to draw it in","fx":["fire+1","clues+1"],"out":"The pyre stinks for a mile. That night nothing circles the camp — it is busy, you realize, at the burn site, and you do not think about what it finds there."},{"t":"Hide a private reserve for the weakest","sub":"Mercy, kept secret","fx":["flag:secret_reserve","susp+1","healWeakest"],"out":"You tuck dried fruit and jerky where only Mara knows. The weakest eats a little more and asks no questions, and neither do you.","who2":"mara"}]},{"id":"ev_w3_2","week":3,"bg":"trail","cast":["cole:kneel:-1","june:idle:1","walker:idle:3"],"who":"cole","text":"The deer is laid across the trail like an offering — throat cut cleanly, body still warm, not a fly on it. Cole circles it twice, rifle up. “No drag marks. No blood trail; it was carried here and put down gentle,”andthe meat would feed you for four days; the trees are very quiet, waiting to see what kind of hungry you are.","choices":[{"t":"Take the meat, thank nothing, leave fast","sub":"Four days of food, whatever the price","fx":["res:food+4","sanity-1","flag:ate_the_gift"],"out":"The venison is sweet and perfect and nobody enjoys it. That night the circling steps come closer than ever, almost companionable, as if a debt had been accepted."},{"t":"Leave it and walk away hungry","sub":"Refuse the bargain","fx":["sanity+1","trust:hank+1","res:food-1"],"out":"Hank nods once, approving, and the walk home is long and empty-bellied. Behind you, something begins, unhurriedly, to eat.","who2":"hank"},{"t":"Burn the carcass where it lies","sub":"Answer the offering with fire","fx":["fire+1","clues+1","sanity-1"],"out":"The fire takes it with a smell like a house burning. From the ridge comes a sound that might be rage and might be laughter, and the distinction stops mattering."},{"t":"Butcher it but feed the first cut to the fire","sub":"Hank’s compromise, half a bargain","fx":["res:food+3","flag:half_bargain"],"out":"Fat hisses in the flames and the meat keeps. Whether you have paid or refused, no one can say — least of all Hank, who will not meet your eyes."}]},{"id":"ev_w3_3","week":3,"bg":"trail","cast":["june:kneel:0","eli:scared:2","alex:idle:-2"],"who":"june","text":"The snare holds a rabbit, alive, and the rabbit is screaming — not the thin panic-scream of prey, but a word, over and over, in a child’s voice: “help, help, help.” June’s hands hover over the wire and do not touch it. Eli has gone the color of old paper. The rabbit’s eyes are not a rabbit’s eyes.","choices":[{"t":"Cut it loose and run","sub":"Whatever it is, it is not dinner","fx":["sanity-1","trust:june+1"],"out":"The rabbit sits up, looks at each of you in turn like it is memorizing an order, and lopes into the fern on legs that bend wrong at the end."},{"t":"Kill it quickly and burn the body","sub":"Mercy and fire, in that order","fx":["fire+1","sanity-2","clues+1"],"out":"It stops screaming the instant the knife falls, and smiles. The body burns blue at the edges and leaves bones too long for any rabbit."},{"t":"Cage it and study it","sub":"Knowledge, kept in a box","fx":["clues+1","susp+1","sanity-1"],"out":"By morning the cage holds only a twist of shed skin and a smell of wet dog. It watched you sleep, June says, through eyes that learned blinking as it went.","who2":"june"},{"t":"Leave it screaming and move the snare line","sub":"Walk away from the sound","fx":["res:food-1","sanity-2"],"out":"The screaming follows you most of the way home, then stops all at once, like a hand closing over a mouth. Dinner is silent and small."}]},{"id":"ev_w3_4","week":3,"bg":"cabin","cast":["rosa:idle:-1","cole:idle:1","mara:idle:-3"],"who":"rosa","text":"Rosa counts the jerky twice and the number does not change: two strips gone, the cache string retied by hands that knew the knot. “I’m not accusing,” she says, in the voice of a woman accusing. “I’m counting. Counting says someone ate in the night,”andseven faces do their best to look like six innocent ones.","choices":[{"t":"Confess to a theft you didn’t commit","sub":"Take the blame, end the hunt","fx":["trustAll+1","susp-1","hp-1"],"out":"You say you were hungry and ashamed, and the room exhales. Your portion shrinks for two days, but the suspicion dies — mostly; Hank watches you with something like respect.","who2":"hank"},{"t":"Institute counted rations, witnessed","sub":"No trust required, only arithmetic","fx":["susp+1","res:food+1","trust:rosa+1"],"out":"Every strip is tallied aloud, morning and night. The thefts stop; so does most of the laughter at meals."},{"t":"Search everyone’s kit","sub":"Find the thief, lose the family","fx":["susp+2","trustAll-1","clues+1"],"out":"No jerky is found — only a twist of pale shed skin in the cache itself, where the food was. It has been inside; it has been helping itself, and letting you blame each other."},{"t":"Say nothing and watch the cache yourself","sub":"A night without sleep for the truth","fx":["hp-1","clues+1"],"out":"At 3 a.m. the cache string moves on its own, untied by fingers you cannot see in the dark; you raise the lamp and the fingers are gone, and the jerky with them."}]},{"id":"ev_w3_5","week":3,"bg":"lake","cast":["eli:kneel:-1","june:idle:1","alex:idle:-3"],"who":"eli","text":"Eli hauls in the fish trap and a fat trout flops onto the stones, belly slit already — neatly, from inside. In the cavity, where the heart should be, sits a silver coin, bright as a new eye. The trout’s mouth opens and closes around nothing. June says, very calmly, “I hate this lake; I hate it specifically.”","choices":[{"t":"Take the coin — silver is silver","sub":"A weapon, delivered strangely","fx":["inv:silver+1","sanity-1","flag:lake_coin"],"out":"The coin is warm. You wash it three times and it stays warm, like it remembers a pocket, or a body; Hank will not touch it, which settles nothing."},{"t":"Throw fish and coin back","sub":"Refuse every gift","fx":["sanity+1","trust:hank+1"],"out":"The lake takes it without a ripple, which is its own kind of answer. You eat roots that night and feel, absurdly, like you won."},{"t":"Eat the trout, melt the coin for shot","sub":"Food and ammunition in one catch","fx":["res:food+1","inv:silver+1","hp-1"],"out":"The trout tastes of river mud and pennies. Rosa melts the coin into rough shot that night, and Cole loads it with hands that only shake a little.","who2":"rosa"},{"t":"Leave the trap and fish no more","sub":"The lake is feeding you on purpose","fx":["res:food-1","clues+1"],"out":"You pull the traps for good. That night, from the dark water, comes a slow, deliberate splashing, like something applauding with one hand."}]},{"id":"ev_w3_6","week":3,"bg":"campfire","cast":["cole:idle:-1","alex:idle:1","hank:idle:-3"],"who":"cole","text":"Hunger has made Cole honest. “There’s a herd moving at dusk, half a mile out,” he says. “I can take one clean. But dusk is its hour, and we all know it,”andhis hands are steady; his ribs show through his shirt; everyone’s do; the fire pops, and seven stomachs answer.","choices":[{"t":"Send Cole with June as lookout","sub":"Two guns’ worth of eyes, one rifle","fx":["res:food+3","hp-1","trust:cole+1"],"out":"They come back after full dark, dragging a doe, walking backward the last hundred yards. “It followed the blood,” June says; “It let us keep her; I don’t know why.”","who2":"june"},{"t":"Forbid the dusk hunt","sub":"Hungry and whole beats fed and fewer","fx":["trust:cole-1","sanity-1","res:food-1"],"out":"Cole obeys with a face like a closed door. Roots and berries again; in the night, a deer screams once, close, and is cut off — a reminder of what dusk belongs to."},{"t":"Go yourself, with the flare","sub":"The leader eats last and risks first","fx":["res:food+2","inv:flare-1","hp-1"],"out":"You get the shot, the deer, and a long walk home inside a ring of red flare-light while something paces just outside it, learning the size of your courage."},{"t":"Set a night ambush instead — hunt the hunter","sub":"Turn hunger into a weapon","fx":["clues+1","sanity-1","flag:ambush_set"],"out":"You bait the clearing and wait in the cold until dawn. It never comes — but at first light there are prints behind every hiding place, where it stood and watched you watch."}]},{"id":"ev_w4_1","week":4,"bg":"campfire","cast":["alex:kneel:-1","rosa:build:1","walker:idle:3"],"who":"narr","text":"The storm arrives like a second flood falling upward — rain horizontal, the creek already over its banks, the fire hissing and shrinking in its pit. Every dry stick you own is in Rosa’s arms. Beyond the rain, upright and unhurried, a figure stands in the downpour that does not seem to touch it, watching your light die.","choices":[{"t":"Feed the fire everything dry","sub":"Tonight’s light over tomorrow’s","fx":["res:wood-3","fire+1","sanity+1"],"out":"The flames roar up through the rain and the figure steps back, then back again. You will be cold tomorrow; you will be alive to be cold."},{"t":"Move into the cabin and bar the door","sub":"Walls against water and worse","fx":["shelter+1","sanity-1"],"out":"Seven wet people in a dark cabin, listening to something test the door at intervals, politely, like a salesman who knows you are home."},{"t":"Rosa builds a storm shelter over the pit","sub":"Engineering against the sky","fx":["inv:scrap-1","trust:rosa+1","fire+1"],"out":"A lean-to of tin and tarp keeps the heart of the fire alive all night. Rosa accepts praise with a shrug and sleeps sitting up, wrench in hand.","who2":"rosa"},{"t":"Let the fire die and hide in the dark","sub":"No light, no target — no comfort","fx":["fire-1","sanity-2","clues+1"],"out":"In the black, you hear it enter the camp and move among the tents, breathing over each sleeper in turn. It leaves before dawn; nobody asks how you know; you all heard it."}]},{"id":"ev_w4_2","week":4,"bg":"cabin","cast":["rosa:run:-1","mara:idle:1","alex:idle:-3"],"who":"rosa","text":"Lightning takes the dead pine beside the cabin and the roof catches in a dozen places at once, blue-white fire running along the shingles like water uphill. Rosa is already shouting orders. Inside are the medkit, the food cache, and Hank’s book — and about ninety seconds to choose what the fire gets.","choices":[{"t":"Save the food cache first","sub":"Bellies before everything","fx":["res:food+2","hp-1"],"out":"You haul the cache out through smoke with your sleeves smoldering. The cabin survives, scorched and stinking, and so does dinner."},{"t":"Save Mara’s medkit and supplies","sub":"Wounds are coming; be ready","fx":["inv:medkit+1","trust:mara+1","hp-1"],"out":"Mara catches the medkit like a child tossed from a window. The food takes smoke damage, but when the bleeding starts — and it will — you will be ready.","who2":"mara"},{"t":"Save Hank’s book","sub":"Knowledge is the rarest supply","fx":["trust:hank+1","clues+1","res:food-1"],"out":"Hank holds the rescued book to his chest like a heart. “You chose right,” he says, and the certainty in his voice is its own kind of frightening.","who2":"hank"},{"t":"Fight the fire with lake water, all hands","sub":"Save the cabin itself","fx":["hp-2","shelter+1","sanity+1"],"out":"A bucket line in a thunderstorm, seven people passing water and terror hand to hand. The roof holds; at dawn you stand in the steam, blackened and grinning like survivors of a war."}]},{"id":"ev_w4_3","week":4,"bg":"lake","cast":["eli:idle:-1","alex:idle:1","cole:idle:-3"],"who":"eli","text":"Through the storm’s second night, Eli spots it from the ridge: a light, far off and low, moving along where the road used to be — headlights, maybe, or a rescue boat’s lamp sweeping the flood. It will pass in minutes. The flare in your pack would reach it. The flare is also the brightest weapon you own.","choices":[{"t":"Fire the flare at the light","sub":"Rescue now, defenseless later","fx":["inv:flare-1","flag:flare_signaled","sanity+1"],"out":"The flare arcs red over the water and the distant light stops, turns, and — slowly, terribly — turns away. Or was it ever a light at all; Eli does not speak for an hour."},{"t":"Save the flare, flash the mirror instead","sub":"A weaker signal, a kept weapon","fx":["clues+1","sanity-1"],"out":"Mirror-flashes die in the rain. The light moves on; you keep your flare and lose something harder to name, and Eli keeps watch long after his shift ends."},{"t":"Shout and bang pots, all seven","sub":"Noise costs nothing but dignity","fx":["sanity-1","susp+1"],"out":"You make a racket fit to wake the drowned. The light pauses — and from the trees behind you, something bangs a pot back, exactly in rhythm, learning."},{"t":"It is a lure. Say so, and stand down","sub":"Hank’s warning, heeded","fx":["trust:hank+1","clues+1"],"out":"“It learned headlights from our hoping,” Hank says. The light drifts closer to shore, waiting, then gutters out like a candle pinched between wet fingers.","who2":"hank"}]},{"id":"ev_w4_4","week":4,"bg":"trail","cast":["alex:kneel:-1","rosa:build:1","mara:kneel:-3"],"who":"narr","text":"The storm drops a pine across the trail and across the weakest of you — pinned at the leg, conscious, trying very hard to joke about it. The trunk is green and heavy as a car. Rain is still falling, the light is going, and from the treeline comes the familiar, patient sound of something settling in to watch you work.","choices":[{"t":"Rosa rigs a lever and lift together","sub":"Slow, safe, daylight gone","fx":["trust:rosa+1","healWeakest","hp-1"],"out":"Rosa’s lever groans, the trunk rises an inch, then two, and hands drag the trapped leg free. The walk home is in full dark, in a tight ring, and nothing touches you; this time."},{"t":"Cut the trunk with the camp axe","sub":"Fast work, flying chips, real risk","fx":["hurtWeakest","res:wood+2"],"out":"The axe bites and the trunk shifts wrong before it shifts right. The leg comes free — bent where legs should not bend — and Mara’s face does the arithmetic nobody wants.","who2":"mara"},{"t":"Splint first, lift second, no shortcuts","sub":"Mara’s way, whatever it costs in time","fx":["inv:medkit-1","healWeakest","trust:mara+1"],"out":"Mara splints the leg under the trunk, in the rain, by lantern light, talking the whole time. The lift, when it comes, is clean; the circling in the trees sounds almost disappointed."},{"t":"Fire a flare to keep it back while you work","sub":"Light as a wall","fx":["inv:flare-1","healWeakest","fire+1"],"out":"Red light floods the trail and the watching presence recoils into the wet dark. Under that burning minute you lift, drag, and run, and the flare dies exactly as the cabin door slams."}]},{"id":"ev_w4_5","week":4,"bg":"cabin","cast":["hank:kneel:-1","alex:idle:1","june:idle:-3"],"who":"hank","text":"The rain has washed the silver shot bright and the mud has taken everything else, and Hank kneels in the cabin doorway drawing a line of ash and salt across the threshold with a steady hand. “Old rules,” he says. “It cannot cross a threshold it has not been invited over — if the line is unbroken, and if nobody is fool enough to invite it.” He looks at each of you in turn.","choices":[{"t":"Learn the ritual and repeat it nightly","sub":"Discipline as defense","fx":["trust:hank+1","shelter+1","flag:threshold_line"],"out":"Every dusk the line is drawn, every dawn it is checked. Twice you find it scuffed from outside, as if something tested it with a toe, and thought better of it."},{"t":"Mock it gently, but let him draw it","sub":"Humor over belief","fx":["sanity+1","trust:hank-1"],"out":"The jokes die down by the third night, when the scratching at the door stops exactly at the line and goes no further. Nobody mocks the line after that."},{"t":"Extend the line around the whole camp","sub":"A bigger circle, a thinner one","fx":["inv:scrap-1","shelter+1","sanity-1"],"out":"Ash, salt, and silver filings ring the camp. It walks the perimeter all night, all night, and in the morning the line is intact and everyone is exhausted from listening."},{"t":"Ask Hank where he learned this","sub":"The veteran’s other war","fx":["clues+1","trust:hank+1"],"out":"“A village that isn’t on maps anymore,” Hank says. “We held forty-nine nights too; some of us,”andhe goes back to his line, and the conversation is over.","who2":"hank"}]},{"id":"ev_w4_6","week":4,"bg":"dawn","cast":["alex:idle:-1","mara:idle:1","walker:down:3"],"who":"narr","text":"Dawn after the storm: the world washed clean and steaming, and on the cabin door, at head height, a handprint burned into the wood — five fingers, then a sixth, half-formed, as if the hand changed while it pressed. The print is still warm. Whatever reached for your door in the night reached through firelight to do it, and paid for the touching.","choices":[{"t":"Cut the handprint out and keep it","sub":"Proof, and maybe a weapon","fx":["clues+1","inv:scrap+1","sanity-1"],"out":"Rosa saws the panel free and Hank wraps it in cloth without touching the print. “It marked us,” he says; “Now we hold a piece of the marking; that cuts both ways.”","who2":"hank"},{"t":"Burn the door and hang a new one","sub":"Erase the claim","fx":["res:wood-2","shelter+1","fire+1"],"out":"The old door burns with a smell of hair and hot iron. The new door is green wood and iron straps, and sleeping behind it feels like a decision instead of a hope."},{"t":"Press your own hand into the print","sub":"Know your enemy’s size","fx":["sanity-2","clues+1","flag:touched_the_print"],"out":"Your hand fits inside it like a child’s in a glove. For a moment the warmth pulses, once, in time with your heart — and you snatch your hand back, and do not tell anyone it pulsed."},{"t":"Leave it as a warning to yourselves","sub":"Look at it every morning","fx":["sanity-1","trustAll+1"],"out":"The print becomes the camp’s clock and conscience: every dawn, seven people look at what reached for them, and get to work. Fear, organized, is almost strength."}]},{"id":"ev_w5_1","week":5,"bg":"trail","cast":["june:kneel:-1","cole:idle:1","alex:idle:-3"],"who":"june","text":"Every one of June’s trap lines has been cut — not sprung, cut, with a blade, and the cut ends tied into little bows. June holds one up between finger and thumb like evidence at a trial. “It doesn’t have a knife,” she says. “So either it grew hands that can tie bows, or one of us did this,”andthe silence that follows has a shape, and the shape is a circle of seven.","choices":[{"t":"Blame the walker, loudly, together","sub":"Unity as a decision","fx":["trustAll+1","susp-1"],"out":"You say it together, like a creed: it did this, it wants us divided. Whether it is true matters less than that, for tonight, you all choose to believe it."},{"t":"Examine the cuts for a blade’s signature","sub":"Evidence before accusation","fx":["clues+1","susp+1"],"out":"The cuts are too clean for claws and too ragged for steel — made by something between, like a tooth used as a knife. June exhales; “Okay; okay; it can tie bows; great; wonderful.”","who2":"june"},{"t":"Set a trap for the trap-cutter","sub":"Bait the saboteur, whoever it is","fx":["inv:scrap-1","clues+1","sanity-1"],"out":"The bell-line rings at midnight and the whole camp arrives with weapons to find a bow tied in the center of the clearing, and footprints that begin nowhere and end nowhere."},{"t":"Quietly watch June herself","sub":"The trapper knows the lines best","fx":["susp+2","trust:june-1"],"out":"June catches you watching on the second night and understands instantly. “Really?” she says, and something between you cracks that rations cannot mend."}]},{"id":"ev_w5_2","week":5,"bg":"cabin","cast":["mara:idle:-1","alex:idle:1","hank:idle:-3"],"who":"mara","text":"Mara lays the medkit open on the table like a body. “Painkillers. Half of them. Gone,”andher voice is surgical and furious; “Someone is hurting more than they’re saying, or someone is stockpiling, or—” she stops, because the third option is standing outside every window at once, wearing patience like a coat.","choices":[{"t":"Amnesty: return them, no questions","sub":"Mercy first, answers later","fx":["trust:mara+1","susp-1","inv:medkit+1"],"out":"By morning half the pills are back in the kit, in a twist of leaf. No one confesses; Mara counts, nods once, and lets the matter die with dignity."},{"t":"Ask who is hiding an injury","sub":"Pain confessed is pain treated","fx":["healWeakest","trustAll+1"],"out":"It comes out slowly: a cracked rib, hidden for a week out of pride. Mara treats it with furious tenderness, and the camp learns that secrecy is just bleeding on the inside.","who2":"mara"},{"t":"Lock the medkit with Rosa’s padlock","sub":"Security over trust","fx":["susp+1","inv:medkit+1","trust:rosa+1"],"out":"The lock clicks and something in the room clicks with it, colder. The pills stop vanishing; so does the easy way people used to ask Mara for help."},{"t":"Suspect it took them to learn your weaknesses","sub":"It studies what you need","fx":["clues+1","sanity-1"],"out":"“It knows we bleed now,” Hank says. “It knows what we take for pain; it is learning the shape of us from the inside,”andnobody sleeps well, but nobody is blamed, either.","who2":"hank"}]},{"id":"ev_w5_3","week":5,"bg":"cabin","cast":["cole:idle:-1","alex:idle:1","mara:idle:-3"],"who":"cole","text":"Cole finds the note in his own pack, in {hero}’s handwriting, perfect down to the way the t’s are crossed: “Leave Cole on the ridge. He slows us. It will take him and let the rest go.” Cole reads it twice and hands it over without a word; his hand is steady; that is the worst part — he has already decided what he believes, and he is waiting to see if it is true.","choices":[{"t":"Burn it in front of everyone","sub":"The lie dies in firelight","fx":["fire+1","trust:cole+1","susp-1"],"out":"The note curls and blackens and Cole watches it burn like a man watching weather. “It writes now,” he says at last; “That’s new; that’s worse.”"},{"t":"Compare handwriting, letter by letter","sub":"Prove the forgery","fx":["clues+1","susp+1"],"out":"The forgery is perfect except for one thing: it spells Cole’s name the way it sounds, not the way it is written. It hears you; it has never read you; there is a difference, and the difference is a weapon."},{"t":"Ask who had access to Cole’s pack","sub":"The circle narrows","fx":["susp+2","trustAll-1"],"out":"Everyone had access. Everyone always has access; the question itself does the damage the note was written to do, and somewhere in the trees, something is pleased."},{"t":"Tell Cole the truth: you have thought it","sub":"Honesty as a blade, shared","fx":["trust:cole+1","sanity-1","flag:confessed_thought"],"out":"“Every leader thinks it,” you say. “Thinking it isn’t doing it,”andCole nods slowly; “Then we’re both still people,” he says, and shoulders his rifle, and the matter rests."}]},{"id":"ev_w5_4","week":5,"bg":"cabin","cast":["rosa:build:-1","eli:idle:1","alex:idle:-3"],"who":"rosa","text":"Rosa’s salvaged radio coughs static for an hour, then a voice, warm and official: “—rescue coordination, we have your position, proceed to the lake’s north shore at midnight for extraction, repeat, north shore, midnight, come alone and quiet so we can—” The voice says {hero}’s name. The voice knows things no rescue coordinator could know, like what you had for dinner.","choices":[{"t":"Go to the north shore, armed and together","sub":"If it is rescue, be there; if not, be ready","fx":["hp-1","clues+1","sanity-1"],"out":"No boat. No light; only a shape on the water that stands up as you watch, wearing the idea of a rescuer like a coat two sizes wrong; you back away in good order, hearts hammering."},{"t":"Answer the radio and interrogate it","sub":"Make it prove itself","fx":["clues+1","sanity-1","flag:radio_tested"],"out":"You ask for the name of the county sheriff. The voice laughs with Rosa’s laugh and says, “Come alone and quiet,”andRosa smashes the radio with her wrench, methodically, like a job.","who2":"rosa"},{"t":"Ignore it and double the watch","sub":"No lure is worth a life","fx":["shelter+1","sanity-1"],"out":"At midnight, from the north shore, a light sweeps the water three times, patient as a lighthouse. Nobody goes; in the morning there are wet footprints on the cabin roof."},{"t":"Send Eli alone — he is fastest","sub":"Speed as safety. Maybe","fx":["hp-2","trust:eli-1","susp+1"],"out":"Eli comes back at a dead run, bleeding from one shoulder, with no memory of the shore at all. “It said my name in Mom’s voice,” he keeps saying; “It said come home.”"}]},{"id":"ev_w5_5","week":5,"bg":"campfire","cast":["hank:idle:-1","cole:idle:1","alex:idle:-3"],"who":"hank","text":"Hank empties his pockets onto the log by the fire: six silver bullets, green with age, and a book bound in something that is not leather. “I’ve been saving these for the night it comes through the door,” he says. “And the book for the night after that, if there is one.” Cole picks up a bullet and weighs it like a verdict; “Six,” he says; “There are seven of us.”","choices":[{"t":"Give the bullets to Cole, all six","sub":"The best shot holds the silver","fx":["inv:silver+2","trust:cole+1","trust:hank+1"],"out":"Cole loads them one by one, naming each for a person at the fire. The seventh name he keeps to himself, and the rifle across his knees looks heavier and lighter at once."},{"t":"Divide the silver among everyone","sub":"No one defenseless, no one lethal","fx":["inv:silver+1","trustAll+1"],"out":"A bullet apiece, worn on cords, kept in pockets, held in fists at night. It is not enough to kill it; it is enough to make it hesitate, and hesitation is a kind of armor."},{"t":"Ask Hank to read from the book aloud","sub":"Know the enemy’s true name","fx":["clues+1","sanity-2","flag:heard_the_name"],"out":"The words make the fire lean away. Hank reads one page and stops, sweating; “Its name is a door,” he says; “We open it once, at the end, or never.”","who2":"hank"},{"t":"Demand Hank explain his past, all of it","sub":"No more secrets in this camp","fx":["trust:hank-1","clues+1","susp+1"],"out":"He tells it flatly: another woods, another forty-nine nights, four who walked out of seven. “I swore I’d be ready if it ever wore a face near me again,”andnobody calls him crazy after that."}]},{"id":"ev_w5_6","week":5,"bg":"campfire","cast":["alex:idle:0","mara:idle:-2","cole:idle:2","walker:idle:3:mimic"],"who":"narr","text":"It has come to this, on the thirty-fifth night: seven people around a fire, each wondering if the face beside them is worn or born. Someone — no one admits who — has suggested the test: silver to every palm, fire to every shadow, and anyone who refuses walks into the trees alone. The fire pops. Every hand in the circle is suddenly very visible, and very still.","choices":[{"t":"Silver to every palm, yours first","sub":"The leader bleeds first, or proves first","fx":["inv:silver-1","susp-1","trustAll+1","clues+1"],"out":"Palm after palm: cool silver, no smoke, no screaming. Seven humans, proven, laughing with relief that borders on hysteria; outside the light, something turns away, denied its favorite game."},{"t":"Refuse the test — trust is the test","sub":"Division is its weapon; drop it","fx":["trustAll+1","sanity-1","flag:refused_test"],"out":"“If we start testing each other, it has already won the only way it can,” you say. The circle holds; that night the voice outside tries every name you own, and gets no answer but silence."},{"t":"Exile the one you suspect most","sub":"Safety through cruelty","fx":["susp+2","trustAll-1","hurtWeakest"],"out":"The exile walks into the dark with a lantern and does not look back. The camp is quieter, safer-feeling, and smaller in a way that has nothing to do with numbers; dawn brings no body, and no relief."},{"t":"Sleep in a ring, heads to the fire, all night","sub":"Watch each other sleep","fx":["sanity-1","shelter+1","clues+1"],"out":"Seven heads to the fire, feet to the dark, like spokes of a wheel. Twice in the night a face leans over the ring from outside, counting you, and twice the fire is fed and it withdraws."}]},{"id":"ev_w6_1","week":6,"bg":"den","cast":["eli:crouch:-1","alex:idle:1","hank:idle:-3"],"who":"eli","text":"Eli finds it by following the silence: a sinkhole under the oldest trees, its mouth hung with bones on sinew strings that chime, faintly, in no wind. The air coming up is warm and smells of wet fur and old blood. “It sleeps here,” Eli whispers. “Or it keeps what it’s worn here; I couldn’t tell, and I didn’t stay to learn.”","choices":[{"t":"Mark the den and withdraw","sub":"Knowledge now, assault later","fx":["clues+1","flag:den_found","sanity-1"],"out":"You mark the trail with three stacked stones and back away from the chiming bones. That night it circles the camp faster than usual, agitated, as if it knows you know."},{"t":"Descend now, lanterns and silver ready","sub":"Strike while it hunts","fx":["clues+1","hp-1","sanity-2"],"out":"The den goes down farther than the hill should allow. You come up with a map in your head, a smell in your clothes, and the certainty that it was home the whole time, watching from a side passage."},{"t":"Smoke it out with green wood","sub":"Fire’s cousin, sent underground","fx":["res:wood-2","fire+1","clues+1"],"out":"Smoke pours from a dozen cracks in the hillside, mapping the den’s hidden mouths. Nothing comes out; from deep below comes a coughing that turns, deliberately, into laughter."},{"t":"Leave it alone — some doors stay shut","sub":"Survival over victory","fx":["sanity+1","trust:hank-1"],"out":"Hank shakes his head all the way home. “It will come to us in the end anyway,” he says; “The only choice is whether we meet it fed and ready, or asleep.”","who2":"hank"}]},{"id":"ev_w6_2","week":6,"bg":"den","cast":["alex:idle:-1","mara:scared:1","walker:idle:3"],"who":"narr","text":"Inside the den’s first chamber, the walls are hung with faces — not masks, not trophies: faces, slack and perfect, each one someone’s mother, brother, lover, kept like coats on hooks. Mara makes a sound and covers her mouth. One of the faces, near the back, is yours. It is newer than the others; it is still being finished.","choices":[{"t":"Burn the faces, all of them","sub":"Deny it every disguise","fx":["fire+1","clues+1","sanity-1","flag:burned_faces"],"out":"They burn like wet paper and scream like kettles, each in its owner’s voice, and then the chamber is only ash and silence. Somewhere above, something shrieks with a grief that sounds almost human."},{"t":"Take your own face down and carry it out","sub":"Proof, and a kind of rescue","fx":["sanity-2","clues+1","flag:took_own_face"],"out":"It is lighter than skin should be and warm as a held hand. You carry it out folded in your shirt, and that night you dream its dreams: the camp, from outside, in the dark, hungry."},{"t":"Search the chamber for silver and supplies","sub":"Loot the monster’s pantry","fx":["inv:silver+2","inv:medkit+1","res:food+1"],"out":"In a niche: coins, a wedding ring, a medkit from some earlier party, tinned food decades old. You take it all; the dead, Hank says, would want you armed.","who2":"hank"},{"t":"Flee before it returns","sub":"Some sights cost too much","fx":["sanity-1","hp-1"],"out":"You run the tunnel in lantern-light, faces brushing your shoulders like hanging laundry. You do not stop until the fire, and nobody asks what you saw, because your faces answer."}]},{"id":"ev_w6_3","week":6,"bg":"trail","cast":["cole:idle:-1","walker:run:2","june:idle:-3"],"who":"cole","text":"It comes at Cole on the trail in broad daylight, wearing June’s face and June’s walk, and it is the walk that saves him — June favors her left knee, and this thing does not. Cole fires from the hip. The silver takes it in the ribs and it goes down screaming in June’s voice, then Cole’s, then its own, and drags itself into the fern leaving a blood trail black as tar.","choices":[{"t":"Follow the blood trail now, finish it","sub":"Wounded prey, cornered monster","fx":["clues+1","hp-2","inv:silver-1"],"out":"The trail leads to the den and stops at a wall of stone that was not there yesterday. Behind you, unhurried, comes the sound of something large standing up; you run, and it lets you, and that is the message."},{"t":"Collect the black blood for Hank’s book","sub":"Its blood is a key, maybe","fx":["clues+1","trust:hank+1","flag:walker_blood"],"out":"Hank bottles the blood with hands that finally shake. “With this,” he says, “the name will hold; with this, we can end it instead of surviving it.”","who2":"hank"},{"t":"Fall back and fortify — it will retaliate","sub":"Expect the answer tonight","fx":["shelter+1","res:wood-1","sanity-1"],"out":"You ring the cabin with firewood and firelight and wait. It comes at midnight and walks the ring for hours, limping, wearing Cole’s face, holding its ribs, learning pain."},{"t":"June tends Cole, who is shaking apart","sub":"He shot his friend’s face","fx":["trust:june+1","trust:cole+1","sanity+1"],"out":"“You knew my walk,” June says, gripping his shoulder. “You knew me,”andCole laughs once, brokenly, and the camp understands: being known, exactly and particularly, is the armor it cannot wear.","who2":"june"}]},{"id":"ev_w6_4","week":6,"bg":"den","cast":["alex:run:-1","cole:idle:1","walker:attack:3"],"who":"narr","text":"The scream comes from the den trail at dusk — the weakest of you, dragged by one ankle toward the sinkhole, clawing furrows in the mud, calling {hero}’s name in a voice that is entirely, terribly their own. The thing hauling them is already half-changed, face sliding between theirs and something older. You have seconds, and a rifle, and a flare, and no good choices.","choices":[{"t":"Charge in with fire and hands","sub":"Your body between it and them","fx":["hp-2","healWeakest","sanity-1"],"out":"You hit it with a burning brand and your whole weight and it lets go more from surprise than pain. You drag your friend home by the collar, both of you bleeding, both of you alive, which tonight counts as victory."},{"t":"Cole takes the shot, silver, past your friend","sub":"One bullet, two bodies, no margin","fx":["inv:silver-1","hurtWeakest","clues+1"],"out":"The shot takes it through the shoulder and it drops its prey and is gone into the trees. Your friend lives, deaf in one ear from the muzzle blast, and Cole does not sleep for two days.","who2":"cole"},{"t":"Fire the flare into the den mouth","sub":"Light the dark it is dragging them into","fx":["inv:flare-1","fire+1","healWeakest"],"out":"The flare lodges in the bone chimes and the whole sinkhole mouth blazes red. It recoils from the light, shrieking, and hands haul your friend back into the world of the living."},{"t":"Hesitate — is the scream even real?","sub":"It has worn voices before","fx":["killWeakest","sanity-2","susp+1"],"out":"The hesitation lasts three seconds. It is enough; the mud furrows end at the sinkhole, and the screaming stops in a way that will be heard, by everyone, for the rest of their lives."}]},{"id":"ev_w6_5","week":6,"bg":"den","cast":["rosa:build:-1","hank:idle:1","alex:idle:-3"],"who":"rosa","text":"Rosa has been sketching on bark for an hour: the den’s mouths, the slope, the dead pines above it. “We drop the pines, we collapse the main chamber, we burn what’s left,” she says. “It’s a trap the size of a house. It only works once, and only if it’s home,”andHank looks at the sketch the way other men look at scripture.","choices":[{"t":"Build the collapse trap","sub":"Engineering as exorcism","fx":["inv:scrap-2","res:wood-2","flag:den_trap","shelter+1"],"out":"Two days of sawing, rigging, and rope. The hillside becomes a held breath; all that remains is to lure it home and pull the world down on it."},{"t":"Bait the den with food and wait","sub":"Hunger, turned against it","fx":["res:food-2","clues+1"],"out":"The bait vanishes the first night and the second. On the third, the bones chime in a pattern — almost a rhythm, almost a thank-you — and you understand it is eating your patience, too."},{"t":"Save Rosa’s plan for the final night","sub":"One trap, used at the right hour","fx":["flag:trap_saved","sanity+1"],"out":"“Night forty-nine,” Rosa says, rolling the bark sketch like a scroll. “When it comes for the last of us, it comes home first; they always come home.”","who2":"rosa"},{"t":"Abandon the den — fortify the cabin instead","sub":"Defense over ambush","fx":["shelter+1","res:wood-2"],"out":"Boards, stakes, firewood stacked like a wall. The cabin becomes a small wooden country, and if the war comes, it will come to your borders, on your ground."}]},{"id":"ev_w6_6","week":6,"bg":"campfire","cast":["hank:kneel:-1","alex:idle:1","mara:idle:-3"],"who":"hank","text":"On the forty-second night Hank opens the book by firelight and the flames bend toward the pages like listeners. “I can speak its name and bind it to one shape for one hour,” he says. “Long enough to kill, if we’re ready. The cost is—” he turns a page, and his shadow turns a moment later, “—the cost is mine to pay; don’t ask me to itemize it.”","choices":[{"t":"Accept Hank’s bargain","sub":"His cost, your chance","fx":["flag:name_bargain","trust:hank+1","clues+1"],"out":"Hank closes the book and nods, and something in his face settles like a man who has finally set down a pack carried for forty years. “Night forty-nine, then,” he says."},{"t":"Refuse — no one pays alone","sub":"Seven of you, or none","fx":["trustAll+1","sanity+1"],"out":"“Then we pay together, in smaller coin,” Hank says, and begins teaching everyone the first syllable, so the name can be spoken by many throats and borne by many shoulders."},{"t":"Ask Mara to watch Hank for changes","sub":"The book is already costing him","fx":["trust:mara+1","susp+1","clues+1"],"out":"Mara notes it quietly: Hank’s reflection lags, his appetite is gone, he answers questions a breath before they are asked. The book is reading him back.","who2":"mara"},{"t":"Burn the book tonight","sub":"No doors opened, no names spoken","fx":["fire+1","trust:hank-1","sanity+1"],"out":"The book burns for an hour and the smoke smells of rain on hot stone. Hank watches without protest; “Then we do it with silver and fire,” he says, “like the first ones did.”"}]},{"id":"ev_w7_1","week":7,"bg":"campfire","cast":["alex:idle:-1","mara:idle:0","cole:idle:2","june:idle:-3"],"who":"narr","text":"The last week opens with the creek falling at last — mud, then stones, then a thread of water where the flood used to be. Rescue, if the world remembers you, is days away now, and the thing in the trees knows it: the circling is faster, the voices bolder, the faces at the windows almost right. It is running out of nights, and it has decided to spend them.","choices":[{"t":"Ring the camp with fires, all night, every night","sub":"A wall of light, paid in wood","fx":["res:wood-3","fire+1","sanity+1"],"out":"Five fires, tended in shifts, and the dark keeps its distance like a tide held back by hands. You are burning your future warmth to buy your present, and it is worth every stick."},{"t":"Ration the wood and trust the threshold line","sub":"Hank’s ash against its hunger","fx":["shelter+1","sanity-1"],"out":"The line holds, night after night, scuffed and redrawn. It stands beyond it wearing each of you in turn, asking, in your own voices, to be let in out of the cold."},{"t":"Send Eli to check the road daily","sub":"Know the hour rescue becomes possible","fx":["clues+1","hp-1","flag:road_watched"],"out":"Eli reports the water dropping a hand’s breadth a day. “Three more nights,” he says, and the camp takes up the count like a prayer: three, two, one, dawn."},{"t":"Celebrate surviving this far","sub":"A feast from the last stores","fx":["res:food-2","sanity+2","trustAll+1"],"out":"You eat the good tins and tell the story of the worst nights until they turn, in the telling, into something almost like adventure. Outside, it listens to you laugh, and hates the sound."}]},{"id":"ev_w7_2","week":7,"bg":"trail","cast":["alex:idle:-1","alex:idle:1:mimic","cole:idle:-3"],"who":"narr","text":"On the trail at dusk you meet yourself coming the other way — your face, your coat, your walk, perfected. It stops when you stop. It smiles when you do not. “{hero},” it says, in your voice, with your exact weariness, “you can rest now; I’ll go back to them; they’ll never know; isn’t that what you want; to rest?”","choices":[{"t":"Attack it with the silver in your fist","sub":"Your face, its throat","fx":["inv:silver-1","hp-2","clues+1"],"out":"Fighting yourself is the strangest thing you have ever done, and the silver burns a handprint into its cheek that smokes as it flees. It will wear your face with a scar now; let it; let them know it by that."},{"t":"Ask it what only you would know","sub":"It wears the face, not the life","fx":["clues+1","sanity-1"],"out":"It answers everything — birthdays, shames, the name you called the dog. Then you ask what you are afraid of becoming, and it hesitates, and in the hesitation you walk past it, untouched, shaking."},{"t":"Run for camp shouting the code word","sub":"Let the circle judge","fx":["hp-1","susp+1","trustAll+1"],"out":"You arrive screaming the code word and it arrives a breath later, screaming it too, and Cole’s rifle swings between two identical faces while everyone shouts at once. The silver test settles it; barely."},{"t":"Listen. Just for a moment, listen","sub":"It is offering rest","fx":["sanity-2","killWeakest","flag:listened_to_offer"],"out":"You listen a moment too long, and while it holds your eyes with your own, something else — or the same thing, in the way of its kind — takes the weakest of you from the trail behind. The camp is six by dark, and it is your fault, and everyone knows whose fault it is."}]},{"id":"ev_w7_3","week":7,"bg":"lake","cast":["eli:idle:-1","rosa:idle:1","alex:idle:-3"],"who":"eli","text":"Eli comes down from the ridge with his arms windmilling: lights, real ones, on the far road — a work crew, a grader, the slow machinery of the world remembering this valley. The creek is crossable at the shallows, chest-deep and freezing. Two nights, maybe three, and the road opens. The trees, hearing the news in your voices, go very quiet.","choices":[{"t":"Cross now, all seven, in daylight","sub":"Cold water, open road, no more nights","fx":["hp-2","flag:crossed_early","sanity+1"],"out":"The crossing is brutal and glorious — chest-deep, hand to hand, packs held high. On the far bank you look back and the treeline is full of faces, all of them yours, watching you leave; you do not wave."},{"t":"Wait for the road crew, fortified","sub":"Two more nights, on your ground","fx":["shelter+1","sanity-1"],"out":"You signal the crew with mirror and smoke and get, at last, an answering flash. Two nights; you have survived forty-six; the arithmetic feels like a promise and a threat."},{"t":"Send Eli across alone to bring help back","sub":"Fastest feet, coldest water","fx":["hp-1","trust:eli+1","clues+1"],"out":"Eli crosses like an otter and vanishes up the far road. By dusk there is a new light on the ridge, steady and human, and the camp cheers until their throats give out."},{"t":"It will try to stop the crossing — prepare for war","sub":"Silver, fire, and a plan","fx":["inv:scrap-1","shelter+1","flag:final_plan"],"out":"Rosa lays out the last plan on bark: fires, silver, the threshold, the name if Hank dares. “It has two nights to take us,” she says; “Let’s make them expensive.”","who2":"rosa"}]},{"id":"ev_w7_4","week":7,"bg":"cabin","cast":["alex:idle:-1","cole:idle:1","walker:attack:3","mara:idle:-3"],"who":"narr","text":"On the forty-eighth night it comes through the roof. No voices, no faces, no games — just weight and claws and a shape that fills the cabin door like poured darkness, wearing the weakest of you like a glove to get past the threshold line. The lamp goes over. The fire is ash; Cole is shouting for light, Mara for room, and it is already inside, among you, in the dark.","choices":[{"t":"Flare, point-blank, into its face","sub":"Light as a weapon, at arm’s length","fx":["inv:flare-1","fire+1","hp-1"],"out":"The flare ignites in its face and the cabin becomes a red noon. It tears backward through the door it came through, screaming in seven voices, and the threshold line, redrawn in its own black blood, holds till dawn."},{"t":"Cole fires silver into the dark, by sound","sub":"Trust the marksman’s ears","fx":["inv:silver-1","hurtWeakest","clues+1"],"out":"Three shots in the black, each closer to the screaming. The third connects and the weight lifts off the room like a storm passing; someone is bleeding who should not be, but everyone is breathing.","who2":"cole"},{"t":"Hank speaks the name","sub":"The door opens, the cost comes due","fx":["flag:name_spoken","sanity-2","clues+1"],"out":"Hank’s voice fills the cabin with a word that is not a word, and the thing freezes mid-lunge, locked in one shape, visible at last — and what is visible is worse than anything it wore. Then every weapon in the room speaks at once.","who2":"hank"},{"t":"Someone must hold the door. Choose who","sub":"The oldest arithmetic there is","fx":["killWeakest","sanity-2","trustAll-1"],"out":"The door holds. That is the sentence that will be said at the funeral, and it is true, and it is not enough; the rest of you live because one of you stood in a doorway in the dark and did not move."}]},{"id":"ev_w7_5","week":7,"bg":"den","cast":["alex:idle:-1","hank:kneel:1","walker:idle:3"],"who":"hank","text":"Night forty-nine. The road crew’s lights are a mile off and closing, and Hank stands at the den mouth with the book, the blood, and a face like a closing door. “It will come home before dawn,” he says. “They always come home; we end it here, or it follows us out wearing one of us, and the world gets a new neighbor,”andthe bone chimes are ringing, softly, in no wind.","choices":[{"t":"Spring Rosa’s collapse trap on it","sub":"The house-sized trap, at last","fx":["flag:den_collapsed","fire+1","clues+1"],"out":"It comes home wearing your face, and Rosa pulls the rope, and the hillside folds down on it like a closing fist. The screaming goes on a long time under the earth; then, near dawn, it stops — or moves too deep to hear.","who2":"rosa"},{"t":"Hank binds it with the name; Cole finishes it","sub":"Silver and syllables together","fx":["inv:silver-1","flag:walker_bound","sanity-1"],"out":"The name locks it in its true shape, vast and wrong and suddenly, terribly mortal. Cole’s last silver bullet takes it through the heart it turns out to have; it dies wearing, for one instant, every face it ever stole.","who2":"cole"},{"t":"Walk away. Rescue is here. Let it keep the woods","sub":"Survival is the victory","fx":["sanity-1","flag:left_it_alive","susp+1"],"out":"You walk toward the lights and do not look back, and mostly it works. Mostly; but some nights, in the years after, a familiar voice will call from a dark treeline, and you will have to decide again not to answer."},{"t":"Go into the den alone, so the others can leave","sub":"One life for the road home","fx":["killWeakest","sanity-2","flag:sacrifice_at_den"],"out":"The chimes ring, the dark takes its due, and the others reach the road crew as the sun rises — fewer than seven, alive because of it, carrying a story no one will ever quite believe."}]},{"id":"ev_w7_6","week":7,"bg":"dawn","cast":["alex:idle:-1","mara:idle:0","eli:idle:2","hank:idle:-3"],"who":"narr","text":"Dawn of the fiftieth day breaks over a road that exists again: graders, trucks, a state trooper with coffee and a clipboard, and the ordinary world rushing back in like water into a footprint. Behind you the woods stand green and innocent. The trooper asks what happened out there, and every survivor looks at {hero}, because the answer is a door too, and you are the one who decides whether it opens.","choices":[{"t":"Tell the whole truth, every impossible word","sub":"Let the record show what hunts here","fx":["clues+1","sanity+1","flag:told_truth"],"out":"You tell it plainly, and the trooper’s pen slows, and stops. He looks at the treeline a long time; “We’ll put up signs,” he says at last, which is not nothing; it might even be enough."},{"t":"Say only: flood, hunger, and we held on","sub":"Protect the living from the story","fx":["trustAll+1","sanity+1"],"out":"The survivors nod, one by one, sealing the pact. Some things are carried together or not at all, and this will be carried together, in silence, for the rest of your lives."},{"t":"Go back and burn the den before leaving","sub":"Finish it in daylight","fx":["fire+1","hp-1","flag:burned_den_dawn"],"out":"With troopers watching from the road, you burn the sinkhole until the bone chimes melt. Nothing screams; that is either the best sign of all, or the worst, and you choose to believe it is the best."},{"t":"Count the survivors one last time","sub":"Seven went in. Count who came out","fx":["susp+1","sanity-1","clues+1"],"out":"You count heads in the morning light, slowly, the way Hank taught you. The number is right; the faces are right; you count again anyway, and you will count again at every gathering, forever, just to be sure."}]}];
+  var CAMP_MILESTONES = {"intro":[{"who":"narr","bg":"trail","cast":["cole:walk:-3","eli:walk:-2","alex:walk:-1","mara:walk:0","june:walk:1","rosa:walk:2","hank:walk:3"],"text":"The flood took the road behind you. Not cracked it, not covered it — took it, guardrail, gravel, and the little wooden bridge, all of it grinding away in brown water full of pine trunks. Seven friends stand in the rain with wet packs and no way back. The woods ahead are the only direction left."},{"who":"alex","bg":"trail","cast":["alex:idle:-1","mara:scared:0","eli:scared:1","hank:idle:2"],"text":"“Listen to me, because I need everybody hearing the same facts. The ranger on the radio was clear: the washout cut us off completely. No rescue crew can cross until the water drops and they rebuild the crossing. That is forty-nine nights. Seven weeks. Rescue is possible after the forty-ninth night — not before. We survive until then, together, or we do not survive at all.”"},{"who":"rosa","bg":"cabin","cast":["rosa:build:-1","alex:idle:0","mara:kneel:1","june:idle:2"],"text":"Rosa has the old ranger cabin inventoried in twenty minutes, chalk on the doorframe. “Roof mostly holds. Stove works. Canned food for maybe two weeks if we are stupid, longer if we are not. Well water is clean. I can make this place defensible, but I cannot make it comfortable. Nobody touch the generator until I label the wires.”"},{"who":"cole","bg":"cabin","cast":["cole:crouch:-2","june:crouch:-1","hank:idle:1","eli:idle:2"],"text":"Cole reads the mud outside the door the way other people read headlines. “Deer, raccoon, one bear, old sign. And this.” His finger hovers over a print too long for a boot and too narrow for a paw. “Whatever made that walked upright, then went down on all fours, then stood up again. In the same ten feet.”"},{"who":"hank","bg":"campfire","cast":["hank:idle:-1","alex:idle:0","mara:idle:1","cole:idle:2","eli:scared:3"],"text":"Hank feeds the first fire like it owes him money. “My grandmother hunted these woods and would not sleep in them. There is a thing here that wears faces. It borrows voices. It will call you by name in your mother’s mouth. Two things it fears, and only two: fire, and silver. Remember that when remembering gets hard.”"},{"who":"june","bg":"campfire","cast":["june:idle:-2","mara:idle:-1","alex:idle:0","hank:idle:1","rosa:idle:2"],"text":"June is already bending wire into snares, grinning the grin she uses on bad news. “Forty-nine nights, a face-stealer, and Cole’s cooking. Fine. But if something out there can wear us, we need a way to prove we are us. A code word, {hero}. You pick it. Everybody learns it tonight, or nobody trusts anybody by night seven.”"},{"who":"narr","bg":"campfire","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:idle:1","rosa:idle:2","hank:idle:3"],"text":"Seven faces in the firelight, all of them real — this once, you are sure of that. Beyond the light, the flooded woods drip and settle and listen. Forty-nine nights begin now. What is the word that means we are still ourselves?","choices":[{"t":"“Pineapple.” June’s word — absurd, unforgettable.","sub":"Nobody out there would guess it. Nobody in here will forget it.","fx":["flag:codeword","flag:codeword_pineapple","trust:june+1","trust:eli+1"],"out":"“Pineapple,” June repeats, delighted, and for one second everyone is laughing in the rain. Hank nods once, slowly. “Good. A silly word is a strong lock. It cannot practice what it cannot imagine.” Seven voices say it back. The dark says nothing. Yet."},{"t":"“Lantern.” Rosa’s word — what we carry through the dark.","sub":"A word about fire. Hank approves; the fire seems to lean in.","fx":["flag:codeword","flag:codeword_lantern","trust:rosa+1","trust:hank+1","fire+1"],"out":"“Lantern,” Rosa says, and chalks it inside the cabin door where only the seven of you will see it. Hank builds the fire higher without being asked. “Say it like you mean the light,” he tells you. “It hates being reminded.”"},{"t":"Let Hank choose the old word his grandmother used.","sub":"A word older than the cabin. It may mean more than safety.","fx":["flag:codeword","flag:codeword_oldword","trust:hank+2","clues+1","susp+1"],"out":"Hank is quiet so long the fire pops twice. Then he speaks a word that is not English and not quite a word at all, and makes each of you repeat it until your throats ache. “She said it was a handle,” he mutters. “On us. Or on it. Never was sure.”"},{"t":"“No code words. We are not feeding this superstition.”","sub":"Work instead: wood, walls, watches. Trust your eyes.","fx":["flag:no_codeword","trust:hank-1","trust:june-1","res:wood+2","sanity+1"],"out":"You set the watch rotation and send everyone for firewood while the light lasts, and the work steadies them more than any ritual. Hank obeys without argument, which is worse than arguing. “Eyes lie first, {hero},” he says to the trees. “That is the whole of its religion.”"}]}],"n7":[{"who":"narr","bg":"campfire","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","rosa:idle:2","hank:idle:3"],"text":"Night seven. A week of rain, snares, and short sleep, and the camp has a rhythm now — until Eli comes crashing out of the treeline an hour before his watch ends, white-faced, running like the ground is chasing him."},{"who":"eli","bg":"campfire","cast":["eli:run:-1","mara:idle:0","alex:idle:1","cole:attack:2"],"text":"“I was at the creek, I swear I was just at the creek, and I heard myself. Me. Calling for help from the far bank, in my voice, saying my leg was broken. I almost answered. I almost — ” Eli’s hands shake so hard Mara has to hold them still. “It knows how I sound when I am scared. How does it know that already?”"},{"who":"cole","bg":"trail","cast":["cole:crouch:-1","june:crouch:0","hank:idle:1"],"text":"Cole is already at the treeline with the lantern, reading the mud. “Eli’s tracks coming in, deep, fast. And here — ” he stops. A second set of prints, same boots, same stride, walking calmly out of the dark toward camp. “These do not run. These stroll. And they start in the middle of nowhere, like he stepped down out of the air.”"},{"who":"narr","bg":"campfire","cast":["eli:scared:-2","mara:idle:-1","alex:idle:0","cole:attack:1","eli:idle:3:mimic"],"text":"Then Eli steps into the firelight from the other side. Same wet jacket. Same face, rested and smiling, while the real Eli makes a sound no one has heard from him before. The second Eli looks at the first with gentle pity, and then at you. “{hero},” it says, perfectly. “He is the copy. Ask him anything. I will wait.”"},{"who":"mara","bg":"campfire","cast":["mara:kneel:-2","eli:scared:-1","hank:idle:1","eli:idle:3:mimic"],"text":"Mara keeps her voice clinical, which is how you know she is frightened. “Eli beside me: pulse one-forty, hands cold, scratches from the brush, breathing ragged. The other one — chest barely moving. Skin dry. In this rain, {hero}. Its jacket is wet and its skin is dry.”"},{"who":"hank","bg":"campfire","cast":["hank:attack:-1","alex:idle:0","june:idle:1","eli:idle:3:mimic"],"text":"Hank raises a burning brand and the smiling Eli flinches — a half-second too late, like an actor remembering a cue. “There it is,” Hank says softly. “First disguise, and already sloppy with the fear. Fire and silver, {hero}. Or make it prove itself. Your call, and make it quick. It is learning us while we talk.”"},{"who":"narr","bg":"campfire","cast":["eli:scared:-3","mara:idle:-2","alex:idle:-1","hank:attack:0","cole:attack:1","june:idle:2","eli:idle:3:mimic"],"text":"Two Elis. One fire. Six friends waiting on your word while the thing wearing your scout smiles with his mouth and watches with something else’s patience. What do you do?","choices":[{"t":"Demand the code word from both of them. Now.","sub":"The lock you set on night one, tested at last.","fx":["flag:tested_disguise","clues+1","trust:eli+2","sanity-1"],"out":"The real Eli blurts the word through tears. The other one tilts its head, and its smile comes apart at the edges like wet paper. “Clever,” it says in Eli’s voice, then in no one’s. It steps backward into the dark without turning around, and the rain closes over where it stood."},{"t":"Silver round, center mass, before it finishes smiling.","sub":"One bullet. No argument. Hank will not stop you.","fx":["inv:silver-1","flag:shot_mimic","susp-1","trust:cole+1","sanity-1"],"out":"The shot cracks the night open. The false Eli folds around the wound, black blood steaming in the rain, face rippling through three strangers before it finds the trees and is gone. The real Eli vomits into the mud. “You could have hit me,” he whispers. “You didn’t even hesitate.” Neither did it."},{"t":"Throw a flare at its feet and drive it with fire.","sub":"Burn the disguise off it. Spend the light to keep the lesson.","fx":["inv:flare-1","fire+1","flag:burned_mimic","trust:hank+1"],"out":"The flare blooms white-red and the thing shrieks in Eli’s voice, then June’s, then a voice none of you know, clawing at a face that sloughs like wax. It flees burning at the edges, and the smell follows it into the trees. Hank watches it go. “It will remember the fire,” he says. “So will we.”"},{"t":"Let it come closer. You need to see how the face works.","sub":"Knowledge, bought at arm’s length from the thing itself.","fx":["clues+1","sanity-2","hurtWeakest","flag:saw_the_seams"],"out":"It comes, delighted, until you can see the seams — the smile arriving before the eyes, the breath that never fogs. Then it is simply elsewhere, and someone is on the ground bleeding from a cut no one saw happen. You know its tells now. It knows you wanted to look. Both of you learned something."}]}],"n14":[{"who":"narr","bg":"cabin","cast":["rosa:build:-2","alex:idle:-1","mara:kneel:0","june:idle:1","cole:idle:2"],"text":"Night fourteen. Two weeks gone, five to go, and the cabin shelves tell the story Rosa’s chalk has been telling all along: cans in a single row now, rice measured in cups, the good coffee a memory people describe to each other like a place they once lived."},{"who":"rosa","bg":"cabin","cast":["rosa:idle:-1","alex:idle:0","hank:idle:1"],"text":"“Numbers, because feelings do not ration.” Rosa taps the chalk column. “At current portions we eat until night thirty-one. At half portions, night forty-four. At half portions plus whatever Cole and June bring in, we might see forty-nine. Might. The generator drinks fuel the same way. Everything here is a countdown wearing a different hat.”"},{"who":"june","bg":"trail","cast":["june:crouch:-1","cole:crouch:0","eli:idle:1"],"text":"June resets an empty snare with hands that have stopped shaking and started conserving. “Three sprung, nothing in them, bait untouched. It is not eating my catches, {hero}. It is emptying my traps so we go hungry on schedule. I have started setting decoys. It has started checking for decoys. We are in a correspondence.”"},{"who":"mara","bg":"cabin","cast":["mara:kneel:-1","eli:down:0","alex:idle:1"],"text":"Mara does her rounds with a pencil and no mercy. “Eli’s gums bleed. Cole’s hands crack. You are all losing weight I cannot put back, and hungry people make brave, stupid decisions at 3 a.m. I am not asking for a feast. I am telling you the body keeps its own ledger, and it collects.”"},{"who":"cole","bg":"lake","cast":["cole:crouch:-2","june:idle:-1","eli:idle:0","hank:idle:2"],"text":"Cole comes back from the lake at dusk with two thin fish and a longer silence. “Game’s moved off, or been moved. Deer sign stops at the ridge like they hit a wall. There is meat beyond it, {hero}, but beyond the ridge is where the tracks stop being deer. I will go. I am asking if you want me to.”"},{"who":"alex","bg":"campfire","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","eli:idle:2","rosa:idle:3"],"text":"Alex lays it out like a map on a table. “Strict rationing, a real meal to keep us human, a hunt past the ridge, or the mushrooms by the lake that June swears are safe and Mara swears are a coin flip. There is no good option. There is only the one we can live with for thirty-five more nights. {hero}?”"},{"who":"narr","bg":"campfire","cast":["hank:idle:-3","alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","eli:idle:2","rosa:idle:3"],"text":"The fire is small tonight, to save wood. Seven stomachs growl in the dark like a second, smaller pack. Hunger is a slow enemy, but it is the one already inside the walls. How do you feed these people?","choices":[{"t":"Half rations from tonight. The math does not negotiate.","sub":"Stretch the stores. Spend morale to buy nights.","fx":["res:food+3","sanity-1","trustAll-1","flag:strict_rations"],"out":"You measure the rice yourself so no one else carries the blame, and the bowls come back scraped clean and silent. Rosa updates the chalk: night forty-four, maybe forty-nine. Eli stares at his empty bowl a long time. “Okay,” he says at last. “Okay. We are doing math now. I can do math.”"},{"t":"One real meal. Full bowls, tonight, together.","sub":"Burn stores to remind everyone why they are surviving.","fx":["res:food-3","sanity+2","trustAll+1","flag:the_feast"],"out":"Cole’s fish, the last of the good cans, rice until the pot is empty — and June tells the story of the pineapple word like it is ancient legend, and people laugh with their mouths full. Hank eats slowly, watching each face. “This is what it cannot wear,” he says. “Remember the shape of it.”"},{"t":"Send Cole and June past the ridge at first light.","sub":"Meat is out there. So is everything else.","fx":["res:food+3","hurtWeakest","trust:cole+1","trust:june+1","flag:ridge_hunt"],"out":"They come back at dusk with a deer between them and blood that is mostly the deer’s. June’s sleeve is torn in four parallel lines. “It watched us the whole way home,” she says, dressing the meat with steady hands. “Did not rush us. Like it was counting what we would do for food. Now it knows.”"},{"t":"The lake mushrooms. June cooks, Mara supervises, everyone eats.","sub":"Foraged food, and a night of very vivid dreams.","fx":["res:food+2","hp-1","sanity-1","trust:june+1","flag:ate_the_mushrooms"],"out":"They taste like butter and earth and nobody dies, which June counts as a triumph and Mara counts as a sample size. That night everyone dreams the same dream: a tall figure at the treeline, counting them on long fingers, patient as winter. In the morning, no one mentions it. Everyone knows."}]}],"n21":[{"who":"narr","bg":"cabin","cast":["rosa:build:-2","alex:idle:-1","mara:idle:0","eli:scared:1","hank:idle:2"],"text":"Night twenty-one, and the storm arrives like it was sent. Wind comes down the flooded valley in waves, the cabin roof lifts and settles, lifts and settles, and rain finds every seam Rosa swore she had sealed. The fire in the stove gutters each time the door breathes."},{"who":"rosa","bg":"cabin","cast":["rosa:build:-1","alex:idle:0","cole:idle:1"],"text":"“Generator is drowning, fuel line is cracked, and the roof is losing an argument.” Rosa is soaked to the elbow, cheerful in the way of people past panic. “I can keep one system alive tonight, {hero}. Heat, light, or the radio. Pick wrong and we are a cold dark box that screams on the wrong frequency.”"},{"who":"eli","bg":"cabin","cast":["eli:scared:-1","mara:idle:0","june:idle:1"],"text":"Eli has his back to the wall and his eyes on the door. “The wind keeps — listen. There. It says names in the gusts. Mine, then yours, then Mara’s, like it is reading a list. Storm’s too loud to tell what is weather. That is the point, isn’t it? Tonight it does not have to whisper.”"},{"who":"mara","bg":"cabin","cast":["mara:kneel:-1","eli:down:0","hank:idle:1"],"text":"Mara wraps Eli in the last dry blanket and checks fingers, ears, the tip of his nose. “Hypothermia does not announce itself; it just makes people agreeable and sleepy and dead. If that fire goes out, I will be fighting the cold and whatever the cold lets in. Keep us warm, {hero}. That is a medical order.”"},{"who":"hank","bg":"campfire","cast":["hank:kneel:-1","alex:idle:0","cole:idle:1","june:idle:2"],"text":"Hank is on his knees before the stove like a man at an altar, shielding the flame with his own body. “It has been waiting for a night like this since the flood. Fire is a wall, and the storm is taking the wall down brick by brick. Feed it, guard it, or pray. I have done all three. Feeding works best.”"},{"who":"narr","bg":"cabin","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:scared:1","rosa:build:2","hank:kneel:3"],"text":"The woodpile is outside, across twenty yards of drowning dark. The cabin furniture is dry. The flares are dry. The flame is the size of a thumbnail and shrinking. Outside, the wind says your name in a voice you almost recognize.","choices":[{"t":"Burn the cabin furniture. Chairs first, then the table.","sub":"Warmth tonight, bought with the room you live in.","fx":["fire+1","sanity+1","flag:burned_furniture","trust:mara+1"],"out":"June feeds the chairs in one by one, narrating each like a eulogy, and the stove roars back to life. The cabin is smaller and warmer and everyone sleeps in shifts on the floor, close as puppies. Outside, something circles the light for hours, patient, and does not come in. Fire is a wall. You kept the wall."},{"t":"Wood run, in pairs, roped together. No one goes alone.","sub":"Twenty yards of storm, twice. Bring back the night.","fx":["res:wood+3","fire+1","hurtWeakest","trust:cole+1","flag:storm_wood_run"],"out":"The rope goes taut in the dark and for three seconds the other end pulls the wrong way — then Cole hauls, June swears, and everyone comes back inside with arms full of wet wood and one person bleeding from a fall no one saw. The fire takes. So does the lesson: it pulls ropes now."},{"t":"Spend a flare to relight and hold the stove.","sub":"Chemical fire. It will hate the smell as much as the light.","fx":["inv:flare-1","fire+1","flag:flare_storm","trust:rosa+1"],"out":"The flare hisses to life and Rosa, grinning like a madwoman, uses it to dry the kindling and bully the stove back from the dead. Red light fills the cabin and paints seven faces the color of warning. At the window, for an instant, an eighth face looks in — and recoils from the glare."},{"t":"Let the fire die. Save everything. Endure the dark together.","sub":"Cold, blind, and holding hands so the count stays seven.","fx":["fire-1","sanity-2","susp+1","inv:scrap+1","flag:dark_night"],"out":"You sit in a circle in the black, hands linked, counting off by voice every hour like a rosary. Twice, eight voices answer. Twice, Hank squeezes the hands beside him and says, “Again. Slower.” By dawn the storm is gone and so is something else — and nobody can agree on what the eighth voice said."}]}],"n28":[{"who":"narr","bg":"campfire","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","eli:idle:2","rosa:idle:3"],"text":"Night twenty-eight. Halfway and then some, and the halfway is the worst of it: too far in to be brave, too far out to be hopeful. This morning the medkit was open, two silver rounds were gone, and the mud inside the fire circle held footprints that belonged to no one’s boots."},{"who":"eli","bg":"campfire","cast":["eli:scared:-1","june:idle:0","alex:idle:1"],"text":"Eli has not slept and it shows in every word. “I saw June by the stores at 3 a.m. I did. Same jacket, same braid. She looked at me and put one finger to her lips, like — like we had a secret. June, tell them. Tell them it was not you, because if it was not you, then it was wearing you inside our own circle.”"},{"who":"june","bg":"campfire","cast":["june:idle:-1","eli:scared:0","mara:idle:1","cole:idle:2"],"text":"June stands very still, which for June is shouting. “I was asleep between Mara and Rosa, and I have the elbow bruises to prove it. But sure, let’s do this. Let’s tear each other apart at night twenty-eight, because that has never been exactly what it wants. Check my hands, {hero}. Check everyone’s. It cannot fake a snare callus.”"},{"who":"mara","bg":"cabin","cast":["mara:kneel:-1","rosa:idle:0","alex:idle:1"],"text":"Mara inventories the medkit with a face like a closed door. “Morphine gone. Antibiotics gone. Nothing taken that a hungry animal wants — only things we will need later, when someone is hurt and screaming. It is not stealing supplies, {hero}. It is scheduling our worst night.”"},{"who":"cole","bg":"trail","cast":["cole:crouch:-1","hank:idle:0","june:idle:1"],"text":"Cole reads the circle twice before he speaks. “Prints come in over the snare line — June’s line, the good one — without springing a thing. Then they change. Boot, boot, bare foot, something with too many toes, boot again. It practiced walking like us inside our own camp. It is not testing the traps anymore. It is rehearsing.”"},{"who":"hank","bg":"campfire","cast":["hank:idle:-2","alex:idle:-1","mara:idle:0","june:idle:1","eli:scared:2"],"text":"Hank looks around the fire at six faces he has memorized like scripture. “This is the night it has been building since the flood. Not the teeth. The doubt. A pack that watches itself does the hunting for it. Whatever you decide, {hero}, decide it so we can still eat together tomorrow.”"},{"who":"narr","bg":"campfire","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:scared:1","rosa:idle:2","hank:idle:3"],"text":"Six friends, one accusation, and a thing in the trees that has learned to let you do its work. The fire pops. Nobody reaches for food. Every face is being read like a track in mud. What do you do with the suspicion before it eats the camp?","choices":[{"t":"Search every pack, every pocket, together, in the open.","sub":"No secrets. No exceptions. Including yours.","fx":["susp-2","trustAll-1","clues+1","flag:searched_packs"],"out":"You empty your own pack first. One by one the others follow, and the missing morphine is found at the bottom of Eli’s bag, wrapped in a strip of June’s torn sleeve. Eli stares at it like a stranger’s hand. “I didn’t,” he whispers. “I know,” June says, and means it, and that is somehow the worst part."},{"t":"Vouch for June, publicly, without conditions.","sub":"Your word against the dark. Spend it.","fx":["trust:june+2","susp+2","flag:vouched_june","sanity+1"],"out":"“June was asleep. June is June. Anyone who wants to argue can argue with me.” The fire settles. June’s shoulders come down an inch, and later, resetting snares, she says quietly, “You did not even check my hands.” “I know your hands,” you say. In the trees, something repeats it, practicing."},{"t":"New rule: pairs, always. Nobody alone, nobody unwatched.","sub":"Trust, but verify — with a buddy and a code word.","fx":["flag:pair_rule","susp-1","sanity-1","trustAll+1"],"out":"Pairs for water, pairs for wood, pairs for the latrine, code word at every return. It is exhausting and humiliating and it works: the camp exhales for the first time in days. Rosa chalks the roster on the door. “Buddy system,” she says. “Kindergarten rules. Against the oldest thing in the woods.”"},{"t":"Interrogate Eli’s story until it breaks or holds.","sub":"Press the witness. Find the seam in the night.","fx":["trust:eli-2","clues+1","susp-1","flag:pressed_eli"],"out":"You walk Eli through it minute by minute until he breaks down — and in the breaking, the detail surfaces: the June he saw wore her braid on the wrong side. “It gets the mirror wrong,” Hank breathes. “Every time, it gets the mirror wrong.” Eli will not meet your eyes for two days. The clue is real. So is the cost."}]}],"n35":[{"who":"narr","bg":"trail","cast":["cole:crouch:-2","june:crouch:-1","eli:walk:0","alex:walk:1","hank:walk:2"],"text":"Night thirty-five is coming, but the discovery happens in the last of the light: Cole following the wrong-toed tracks past the ridge, June reading her own sprung snares like a letter, until the trail ends at a root-choked hollow under the oldest pine in the valley — and the smell arrives before the sight does."},{"who":"cole","bg":"den","cast":["cole:crouch:-1","june:idle:0","hank:idle:1"],"text":"“Bones. Deer, mostly. Mostly.” Cole does not touch anything, and Cole touches everything. “It drags kills here. And look at the arrangement — skulls in a row, facing the camp. That is not feeding, {hero}. That is decorating. Or counting. I do not love either answer.”"},{"who":"june","bg":"den","cast":["june:crouch:-1","eli:scared:0","rosa:idle:1"],"text":"June lifts a strip of something from a root with two fingers, the way she handles a sprung snare. “Skin. Shed, like a snake, but — ” she holds it to the light, and the light comes through a face. Not a whole face. Enough of one. “It practices in here. It tries us on in here. Oh, I hate this room.”"},{"who":"rosa","bg":"den","cast":["rosa:build:-1","alex:idle:0","mara:idle:1"],"text":"Rosa is already measuring with her eyes, engineer to the bone. “Old root cellar, maybe a mine adit. One entrance, timbered, half-rotten. I could drop that lintel with scrap and leverage, or shore it, or — ” she stops, looking at a glint in the bone pile. “Is that silver? In there? It has been collecting our spent rounds like teeth.”"},{"who":"mara","bg":"den","cast":["mara:kneel:-1","eli:scared:0","hank:idle:1"],"text":"Mara finds the clothing folded — folded — in the back of the den: a ranger’s jacket, a woman’s scarf, a child’s shoe, each cleaned, each kept. “Trophies are for hunters who want to remember,” she says quietly. “This is a wardrobe. It keeps the faces it might need again. {hero}, some of these are recent. Some of these are ours.”"},{"who":"hank","bg":"den","cast":["hank:idle:-2","alex:idle:-1","cole:idle:0","june:idle:1","eli:scared:2"],"text":"Hank stands in the entrance with the light behind him and will not step inside. “Grandmother said you do not enter its house unless you mean to end something. Burn it, rob it, seal it, or leave it and run — but choose knowing it will know. It counts its skulls, {hero}. It will notice a change in the arrangement.”"},{"who":"narr","bg":"den","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:scared:1","rosa:idle:2","hank:idle:3"],"text":"The den breathes cold air over your ankles. Somewhere in the trees, a branch settles under a weight that is being careful. You have perhaps an hour before dark, and the thing’s house is open in front of you like a mouth. What do you do with it?","choices":[{"t":"Burn it. Flare, kindling, everything it has kept.","sub":"Fire in its house. A message it cannot misread.","fx":["inv:flare-1","flag:burned_den","clues+1","sanity-1","susp+1"],"out":"The skins go up like paper and the folded clothes like flags, and the sound from the treeline is not a roar — it is grief, in a dozen stolen voices at once, which is worse. You walk home in firelight with the smell in your clothes. It does not follow. It is too busy watching its house burn. It will not forget this."},{"t":"Raid it: silver, scrap, anything it stole from us.","sub":"Take back the teeth. Fast hands, faster feet.","fx":["inv:silver+2","inv:scrap+2","hurtWeakest","flag:raided_den"],"out":"Hands in the bone pile, pockets filling — spent silver, bright scrap, a medkit ampoule, God knows what else — and then the cold air stops moving, which means something is standing in the entrance. You come out past it in a tumble of limbs and one person does not come out whole. But the silver is real, and it is yours again."},{"t":"Collapse the entrance. Seal the house shut.","sub":"Rosa’s leverage, Cole’s back, June’s rope. Bury the wardrobe.","fx":["shelter+1","res:wood-2","flag:sealed_den","trust:rosa+1"],"out":"The lintel groans, the timbers fold, and the hill swallows the den with a sound like a held breath let go. Rosa chalks a mark on the pine. “It can dig,” she says. “Digging takes time, and time is the only currency we have.” That night the scratching under the ridge goes on for hours. Then stops. Then starts closer."},{"t":"Leave it. Trap the approach and watch what returns.","sub":"June’s snares, Cole’s eyes, and a lesson in its habits.","fx":["flag:trapped_den","clues+1","res:wood-1","trust:june+1"],"out":"June rings the hollow with her best work and you watch from the ridge until dark, when it comes home on two legs, then four, then two, and stops at the first snare. It studies the wire for a long time. Then, delicately, with fingers that are almost right, it begins to disarm it — learning, as always, learning."}]}],"n42":[{"who":"narr","bg":"lake","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","hank:idle:2"],"text":"Night forty-two. One week left, and the camp is lean and scarred and still seven, which feels like a miracle nobody wants to say out loud. The lake is glass. The fire is good. And then Mara’s voice comes from the far shore, calling for help, while Mara sits beside you holding a cup with both hands."},{"who":"mara","bg":"campfire","cast":["mara:scared:-1","alex:idle:0","eli:scared:1"],"text":"“That is my voice,” Mara whispers, as the voice across the water begs, weeps, and then — obscenely — laughs at its own performance. “It has the words right and the feeling wrong. Like it learned me from a recording. {hero}, it is not trying to fool us anymore. It wants us to know it can.”"},{"who":"narr","bg":"lake","cast":["hank:idle:-2","alex:idle:-1","cole:attack:0","june:idle:1","mara:scared:2","rosa:idle:3"],"text":"It steps into the moonlight at the water’s edge wearing no one — tall, wrong-jointed, face a half-finished sketch of everyone you love. When it speaks, the voice changes mid-sentence, June to Eli to Hank to yours. “SEVEN NIGHTS LEFT,” it says. “I AM TIRED OF THE GAME. LET US BARGAIN, {hero}.”"},{"who":"hank","bg":"campfire","cast":["hank:idle:-1","alex:idle:0","mara:idle:1"],"text":"Hank does not raise his voice, and that frightens you more than shouting. “It bargains when it is losing, or when it is hungry enough to be honest, and I cannot tell which this is. Grandmother’s rule: never give it a name, never give it a word it can keep, and never, ever let it choose who pays.”"},{"who":"walker","bg":"lake","cast":["cole:attack:-2","june:idle:-1","alex:idle:0","hank:idle:1"],"text":"“ONE,” it says, in Alex’s voice, reasonable as a contract. “GIVE ME ONE, AND SIX WALK TO THE ROAD. OR GIVE ME THE WORD YOU WHISPER AT THE FIRE, AND I WILL WEAR IT AND LEAVE YOU BE. OR FEED ME FROM YOUR STORES, LITTLE KEEPERS, AND I WILL SLEEP UNTIL THE WATER FALLS. CHOOSE, {hero}. I HAVE LEARNED PATIENCE FROM YOU.”"},{"who":"alex","bg":"campfire","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","eli:scared:2","rosa:idle:3"],"text":"Alex’s hand is steady on the rifle and shaking everywhere else. “Seven nights, {hero}. We are so close I can taste the road. Whatever it is selling, the price is us — one way or another, the price is us. Say the word and we answer together.”"},{"who":"narr","bg":"lake","cast":["alex:idle:-3","mara:idle:-2","cole:attack:-1","june:idle:0","eli:scared:1","rosa:idle:2","hank:idle:3"],"text":"Across the black water, the thing waits with its borrowed mouth open, wearing the moonlight like a face it has not finished. Seven nights between you and rescue. It is offering to shorten them. What is your answer?","choices":[{"t":"“No bargain.” Silver, fire, and seven more nights.","sub":"Refuse in front of everyone. Let it hear the camp agree.","fx":["inv:silver-1","flag:refused_bargain","trustAll+1","sanity-1"],"out":"You say it, and six voices say it with you, and the silver round takes it in the shoulder as it rises. It screams in all your voices at once and is gone into the trees, and the lake settles, and nobody sleeps, and nobody is sorry. “Seven nights,” June says. “We have done forty-two. Arithmetic is on our side.”"},{"t":"Feed it from the stores. Buy the week with food.","sub":"Meat and cans on the far shore. A tribute, or a delay.","fx":["res:food-3","flag:fed_the_walker","susp+1","sanity+1"],"out":"You leave the food on the far shore and back away without turning, and in the morning it is gone — every scrap, the cans opened neatly, the bones arranged in a row facing camp. The nights that follow are quiet. Too quiet. Hank keeps the fire high. “A fed thing,” he says, “is a thing that knows where dinner lives.”"},{"t":"Ask its name. Make it answer before it takes.","sub":"Hank’s grandmother said names are handles. Pull.","fx":["clues+1","sanity-2","flag:asked_its_name","trust:hank+1"],"out":"“What were you called, before the faces?” The thing goes very still, and the lake goes still with it. “KHAR—” it begins, in a voice like a throat closing, and stops, horrified at itself, and is gone between one blink and the next. Hank grips your arm hard enough to bruise. “Half a name, {hero}. God help us. Half a name is a handle.”"},{"t":"Give it the weakest. One life for six, and the road.","sub":"The arithmetic it offered. Say it out loud and own it.","fx":["killWeakest","flag:bargain_paid","trustAll-1","sanity-2","susp-1"],"out":"You say the name, and the camp makes a sound you will hear for the rest of your life. It keeps its word — that is the obscenity of it. The nights go quiet, the water falls, and six people walk toward rescue carrying one absence between them like a seventh pack. Nobody says the code word again. There is no one left to prove anything to."}]}],"n49":[{"who":"narr","bg":"dawn","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:idle:1","rosa:idle:2","hank:idle:3"],"text":"Night forty-nine. The last one. Across the flooded valley, for the first time in seven weeks, there are lights on the far ridge — rescue crews, a rebuilt crossing, dawn coming with hands and engines and hot coffee. All you have to do is still be seven when the sun comes up. It knows that too."},{"who":"rosa","bg":"campfire","cast":["rosa:build:-1","alex:idle:0","hank:idle:1"],"text":"Rosa has ringed the camp with everything that burns and everything that bites. “Fire line, snare line, silver counted twice. Generator’s last fuel is in the lanterns. I have engineered us a small, bright island, {hero}. It holds until dawn or it holds until it doesn’t, but it is the best island I have ever built.”"},{"who":"june","bg":"campfire","cast":["june:crouch:-1","cole:idle:0","eli:idle:1"],"text":"June checks the last snare and stands with wire in her teeth like a smile. “Forty-nine nights of correspondence, and tonight it writes back in person. Whatever comes through my line is coming through loud. You will have your warning, {hero}. Spend it well.”"},{"who":"mara","bg":"campfire","cast":["mara:kneel:-1","eli:idle:0","alex:idle:1"],"text":"Mara lays out the medkit in order of desperation. “I can patch one disaster or three small ones. After that I am a woman with clean hands and strong opinions. So nobody be a disaster.” She looks at you last. “That includes you, {hero}. Especially you.”"},{"who":"hank","bg":"campfire","cast":["hank:idle:-2","alex:idle:-1","cole:idle:0","june:idle:1","mara:idle:2"],"text":"Hank feeds the fire like the first night, and his voice is almost gentle. “It will come wearing all of us at once, and it will beg, and it will bargain, and then it will rush the light. Fire and silver, children. And the word — say the word to each other until the sun does it for you.”"},{"who":"narr","bg":"campfire","cast":["alex:attack:-3","mara:idle:-2","cole:attack:-1","june:idle:0","eli:scared:1","rosa:idle:2","hank:attack:3"],"text":"Then the trees begin to speak. Your mother. Your sister. Eli, from the wrong direction. June, laughing. Alex, ordering a retreat that was never ordered. And underneath them all, one true voice, hungry and done with games, counting down the dark. The rescue lights sweep the far ridge. Dawn is an hour away. It is coming now.","choices":[{"t":"Hold the fire ring. Feed it everything until dawn.","sub":"Wood, furniture, the cabin door. Light is the wall.","fx":["res:wood-3","fire+1","trustAll+1","sanity-1","flag:held_the_ring"],"out":"You burn the camp to save the people in it, and the ring of fire stands between seven friends and the oldest hunger in the valley. It rushes the light three times and three times recoils, wearing your faces, screaming your names. Then the sky grays, the rescue lights find you, and the screaming thins into the trees like smoke. Seven. Still seven."},{"t":"Silver volley on your mark. End it or drive it off.","sub":"Every round left, fired together, at the true shape.","fx":["inv:silver-2","flag:final_volley","hp-1","trust:cole+1"],"out":"“Wait for the real one,” Hank breathes, and when it comes — tall, wrong, face unfinished — seven people fire as one. Silver takes it in the chest and throat and it folds around the wounds, black blood steaming, a hundred stolen voices crying out at once. It crawls into the dark before dawn. Whether it crawls out again is a question for another valley."},{"t":"Flare up. Signal rescue now and dare it to rush.","sub":"Call the lights early. Trade stealth for salvation.","fx":["inv:flare-1","flag:rescue_signaled","hurtWeakest","trust:rosa+1"],"out":"The flare climbs red over the valley and the far ridge answers — horns, engines, lights swinging your way. It rushes in the same instant, because now it must, and the fire ring takes the blow and someone takes the claws. But dawn and rescue arrive together, and the thing breaks off into the trees, and hands are reaching for you through the smoke."},{"t":"Run for the crossing. Eli leads, nobody stops, nobody answers.","sub":"Abandon the island. Race the dark to the road.","fx":["flag:dawn_run","hurtWeakest","trust:eli+1","sanity-1"],"out":"Eli runs the trail he has memorized in his bones and six people follow his back through the graying dark, voices begging from every side, hands snatching at the last in line. The crossing appears out of the mist — new timbers, rescue lights, strangers shouting your names in voices that are finally, verifiably real. You do not stop running until the road is under your feet."}]}],"walkerIntro":[{"who":"narr","bg":"den","cast":["walker:crouch:0"],"text":"You are the thing in the den, and you are hungry in a way that has no bottom. The flood has done your hunting for you: seven warm lives penned in the valley, the road drowned, rescue forty-nine nights away. Forty-nine nights is not a sentence. For you, it is a season."},{"who":"walker","bg":"den","cast":["walker:idle:0"],"text":"You practice in the dark among the kept things — the ranger’s jacket, the woman’s scarf, the child’s shoe. Faces are easy. Voices are harder; the feeling inside them keeps slipping. But there are seven new ones to learn, and they are generous: they talk all night around their little fire, teaching you themselves."},{"who":"narr","bg":"trail","cast":["alex:walk:-2","mara:walk:-1","cole:walk:0","june:walk:1","eli:walk:2"],"text":"From the treeline you watch them make camp: the leader who counts, the healer who touches, the hunter who reads mud, the trapper who bends wire, the scout who runs, the builder who measures, the old one who knows. The old one knows. He is already telling them about fire. About silver. About you."},{"who":"walker","bg":"campfire","cast":["hank:idle:-1","alex:idle:0","june:idle:1"],"text":"Fire. Silver. The two old words, spoken into the light like a fence. You feel the heat from here and hate it with a purity that is almost love. And now they are choosing a code word — a lock made of breath — because the trapper is clever and the old one is afraid. Clever prey. Afraid prey. The best kind, and the most dangerous."},{"who":"walker","bg":"trail","cast":["walker:walk:0"],"text":"You walk the drowned road on two legs, then four, then two, feeling the valley close like a hand. No rescue. No road. Only the cabin, the fire, the seven, and you. The flood has built you a cage with the prey inside it, and all you must do is be patient enough to deserve it."},{"who":"narr","bg":"campfire","cast":["alex:idle:-3","mara:idle:-2","cole:idle:-1","june:idle:0","eli:idle:1","rosa:idle:2","hank:idle:3"],"text":"Seven faces in the firelight, memorized one by one. Seven voices, filed away. Forty-nine nights to wear them down to the bone. The hunt is not the kill, little keeper of faces. The hunt is everything before. How do you begin?","choices":[{"t":"Wear the scout first. He runs alone, and fear fits him.","sub":"Eli’s face, Eli’s voice, practiced at the creek.","fx":["flag:walker_wears_eli","susp+1","sanity-1"],"out":"You follow the scout to the water and listen to him breathe, to the way his voice climbs when he is scared. By night seven you can call for help in his mouth and mean it almost. Almost is enough to start. The camp will teach you the rest, screaming corrections."},{"t":"Circle the fire. Learn the silver, count the rounds.","sub":"Patience. Inventory the things that can kill you.","fx":["flag:walker_counted_silver","clues+1","susp+1"],"out":"Night after night you orbit the light, counting rifles, watching hands, learning which one reaches for silver and which one reaches for the others. The old one feels you out there and says so. Let him. Fear is a seasoning, and they are marinating beautifully."},{"t":"Call to them in a mother’s voice, from the dark.","sub":"Old bait. It has never once failed to turn a head.","fx":["flag:walker_mother_voice","sanity-2","trustAll-1"],"out":"You choose the leader’s mother, or close enough, and call his name the way she called him in from supper. Every head turns. Every face changes. The old one grabs the leader’s arm and holds him in the light, and you learn two things: the bait still works, and the old one must be dealt with last, or first."},{"t":"Wait. Starve a little. Let hunger make you careful.","sub":"Forty-nine nights is a season. Seasons are not rushed.","fx":["flag:walker_patient","hp-1","sanity+1"],"out":"You go back to the den and lie among the kept faces and let the hunger sharpen instead of rule. Below, in the valley, seven people ration food and tell each other it will be fine. You have worn a hundred such certainties. You can wait for this one to ripen."}]}],"walker49":[{"who":"narr","bg":"dawn","cast":["walker:crouch:0"],"text":"Night forty-nine, and you are running out of dark. Across the valley the rescue lights burn on the far ridge — engines, strangers, dawn with its hands out. Seven lives in a ring of fire, and every hour of the season you were promised has been spent, and the ring still holds."},{"who":"walker","bg":"campfire","cast":["alex:idle:-2","mara:idle:-1","cole:idle:0","june:idle:1","hank:idle:2"],"text":"You wear them all at once now, faces sliding like wet masks: the leader ordering retreat, the scout begging, the trapper laughing. They answer with the code word, back and forth, a rope of breath holding the circle shut. You hate that word. You have hated it for forty-nine nights, and you still cannot say it right."},{"who":"narr","bg":"campfire","cast":["rosa:build:-2","june:crouch:-1","cole:attack:0","hank:attack:1","mara:idle:2"],"text":"The builder’s fire line, the trapper’s wire, the hunter’s silver, the healer’s steady hands, the old one feeding the flame like a priest. They are lean and scarred and still seven, and the sky in the east is going the color of a held breath. Whatever you do, you do it in the last of the dark."},{"who":"narr","bg":"dawn","cast":["alex:idle:-3","mara:idle:-2","cole:attack:-1","june:idle:0","eli:idle:1","rosa:idle:2","hank:attack:3"],"text":"From the trees you count them the way you have counted them every night for seven weeks, and the count is still seven, and the sky is still brightening, and somewhere across the water a horn sounds — a real horn, blown by real rescuers, in a voice you cannot borrow."},{"who":"walker","bg":"den","cast":["walker:crouch:0"],"text":"The den is burned, or sealed, or robbed, or watched — they have been in your house, these seven, and the kept faces are gone or ruined. That debt is part of the hunger now. It is not only meat you want tonight. It is the ending of the story, told your way."},{"who":"walker","bg":"lake","cast":["walker:idle:0"],"text":"Hunger says rush the fire. Memory says silver. Pride — the oldest face you wear — says they cannot be allowed to walk out of your valley telling this story with a happy ending. The rescue lights sweep closer. The code word goes around the circle one more time, seven voices, unbroken. Choose, keeper of faces. Choose now.","choices":[{"t":"Rush the fire ring. Teeth over tactics, one last time.","sub":"Through the flame, at the weakest, before the sky opens.","fx":["fire-1","hurtWeakest","hp-2","flag:walker_rushed_fire"],"out":"You go through the fire wearing everyone they love, and the flame takes your faces off one by one as you cross. Claws find flesh, silver finds you, and the circle — the cursed, code-worded circle — does not break. You fall back burning into the trees as the first rescue light finds the camp. Hungry. Remembered. Beaten by a word and a wall of fire."},{"t":"Wear the trusted face. Plead. Get inside the circle.","sub":"One perfect performance, at the last possible moment.","fx":["flag:walker_final_mimic","susp+1","hurtWeakest","sanity-1"],"out":"You come out of the dark as the one they would never leave behind, bleeding, begging, saying almost everything right. Almost. The braid is on the wrong side. The breath does not fog. The code word is demanded, and your mouth — forty-nine nights of practice — cannot make the shape. Silver answers instead, and the performance ends in the firelight."},{"t":"Scream with every voice you have ever stolen.","sub":"Break their nerve, if you cannot break the ring.","fx":["sanity-2","susp+1","flag:walker_all_voices"],"out":"You open your throat and a hundred dead and living voices pour out over the valley — mothers, children, rangers, friends — begging, accusing, calling names. The seven hold each other and say the code word louder, and louder, until dawn does what dawn does. You take your voices back into the trees. They will hear you in dreams. It is not nothing. It is not enough."},{"t":"Take the weakest and run, or let them go and live.","sub":"One life in the dark, or your own skin at dawn. Decide.","fx":["killWeakest","hp-3","flag:walker_took_one","trustAll-1"],"out":"You snatch the last in line as the circle shifts toward the rescue lights, and silver tears through you for the taking, and still you run — into the deep trees, with your prize, as the sun comes up on six survivors and an empty place in the circle. The valley keeps its story. So do you. Forty-nine nights, and you did not leave hungry."}]}]};
+  var WEEK_NAMES = ['Learning the Trees', 'The Stolen Face', 'Hunger',
+    'Storm and Fire', 'Suspicion', 'The Den', 'The Longest Week'];
+  var DAY_TEXT = [
+    'Grey light through the pines. Night {night} is behind you; {alive} of you still breathe. The forest gives nothing free — choose how today is spent.',
+    'Dawn, thin and cold. Stomachs, shelter, firewood, trust: everything is a resource now, including each other.',
+    'Birdsong, almost normal. Almost. Work while the light lasts; it is the only honest thing here.',
+    'The camp smells of smoke and wet canvas. Somewhere out there it is sleeping off the night. Move.',
+    'Another morning survived. Count heads, count stores, count reasons to keep going. Then work.',
+    'Mist on the lake, frost on the tents. Hands that stay busy stay sane. Pick two jobs before dark.',
+    'The trees lean closer every week. Or you are just learning what they always were. Daylight first.'
+  ];
+  function weekOf(night) { return Math.min(7, Math.floor((night - 1) / 7) + 1); }
+  function castAlive(slots) {
+    // static cast; dead actors are filtered at render by game layer
+    return slots;
+  }
+  function dayActions(night, phase, nextId) {
+    var p = 'n' + night + (phase === 1 ? 'a' : 'b');
+    function act(id, t, sub, fx, out, req, lock, hide) {
+      N(p + '_' + id, { bg: 'campfire', who: 'narr', text: out, next: nextId,
+        cast: ['alex:idle:-2', 'mara:idle:-1', 'june:build:1', 'rosa:build:2'] });
+      return { t: t, sub: sub, fx: fx, to: p + '_' + id, req: req, lock: lock, hide: hide };
+    }
+    return [
+      act('forage', '🍖 Forage, hunt, and fill waterskins', '+2 food, +1 water',
+        ['res:food+2', 'res:water+1', 'sanity-2'],
+        'Berries, mushrooms June swears are safe, a rabbit Cole brings down clean. The waterskins come back heavy. Tonight, nobody starves on your watch.'),
+      act('chop', '🪵 Chop and haul firewood', '+3 wood', ['res:wood+3', 'hp-2'],
+        'Axes rise and fall until shoulders burn. The woodpile grows — the only wall the dark respects is a burning one.'),
+      act('build', '🏠 Build up the shelter', '−2 wood, +1 shelter',
+        ['res:wood-2', 'shelter+1'],
+        'Rosa directs, everyone hauls. Walls thicken, the roofline tightens, the door finally hangs true. It almost feels like a place.',
+        'res:wood>=2', 'Needs 2 wood'),
+      act('scout', '🔭 Scout the trails and read sign', '+1 clue, sanity −3',
+        ['clues+1', 'sanity-3'],
+        'Tracks that start human and end wrong. A tree scored at head height. You come back knowing more and sleeping worse.'),
+      act('bond', '🤝 Sit with them — talk, laugh, remember', 'trust +1 all, sanity +6',
+        ['trustAll+1', 'sanity+6'],
+        'Stories from before the trees. Someone laughs too loud and nobody minds. This is also survival, and everyone knows it.'),
+      act('rest', '😴 Rest and tend wounds', 'health +12, sanity +6',
+        ['hp+12', 'sanity+6'],
+        'Sleep in shifts, bandages changed, water boiled. The body knits. The mind, a little.'),
+      act('craft', '◉ Melt scrap into silver shot', '−2 scrap, +2 silver',
+        ['inv:scrap-2', 'inv:silver+2'],
+        'Rosa\'s crucible, Hank\'s old coins, June\'s steady pour. Silver shot, ugly and precious. It fears this.',
+        'inv:scrap>=2', 'Needs 2 scrap'),
+      act('traps', '🪤 Set snares and alarm lines', '−1 scrap, camp defended tonight',
+        ['inv:scrap-1', 'flag:traps'],
+        'June\'s snares, Rosa\'s tripwires, cans on string. If it comes tonight, it comes announced.',
+        'inv:scrap>=1', 'Needs 1 scrap'),
+      act('fire', '🔥 Build the fire high and ready', '−1 wood, +1 fire',
+        ['res:wood-1', 'fire+1'],
+        'Dry heartwood stacked, kindling nested, flares counted. Fire is a language it understands: stay back.',
+        'res:wood>=1', 'Needs 1 wood'),
+      act('heal', '✚ Use a medkit on the worst hurt', '−1 medkit, heal companion',
+        ['inv:medkit-1', 'healWeakest', 'hp+8'],
+        'Mara works quiet and sure. Color comes back to a face that had gone grey. Not tonight, death. Not this one.',
+        'inv:medkit>=1', 'Needs a medkit')
+    ];
+  }
+  function milestoneChain(key, night, afterId) {
+    var scenes = CAMP_MILESTONES[key] || [];
+    scenes.forEach(function (sc, i) {
+      var id = 'ms_' + key + '_' + i;
+      var node = { bg: sc.bg || 'campfire', cast: sc.cast || [],
+        who: sc.who || 'narr', text: sc.text };
+      if (i === 0 && night) {
+        node.chapter = night; node.cardLabel = 'Night ' + night + ' of 49';
+        node.title = WEEK_NAMES[weekOf(night) - 1];
+      }
+      if (sc.choices && sc.choices.length) {
+        node.choices = sc.choices.map(function (c, ci) {
+          var outId = id + '_o' + ci;
+          N(outId, { bg: sc.bg || 'campfire', cast: sc.cast || [],
+            who: c.who2 || 'narr', text: c.out || 'It is done. The night moves on.',
+            next: afterId });
+          return { t: c.t, sub: c.sub, fx: c.fx, req: c.req, lock: c.lock, to: outId };
+        });
+      } else {
+        node.next = i + 1 < scenes.length ? 'ms_' + key + '_' + (i + 1) : afterId;
+      }
+      N(id, node);
+    });
+    return scenes.length ? 'ms_' + key + '_0' : afterId;
+  }
+  (function buildCampaign() {
+    // intro / walker intro
+    milestoneChain('intro', 1, 'n1_day');
+    milestoneChain('walkerIntro', 1, 'w1_hunt');
+    for (var night = 1; night <= 49; night++) {
+      (function (night) {
+        var week = weekOf(night);
+        var dawnId = night >= 49 ? 'finale_end' : 'n' + (night + 1) + '_day';
+        // resolution -> dawn
+        N('n' + night + '_dawn', { bg: 'dawn', who: 'narr',
+          cast: ['alex:idle:-1', 'mara:idle:0', 'hank:idle:1'],
+          fx: [week >= 4 ? 'sanity-1' : 'sanity+2', 'dawnToll', 'night:' + Math.min(49, night + 1)],
+          text: night >= 49
+            ? 'The forty-ninth dawn breaks over the ridge — and with it, engines. Rescue. Whatever is left of you, it is enough to be found.'
+            : 'Dawn. Night ' + night + ' of 49 survived. {alive} of you greet the light. ' +
+              (49 - night) + ' nights to go.',
+          next: dawnId });
+        N('n' + night + '_exposed', { bg: 'trail', who: 'narr',
+          cast: ['walker:idle:2', 'june:scared:-1'],
+          fx: ['hurtWeakest', 'sanity-5'],
+          text: 'No walls worth the name, and it knows. Something comes through the dark fast and low; by the time flares rise, someone is bleeding and it is gone.',
+          next: 'n' + night + '_dawn' });
+        N('n' + night + '_cold', { bg: 'trail', who: 'narr',
+          cast: ['eli:c rouch:-1'.replace(' ', ''), 'mara:idle:0'],
+          fx: ['sanity-6', 'hp-4'],
+          text: 'The fire dies to embers and the cold gets in — into tents, into bones, into the spaces between words. Nobody sleeps. It watches the dark where the light was.',
+          next: 'n' + night + '_dawn' });
+        N('n' + night + '_trapsprung', { bg: 'campfire', who: 'june',
+          cast: ['june:idle:0', 'cole:attack:2'],
+          fx: ['clues+1', 'flag:!traps', 'sanity+3'],
+          text: '"There!" Cans rattle, a snare snaps — it tears free and is gone, but it leaves blood that is not blood and a lesson: your defenses work. It will remember. So will you.',
+          next: 'n' + night + '_dawn' });
+        N('n' + night + '_resolve', { branch: [
+          { req: 'flag:traps', to: 'n' + night + '_trapsprung' },
+          { req: ['shelter<=0', 'week>=2'], to: 'n' + night + '_exposed' },
+          { req: ['shelter<=1', 'week>=6'], to: 'n' + night + '_exposed' },
+          { req: ['fire<=0', 'week>=3'], to: 'n' + night + '_cold' },
+          { req: ['fire<=1', 'week>=6'], to: 'n' + night + '_cold' },
+          { to: 'n' + night + '_dawn' }
+        ] });
+        // night event / milestone
+        var nightStart;
+        var msKey = { 7: 'n7', 14: 'n14', 21: 'n21', 28: 'n28', 35: 'n35', 42: 'n42', 49: 'n49' }[night];
+        if (msKey) {
+          nightStart = milestoneChain(msKey, night, 'n' + night + '_resolve');
+        } else {
+          var pool = CAMP_EVENTS.filter(function (e) { return e.week === week; });
+          var ev = pool.length ? pool[(night * 5 + week * 3) % pool.length] : null;
+          if (ev) {
+            var evId = 'n' + night + '_event';
+            N(evId, { bg: ev.bg || 'campfire', cast: ev.cast || [],
+              who: ev.who || 'narr', text: ev.text,
+              chapter: night, cardLabel: 'Night ' + night + ' of 49',
+              title: WEEK_NAMES[week - 1],
+              choices: (ev.choices || []).map(function (c, ci) {
+                var fx = (c.fx || []).slice();
+                // late weeks bite: risky last options wound/kill
+                if (week >= 6 && ci === (ev.choices.length - 1) &&
+                    fx.indexOf('killWeakest') < 0) fx.push('killWeakest');
+                else if (week >= 4 && ci === (ev.choices.length - 1) &&
+                    fx.indexOf('hurtWeakest') < 0) fx.push('hurtWeakest');
+                c = { t: c.t, sub: c.sub, fx: fx, req: c.req, lock: c.lock,
+                      out: c.out, who2: c.who2 };
+                var outId = evId + '_o' + ci;
+                N(outId, { bg: ev.bg || 'campfire', cast: ev.cast || [],
+                  who: c.who2 || 'narr',
+                  text: c.out || 'The night takes its price and moves on.',
+                  next: 'n' + night + '_resolve' });
+                return { t: c.t, sub: c.sub, fx: c.fx, req: c.req, lock: c.lock, to: outId };
+              }) });
+            nightStart = evId;
+          } else nightStart = 'n' + night + '_resolve';
+        }
+        // dusk upkeep: food, then firewood
+        N('n' + night + '_firecheck', { branch: [
+          { req: 'res:wood>=1', to: 'n' + night + '_firefed' },
+          { to: 'n' + night + '_firelow' }
+        ] });
+        N('n' + night + '_firefed', { bg: 'campfire', who: 'narr',
+          cast: ['hank:idle:-1', 'rosa:build:1'], fx: ['res:wood-1'],
+          text: 'Dusk. The fire is fed and the watch is set. Beyond the light, the trees hold their breath. Night ' + night + ' begins.',
+          next: nightStart });
+        N('n' + night + '_firelow', { bg: 'campfire', who: 'narr',
+          cast: ['hank:idle:-1', 'eli:scared:1'], fx: ['fire-1', 'sanity-3'],
+          text: 'Dusk, and no wood to feed the fire. It shrinks to a sullen glow. Faces around it look older. Night ' + night + ' begins, and the dark knows.',
+          next: nightStart });
+        N('n' + night + '_eat', { bg: 'campfire', who: 'narr',
+          cast: ['mara:idle:-1', 'alex:idle:0', 'june:idle:1'],
+          fx: [week >= 4 ? 'res:food-2' : 'res:food-1'],
+          text: 'Dinner, such as it is, shared out fair. Eating together is a ritual now — proof you are still people, still seven-minus-whatever-the-trees-took.',
+          next: 'n' + night + '_firecheck' });
+        N('n' + night + '_hungry', { bg: 'campfire', who: 'narr',
+          cast: ['mara:idle:-1', 'eli:down:1'], fx: ['sanity-5', 'hp-6'],
+          text: 'No food tonight. Water and silence. Hunger makes every sound in the trees a promise, and every friend\'s face a question.',
+          next: 'n' + night + '_firecheck' });
+        N('n' + night + '_dusk', { branch: [
+          { req: week >= 4 ? 'res:food>=2' : 'res:food>=1', to: 'n' + night + '_eat' },
+          { to: 'n' + night + '_hungry' }
+        ] });
+        // day: two actions
+        N('n' + night + '_day2', { bg: 'lake', who: 'narr',
+          cast: ['alex:idle:-2', 'cole:idle:0', 'rosa:build:2'],
+          text: 'Afternoon. One more job before dark — choose it like it matters, because tonight it will.',
+          choices: dayActions(night, 2, 'n' + night + '_dusk') });
+        N('n' + night + '_day', { bg: 'lake', who: 'narr',
+          cast: ['alex:idle:-2', 'mara:idle:-1', 'cole:idle:0', 'june:idle:1', 'eli:idle:2', 'rosa:build:3', 'hank:idle:-3'],
+          chapter: night, cardLabel: 'Night ' + night + ' of 49',
+          title: 'Week ' + week + ' — ' + WEEK_NAMES[week - 1],
+          fx: ['night:' + night],
+          text: DAY_TEXT[(night - 1) % DAY_TEXT.length],
+          choices: dayActions(night, 1, 'n' + night + '_day2') });
+        // walker hunt night
+        var wNext = night >= 49 ? 'ms_walker49_0' : 'w' + (night + 1) + '_hunt';
+        function wAct(id, t, sub, fx, out, req, lock) {
+          N('w' + night + '_' + id, { bg: 'den', who: 'narr',
+            cast: ['walker:idle:0'], text: out,
+            next: 'w' + night + '_defense' });
+          return { t: t, sub: sub, fx: fx, to: 'w' + night + '_' + id, req: req, lock: lock };
+        }
+        N('w' + night + '_defense', { branch: [
+          { req: 'aliveCount<=0', to: 'end_walker_dawn' },
+          { to: 'w' + night + '_def2' }
+        ] });
+        N('w' + night + '_def2', { bg: 'campfire', who: 'narr',
+          cast: ['walker:down:2', 'cole:attack:-1', 'hank:idle:0'],
+          fx: ['walkerDefense', 'night:' + Math.min(49, night + 1)],
+          text: 'Silver cracks the dark and fire drives you back to the trees. They are learning. Night ' + night + ' of 49 ends with ' +
+            '{alive} of them still breathing. Hunger keeps its own calendar.',
+          next: wNext });
+        N('w' + night + '_hunt', { bg: 'den', who: 'narr',
+          cast: ['walker:idle:0'],
+          chapter: night, cardLabel: 'Night ' + night + ' of 49',
+          title: 'Week ' + week + ' — ' + WEEK_NAMES[week - 1],
+          fx: ['night:' + night],
+          text: 'Night ' + night + '. {alive} heartbeats around a fire that fears you less than it should. The flood keeps them yours for ' +
+            (50 - night) + ' more nights. Hunt.',
+          choices: [
+            wAct('stalk', '👁 Stalk the firelight\'s edge', 'wound one, learn their watch',
+              ['hurtWeakest', 'clues+1'],
+              'You take the slowest one at the woodpile — not a kill, a message. Blood, screaming, flares. They will sleep in shifts now. Good. Tired prey errs.'),
+            wAct('face', '🎭 Wear a stolen face and walk in', 'disguise ready; suspicion grows',
+              ['flag:disguised', 'susp+1'],
+              'Her laugh. His walk. You practice both in the dark until they fit. Tomorrow, one of them will open the door for you.'),
+            wAct('lure', '🗣 Call one out with a loved voice', 'needs disguise; a kill',
+              ['lureKill', 'flag:!disguised', 'susp+1'],
+              '"Come here. Please. I\'m hurt." They come — they always come for love. The trees take the sound of it and give nothing back.',
+              'flag:disguised', 'Wear a face first'),
+            wAct('stores', '🔥 Spoil their stores in the dark', 'food/wood destroyed; fire burns you',
+              ['res:food-3', 'res:wood-2', 'hp-8'],
+              'You tear the cache apart under their noses and the fire catches your stolen skin. Worth it. Hunger will do your hunting for a week.'),
+            wAct('rest', '🌑 Rest in the den and mend', 'health +16; they recover too',
+              ['hp+16', 'healWeakest'],
+              'You sleep the old sleep, antlers against stone. Above, they bandage and build and hope. Hope is just meat that has not understood yet.')
+          ] });
+      })(night);
+    }
+    milestoneChain('walker49', 49, 'w_finale');
+    // finale endings (human)
+    N('finale_end', { branch: [
+      { req: 'flag:asked_its_name', to: 'end_secret' },
+      { req: 'aliveCount>=7', to: 'end_dawn_all' },
+      { req: 'aliveCount>=4', to: 'end_rescue_partial' },
+      { req: 'aliveCount>=2', to: 'end_pyrrhic' },
+      { to: 'end_lone' }
+    ] });
+    N('end_rescue_partial', { bg: 'dawn', ending: 'rescue_partial',
+      cast: ['alex:idle:-1', 'mara:idle:0', 'hank:idle:1'], who: 'narr',
+      text: 'The rescue boat takes who is left. On the far shore, names are read aloud and the silence after some of them lasts the whole ride home. You survived the 49 nights. Not all of you. That is the story, and you will tell it true.' });
+    N('end_lone', { bg: 'dawn', ending: 'lone_survivor',
+      cast: ['alex:down:0'], who: 'narr',
+      text: 'One chair filled on the rescue boat. Six empty. You kept the fire for 49 nights and the fire kept you — the only bargain the forest ever honored. Behind you, something tall watches from the treeline, patient as winter.' });
+    N('w_finale', { branch: [
+      { req: 'aliveCount<=0', to: 'end_walker_dawn' },
+      { to: 'end_walker_driven' }
+    ] });
+  })();
+
   return { STORY: STORY, HUMAN_IDS: HUMAN_IDS, newRun: newRun,
            checkReq: checkReq, applyFx: applyFx, resolve: resolve,
            node: node, fillText: fillText, speakerName: speakerName,
@@ -241641,7 +242006,7 @@ var MythSave = (function () {
       if (Array.isArray(saved.endingsSeen))
         out.endingsSeen = saved.endingsSeen.filter(function (x) { return typeof x === 'string'; });
       if (typeof saved.chaptersUnlocked === 'number')
-        out.chaptersUnlocked = Math.max(1, Math.min(5, saved.chaptersUnlocked | 0));
+        out.chaptersUnlocked = Math.max(1, Math.min(7, saved.chaptersUnlocked | 0));
       ['runsFinished', 'choicesTotal'].forEach(function (k) {
         if (typeof saved[k] === 'number' && saved[k] >= 0) out[k] = saved[k] | 0;
       });
@@ -241892,7 +242257,7 @@ var MythGame = (function () {
     curBg = 'menu'; actors = {};
     var box = el('div', 'mdn-titlebox');
     box.appendChild(el('div', 'mdn-title', 'MYTH OF DEAD'));
-    box.appendChild(el('div', 'mdn-subtitle', 'A Novel RPG — your choices decide who sees dawn'));
+    box.appendChild(el('div', 'mdn-subtitle', 'Lost in the woods. Survive 49 nights. Your choices decide who sees dawn.'));
     if (profile.migratedFromAction && !profile.noticeSeen) {
       var note = el('div', 'mdn-notice',
         'Myth of Dead is now a story-driven novel RPG. Your old action-game save was retired; your wins are remembered. Choose a character and live the night.');
@@ -241900,11 +242265,11 @@ var MythGame = (function () {
       profile.noticeSeen = true; persist();
     }
     if (profile.run && profile.run.node && !profile.run.ending)
-      box.appendChild(menuBtn('▶ Continue — Chapter ' + (profile.run.ch || 1), function () {
+      box.appendChild(menuBtn('▶ Continue — Night ' + (profile.run.night || 1) + '/49', function () {
         run = profile.run; enterStory();
       }, 'mdn-primary'));
     box.appendChild(menuBtn('✦ New Story', function () { showSelect(1); }, 'mdn-primary'));
-    box.appendChild(menuBtn('📖 Chapters', showChapters));
+    box.appendChild(menuBtn('📖 Weeks', showChapters));
     box.appendChild(menuBtn('🏆 Endings (' + profile.endingsSeen.length + '/10)', showEndings));
     box.appendChild(menuBtn('💾 Saves', openSaves));
     box.appendChild(menuBtn('? How to Play', showHelp));
@@ -241914,10 +242279,10 @@ var MythGame = (function () {
 
   function showChapters() {
     var box = el('div', 'mdn-titlebox');
-    box.appendChild(el('div', 'mdn-subtitle', 'Chapters'));
+    box.appendChild(el('div', 'mdn-subtitle', 'Weeks — jump to a reached week'));
     D.CHAPTERS.forEach(function (c) {
       var unlocked = c.n <= profile.chaptersUnlocked;
-      var b = menuBtn((unlocked ? '' : '🔒 ') + 'Chapter ' + c.n + ': ' + c.title, function () {
+      var b = menuBtn((unlocked ? '' : '🔒 ') + c.title + ' (Night ' + c.startNight + ')', function () {
         if (unlocked) showSelect(c.n);
       });
       if (!unlocked) b.disabled = true;
@@ -241943,11 +242308,13 @@ var MythGame = (function () {
     var box = el('div', 'mdn-titlebox mdn-help');
     box.appendChild(el('div', 'mdn-subtitle', 'How to Play'));
     box.appendChild(el('div', 'mdn-helptext',
-      'Read the story. Tap to advance. When choices appear, they MATTER: ' +
-      'trust, silver, medkits, flares, health and sanity all carry forward, ' +
-      'and earlier decisions open or lock later options. Watch faces. ' +
-      'The skin walker wears them. It fears fire and silver. ' +
-      'There are 10 endings — including playing as the walker itself.'));
+      'Seven friends, lost in the woods. The flood took the road; rescue ' +
+      'can only reach you after 49 nights. Each day pick two actions — ' +
+      'forage, chop wood, build shelter, scout, bond, rest. Each night ' +
+      'the skin walker tests you. Food, wood, shelter, fire, trust, ' +
+      'silver and sanity all carry forward; deaths are permanent. ' +
+      'It wears faces. It fears fire and silver. Survive to Night 49 — ' +
+      'or play as the walker and hunt them all.'));
     box.appendChild(menuBtn('← Back', showTitle));
     showOverlay([box]);
   }
@@ -241957,7 +242324,7 @@ var MythGame = (function () {
     curBg = 'campfire';
     var box = el('div', 'mdn-selectbox');
     box.appendChild(el('div', 'mdn-subtitle',
-      'Who are you tonight? (Chapter ' + selectChapter + ')'));
+      'Who are you? 49 nights lost in the trees.' + (selectChapter > 1 ? ' (starts Night ' + D.CHAPTERS[selectChapter-1].startNight + ')' : '')));
     var grid = el('div', 'mdn-grid');
     D.CHARACTERS.forEach(function (c) {
       var card = el('button', 'mdn-charcard' + (c.id === selectedHero ? ' sel' : ''));
@@ -242040,7 +242407,7 @@ var MythGame = (function () {
   }
 
   function showChapterCard(n) {
-    els.cardCh.textContent = 'Chapter ' + n.chapter;
+    els.cardCh.textContent = n.cardLabel || ('Chapter ' + n.chapter);
     els.cardTitle.textContent = n.title || '';
     els.card.classList.remove('mdn-hidden');
     chapterCardT = Date.now();
@@ -242049,10 +242416,12 @@ var MythGame = (function () {
 
   function updateMeters() {
     if (!run) return;
-    els.chapterLabel.textContent = 'Ch ' + (run.ch || 1);
-    var inv = run.inv;
+    els.chapterLabel.textContent = 'Night ' + (run.night || 1) + '/49';
+    var inv = run.inv, res = run.res || { food: 0, wood: 0, water: 0 };
     els.meters.textContent =
       '♥' + run.hp + ' SAN' + run.sanity +
+      ' 🍖' + res.food + ' 🪵' + res.wood + ' 💧' + res.water +
+      ' 🏠' + (run.shelter || 0) + ' 🔥' + (run.fire || 0) +
       ' Ag' + inv.silver + ' Med' + inv.medkit +
       ' Fl' + inv.flare + ' Sc' + inv.scrap;
   }
@@ -242152,8 +242521,8 @@ var MythGame = (function () {
         (endingId === 'walker_burned' ? 'burned' : 'still hungry')));
     box.appendChild(fates);
     box.appendChild(el('div', 'mdn-recap',
-      'Choices made: ' + run.made.length +
-      ' · Endings found: ' + profile.endingsSeen.length + '/10'));
+      'Nights survived: ' + Math.min(49, run.night || 1) + '/49 · Choices made: ' + run.made.length +
+      ' · Endings found: ' + profile.endingsSeen.length + '/' + Object.keys(D.ENDINGS).length));
     var recap = el('div', 'mdn-recaplist');
     run.made.slice(-8).forEach(function (m) {
       recap.appendChild(el('div', 'mdn-recapitem', '· ' + m.choice));
@@ -242191,6 +242560,11 @@ var MythGame = (function () {
     nodes.push(el('div', 'mdn-statline',
       '♥ Health ' + run.hp + ' · 🧠 Sanity ' + run.sanity +
       ' · Suspicion ' + run.susp + ' · Clues ' + run.clues));
+    if (run.res) nodes.push(el('div', 'mdn-statline',
+      '🌙 Night ' + (run.night || 1) + '/49 · 🍖 Food ' + run.res.food +
+      ' · 🪵 Wood ' + run.res.wood + ' · 💧 Water ' + run.res.water +
+      ' · 🏠 Shelter ' + (run.shelter || 0) + ' · 🔥 Fire ' + (run.fire || 0) +
+      ' · Alive ' + S.aliveCount(run) + '/7'));
     Object.keys(D.ITEMS).forEach(function (k) {
       nodes.push(el('div', 'mdn-statline',
         D.ITEMS[k].icon + ' ' + D.ITEMS[k].name + ': ' + run.inv[k] +
@@ -242232,8 +242606,8 @@ var MythGame = (function () {
         try {
           var p = JSON.parse(keysObj[SV.SAVE_KEY]);
           if (p && p.run) return D.charById(p.run.hero).name +
-            ' · Chapter ' + (p.run.ch || 1) + ' · ' + p.run.made.length + ' choices';
-          if (p) return 'Endings ' + (p.endingsSeen || []).length + '/10';
+            ' · Night ' + (p.run.night || 1) + '/49 · ' + p.run.made.length + ' choices';
+          if (p) return 'Endings ' + (p.endingsSeen || []).length + '/' + Object.keys(D.ENDINGS).length;
         } catch (e) {}
         return '';
       },
@@ -242287,746 +242661,220 @@ var MythGame = (function () {
     });
   }
 
+  // FF1-style pixel characters (Dec 20, 2026, Jesse: "make them into
+  // final fantasy 1 characters"). Original 20x27 pixel maps, chunky
+  // pixels, bold outlines, limited palette — drawn crisp, integer
+  // pixel size, no blur/stretch. Same drawHuman/drawWalker interface
+  // and unit space (human ~102 units tall, walker ~142).
   var MDAnim = (function () {
-  var OUT = '#16110d';
+  var BASE = [
+    '......KKKKKKKK......',
+    '....KKHHHHHHHHKK....',
+    '...KHHHHHHHHHHHHK...',
+    '...KHHhhHHHHHHhhK...',
+    '...KHHKKKKKKKKHHK...',
+    '...KHKSsSSSSsSKHK...',
+    '...KHKSSSSSSSSKHK...',
+    '....KSSKESSKESSK....',
+    '....KSSSSSSSSSSK....',
+    '.....KSSSSssSSSK....',
+    '......KKSSSSKK......',
+    '..KKKKCCCCCCCCCCKK..',
+    '.KCCCCcTTTTTTcCCCCK.',
+    '.KCCcKCTTTTTTCKcCCK.',
+    '.KCCcKCTATATCKcCCK.',
+    '.KSScKCTTTTTTCKcSSK.',
+    '.KSScKcTTTTTTcKcSSK.',
+    '..KKKcKKKKKKKKcKKK..',
+    '.....KPPPPPPPPK.....',
+    '.....KPPpKKpPPK.....',
+    '.....KPPpKKpPPK.....',
+    '.....KPPpKKpPPK.....',
+    '.....KPPpKKpPPK.....',
+    '.....KPPpKKpPPK.....',
+    '....KBBBK..KBBBK....',
+    '....KBBBBK.KBBBBK...',
+    '...KKKKKKK.KKKKKKK..'
+  ];
+  var LEGS_B = [
+    '.....KPPPPPPPPK.....',
+    '....KPPpK..KpPPK....',
+    '...KPPpK....KpPPK...',
+    '...KPPpK....KpPPK...',
+    '..KPPpK......KpPPK..',
+    '..KPPK........KPPK..',
+    '.KBBBK........KBBBK.',
+    '.KBBBBK......KBBBBK.',
+    'KKKKKKK......KKKKKKK'
+  ];
+  var WALKER_MAP = [
+    '..K...K......K...K..',
+    '.K.K.K.K....K.K.K.K.',
+    '..K.K..K....K..K.K..',
+    '...KK...KKKK...KK...',
+    '......KDDDDDDK......',
+    '.....KDDKDDKDDK.....',
+    '.....KDAADDAADK.....',
+    '.....KDDDDDDDDK.....',
+    '......KDKKKKDK......',
+    '.......KDDDDK.......',
+    '....KKKDDDDDDKKK....',
+    '..KKDDKDDDDDDKDDKK..',
+    '.KDDK.KDDDDDDK.KDDK.',
+    '.KDK..KDDDDDDK..KDK.',
+    '.KDK..KDDDDDDK..KDK.',
+    'KDK...KDDDDDDK...KDK',
+    'KDK...KDDDDDDK...KDK',
+    'KWK...KDDDDDDK...KWK',
+    'KWK...KDDDDDDK...KWK',
+    '.....KDDDKKDDDK.....',
+    '.....KDDK..KDDK.....',
+    '.....KDDK..KDDK.....',
+    '....KDDK....KDDK....',
+    '....KDK......KDK....',
+    '...KDK........KDK...',
+    '..KWK..........KWK..',
+    '..KK............KK..'
+  ];
   var CHARS = {
-    alex: { skin: '#f0c096', skinSh: '#d99e6f', hair: '#3b2a1e', hairHi: '#5d4430',
-      jacket: '#3d4756', jacketSh: '#2b333f', shirt: '#7d8794', pants: '#334155',
-      pantsSh: '#273449', boots: '#292524', eyes: '#5b3a1e', style: 'messy',
-      bulk: 1.0, hScale: 1.0, hood: true },
-    mara: { skin: '#f6d3ae', skinSh: '#e2b183', hair: '#1b1b21', hairHi: '#3d3d4d',
-      jacket: '#5f6f42', jacketSh: '#48552f', shirt: '#3a4149', pants: '#3f4756',
-      pantsSh: '#313845', boots: '#33302b', eyes: '#33241a', style: 'ponytail',
-      bulk: 0.92, hScale: 0.98, armband: true },
-    cole: { skin: '#e6ab7c', skinSh: '#c98a5a', hair: '#3a2a1c', hairHi: '#57402a',
-      jacket: '#9e2b25', jacketSh: '#7c201b', shirt: '#2e2a26', pants: '#4a3b2a',
-      pantsSh: '#3a2e20', boots: '#2e2118', eyes: '#4a2f18', style: 'cap',
-      bulk: 1.08, hScale: 1.0, plaid: '#5f1712', beard: true },
-    june: { skin: '#f8dcc0', skinSh: '#eec39c', hair: '#b44a1f', hairHi: '#d97a3d',
-      jacket: '#b3352c', jacketSh: '#8c2721', shirt: '#e8e0d0', pants: '#35507a',
-      pantsSh: '#2a4062', boots: '#4a3220', eyes: '#2e7d4f', style: 'braid',
-      bulk: 0.92, hScale: 0.98, plaid: '#6e1a14', freckles: true },
-    eli: { skin: '#f6d3ae', skinSh: '#e2b183', hair: '#e3bd5e', hairHi: '#f4dc96',
-      jacket: '#2f4a3a', jacketSh: '#22382c', shirt: '#94a3b8', pants: '#475569',
-      pantsSh: '#39465a', boots: '#33302b', eyes: '#3b82c4', style: 'messy',
-      bulk: 0.88, hScale: 0.94, hood: true, pack: true },
-    rosa: { skin: '#d99a68', skinSh: '#bd7c4e', hair: '#261711', hairHi: '#4a2e20',
-      jacket: '#5f6b3a', jacketSh: '#48522c', shirt: '#2b2b30', pants: '#3a3f4a',
-      pantsSh: '#2d313a', boots: '#2e2118', eyes: '#4a2c14', style: 'curls',
-      bulk: 0.95, hScale: 0.99, wrench: true },
-    hank: { skin: '#dfa878', skinSh: '#c4885a', hair: '#9aa0a3', hairHi: '#c3c8ca',
-      jacket: '#3d5238', jacketSh: '#2e402b', shirt: '#5b5348', pants: '#4b4237',
-      pantsSh: '#3b342b', boots: '#292524', eyes: '#5a6b74', style: 'grey',
-      bulk: 1.1, hScale: 1.01, beard: true, scar: true }
+    alex: { S:'#f0c096',s:'#d99e6f',H:'#4a3220',h:'#6e4f33',C:'#4a5a78',c:'#35425c',T:'#c8ccd4',P:'#3a4460',p:'#2b3349',B:'#4a3220',A:'#cc3333',E:'#20242c',K:'#181820',
+      acc:[[5,3,10,1,'A'],[9,12,2,2,'A']] },
+    mara: { S:'#f6d3ae',s:'#e2b183',H:'#23232e',h:'#45455c',C:'#e8e4da',c:'#c9c2b2',T:'#b03030',P:'#5a6a7a',p:'#44525f',B:'#33302b',A:'#d42a2a',E:'#20242c',K:'#181820',W:'#ffffff',
+      acc:[[13,12,3,3,'W'],[14,12,1,3,'A'],[13,13,3,1,'A']] },
+    cole: { S:'#e6ab7c',s:'#c98a5a',H:'#3a2a1c',h:'#57402a',C:'#8a4a2a',c:'#6b3820',T:'#5a6e3a',P:'#5a4a33',p:'#453825',B:'#2e2118',A:'#3a3a3a',E:'#20242c',K:'#181820',
+      acc:[[4,0,12,3,'T'],[3,3,14,1,'K']] },
+    june: { S:'#f8dcc0',s:'#eec39c',H:'#c4551f',h:'#e8843d',C:'#b3352c',c:'#8c2721',T:'#e8e0d0',P:'#35507a',p:'#2a4062',B:'#4a3220',A:'#e8c33a',E:'#1e5c38',K:'#181820',
+      acc:[[14,4,3,11,'H'],[14,7,3,1,'A'],[14,11,3,1,'A'],[15,15,1,2,'H']] },
+    eli: { S:'#f6d3ae',s:'#e2b183',H:'#e3bd5e',h:'#f4dc96',C:'#3a5a8c',c:'#2b4468',T:'#94a3b8',P:'#475569',p:'#39465a',B:'#33302b',A:'#f4dc96',E:'#20508c',K:'#181820',
+      acc:[[4,0,12,3,'C'],[4,3,2,5,'C'],[14,3,2,5,'C']] },
+    rosa: { S:'#d99a68',s:'#bd7c4e',H:'#2e1a12',h:'#54341f',C:'#5f6b3a',c:'#48522c',T:'#e07a2a',P:'#3a3f4a',p:'#2d313a',B:'#2e2118',A:'#c0c8d0',E:'#20242c',K:'#181820',
+      acc:[[4,0,12,2,'T'],[9,0,2,2,'A']] },
+    hank: { S:'#dfa878',s:'#c4885a',H:'#9aa0a3',h:'#c3c8ca',C:'#3d5238',c:'#2e402b',T:'#8a7a5a',P:'#4b4237',p:'#3b342b',B:'#292524',A:'#c9b458',E:'#20242c',K:'#181820',
+      acc:[[6,8,8,3,'H'],[6,10,8,1,'h']] },
+    walker: { K:'#0c0c12', D:'#2e3440', A:'#ffb020', W:'#e8e4da' }
   };
-
-  function mixGrey(hex, f) {
-    var n = parseInt(hex.slice(1), 16);
-    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    var gr = (r + g + b) / 3;
-    r = Math.round(r + (gr - r) * f); g = Math.round(g + (gr - g) * f);
-    b = Math.round(b + (gr - b) * f);
-    return 'rgb(' + r + ',' + g + ',' + b + ')';
-  }
-  function pal(c, dead) {
-    if (!dead) return c;
-    var o = {}; for (var k in c) o[k] = typeof c[k] === 'string' && c[k][0] === '#'
-      ? mixGrey(c[k], 0.55) : c[k];
-    return o;
-  }
-  // thick outlined limb segment chain
-  function limb(ctx, pts, w, color, out) {
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = out; ctx.lineWidth = w + 2.6;
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.stroke();
-    ctx.strokeStyle = color; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
-    ctx.stroke();
-  }
-  function poly(ctx, pts, fill, out, lw) {
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (out) { ctx.strokeStyle = out; ctx.lineWidth = lw || 1.8;
-      ctx.lineJoin = 'round'; ctx.stroke(); }
-  }
-  function ell(ctx, x, y, rx, ry, fill, out, rot) {
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, 7);
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (out) { ctx.strokeStyle = out; ctx.lineWidth = 1.8; ctx.stroke(); }
-  }
-  // two-bone IK: hip (hx,hy) foot (fx,fy), lengths l1 l2, knee bends +x
-  function ik(hx, hy, fx, fy, l1, l2) {
-    var dx = fx - hx, dy = fy - hy;
-    var d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.01);
-    var a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
-    var base = Math.atan2(dy, dx);
-    var ka = base - a; // knee forward/up side
-    return [hx + Math.cos(ka) * l1, hy + Math.sin(ka) * l1];
-  }
-  function rot(px, py, cx, cy, a) {
-    var dx = px - cx, dy = py - cy, c = Math.cos(a), s = Math.sin(a);
-    return [cx + dx * c - dy * s, cy + dx * s + dy * c];
-  }
-
-  // o: {pose:'idle|walk|run|crouch|down|dead|kneel|build|grabbed',
-  //     phase, t (sec), aim (rad, local), weapon, swing 0..1, recoil 0..1,
-  //     hurt, scared, mimic, light, blinkSeed}
-  function drawHuman(ctx, id, o) {
-    var c0 = CHARS[id] || CHARS.alex;
-    var c = pal(c0, o.pose === 'dead');
-    var out = o.hurt ? '#dc2626' : OUT;
-    var ph = o.phase || 0, t = o.t || 0;
-    var pose = o.pose || 'idle';
-    var moving = pose === 'walk' || pose === 'run';
-    var run = pose === 'run';
-    var crouch = pose === 'crouch';
-    var down = pose === 'down' || pose === 'dead';
-    var kneel = pose === 'kneel' || pose === 'build';
-    var breathe = Math.sin(t * 2.1 + (o.blinkSeed || 0) * 7) * 0.7;
-    var bob = 0, lean = 0.04;
-    if (moving) {
-      bob = Math.abs(Math.cos(ph)) * (run ? 3.6 : 2.0);
-      lean = run ? 0.24 : 0.10;
-    } else if (crouch) lean = 0.42;
-    else if (kneel) lean = 0.38;
-    else if (o.mimic) lean = 0.03 + Math.sin(t * 0.9) * 0.045;
-    if (o.hurt) lean -= 0.14;
-    if (pose === 'grabbed') lean = -0.18 + Math.sin(t * 9) * 0.07;
-    var hipH = crouch ? 28 : kneel ? 26 : (moving ? 46 : 47.85);
-    var hip = [0, -hipH - bob + (moving ? 0 : breathe * 0.3)];
-    if (down) hip = [0, -46];
-    // ---- feet targets ----
-    var A = run ? 17 : 12, stepH = run ? 10 : 5.5;
-    var feet = [];
-    for (var s = 0; s < 2; s++) { // 0 = far leg, 1 = near leg
-      var fx, fy;
-      if (moving) {
-        var p = ph + s * Math.PI;
-        fx = Math.sin(p) * A + (s ? 1.5 : -1.5);
-        fy = -Math.max(0, Math.cos(p)) * stepH * (0.55 + 0.45 * Math.abs(Math.sin(p)));
-        if (Math.cos(p) <= 0) fy = 0;
-      } else if (crouch) { fx = s ? 13 : -11; fy = 0; }
-      else if (kneel) { fx = s ? 14 : -4; fy = s ? 0 : -2; }
-      else if (down) { fx = s ? 6 : -3; fy = s ? -4 : 0; }
-      else if (pose === 'grabbed') {
-        fx = Math.sin(t * 11 + s * Math.PI) * 12; fy = -6 - Math.abs(Math.cos(t * 11 + s * Math.PI)) * 8;
-      } else { fx = s ? 2.2 : -2.2; fy = 0; }
-      feet.push([fx, fy]);
-    }
-    var hips = [[hip[0] - 3.5, hip[1] + 1], [hip[0] + 3.5, hip[1] + 1]];
-    var knees = [ik(hips[0][0], hips[0][1], feet[0][0], feet[0][1] - 3, 24, 24),
-                 ik(hips[1][0], hips[1][1], feet[1][0], feet[1][1] - 3, 24, 24)];
-    if (kneel) knees[0] = [-7, -3]; // far knee on ground
-    // torso points (lean around hip)
-    var shY = hip[1] - 27 + (moving ? 0 : breathe * 0.4);
-    var shC = rot(0, shY, hip[0], hip[1], lean);
-    var neck = rot(1.5, shY - 4, hip[0], hip[1], lean);
-    var headC = rot(2.5, shY - 15.5, hip[0], hip[1], lean * 0.75);
-    if (o.mimic) headC = rot(headC[0], headC[1], neck[0], neck[1], Math.sin(t * 0.7) * 0.10 + 0.06);
-    var bulk = c.bulk;
-    var shF = rot(4.5 * bulk, shY + 2, hip[0], hip[1], lean);   // near shoulder
-    var shB = rot(-4.5 * bulk, shY + 2, hip[0], hip[1], lean);  // far shoulder
-
-    // ---- arms (FK angles from straight down, + = forward) ----
-    var armLen = o.mimic ? 1.2 : 1;
-    var upL = 16.5 * armLen, foL = 15.5 * armLen;
-    function arm(sh, a1, a2) {
-      var el = [sh[0] + Math.sin(a1) * upL, sh[1] + Math.cos(a1) * upL];
-      var ha = [el[0] + Math.sin(a1 + a2) * foL, el[1] + Math.cos(a1 + a2) * foL];
-      return { el: el, ha: ha };
-    }
-    var swingA = moving ? Math.sin(ph) * (run ? 0.85 : 0.55) : 0;
-    var idleSway = Math.sin(t * 1.7 + (o.blinkSeed || 0) * 5) * 0.05;
-    var aF = -swingA + 0.12 + idleSway, eF = 0.38 + (run ? 0.7 : 0); // near arm
-    var aB = swingA - 0.10 - idleSway, eB = 0.42 + (run ? 0.7 : 0);  // far arm
-    if (crouch) { aF = 0.55; eF = 0.5; aB = 0.25; eB = 0.7; }
-    if (kneel) { // both hands reaching down-forward (revive/build)
-      var press = pose === 'build' ? Math.sin(t * 7) * 0.25 : Math.sin(t * 3.2) * 0.10;
-      aF = 0.95 + press; eF = 0.25; aB = 0.8 - press * 0.6; eB = 0.4;
-    }
-    if (down) { aF = 2.6; eF = 0.4; aB = -0.5; eB = 0.9; }
-    if (pose === 'grabbed') {
-      aF = 2.7 + Math.sin(t * 13) * 0.5; eF = 0.6;
-      aB = 2.9 + Math.cos(t * 15) * 0.5; eB = 0.8;
-    }
-    if (o.mimic && !moving) { aF = 0.06 + Math.sin(t * 0.8) * 0.08; eF = 0.08;
-      aB = -0.04 + Math.cos(t * 0.75) * 0.08; eB = 0.08; }
-    // weapon poses override near arm (and far for long guns)
-    var aim = o.aim || 0; // local rad, 0 = forward horizontal, - = up
-    var aimA = Math.PI / 2 + aim; // convert to from-down angle
-    var gun = o.weapon === 'pistol' || o.weapon === 'flare' ||
-              o.weapon === 'shotgun' || o.weapon === 'rifle';
-    var longGun = o.weapon === 'shotgun' || o.weapon === 'rifle';
-    if (!down && !kneel && pose !== 'grabbed') {
-      if (o.weapon === 'axe' && o.swing > 0) {
-        var sw = o.swing; // 0..1 chop
-        aF = 2.5 - sw * 2.1 + aim * 0.5; eF = 0.9 - sw * 0.75;
-      } else if (gun && o.aiming) {
-        aF = aimA - (o.recoil || 0) * 0.16; eF = 0.06;
-        if (longGun) { aB = aimA - 0.55; eB = 0.95; }
-        else if (o.light) { aB = aimA - 0.25; eB = 0.35; }
-      } else if (gun) { // carried ready, lowered
-        aF = 0.55; eF = 0.75;
-        if (longGun) { aB = 0.3; eB = 0.9; }
-      } else if (o.weapon === 'axe') { aF = -swingA + 0.18; eF = 0.3; }
-      if (o.light && !longGun && !(gun && o.aiming)) { aB = aimA - 0.8; eB = 0.62; }
-    }
-    var armF = arm(shF, aF, eF), armB = arm(shB, aB, eB);
-
-    ctx.save();
-    if (down) { ctx.rotate(-1.42); ctx.translate(0, 4); }
-    // back hair mass
-    drawBackHair(ctx, c, headC, shC, t, ph, moving, out);
-    if (c.hood) poly(ctx, [[shB[0] - 6, shB[1] - 6], [neck[0] - 3, neck[1] - 7],
-      [neck[0] + 2, neck[1] - 1], [shB[0] + 1, shB[1] + 4]], c.jacketSh, out);
-    if (c.pack) poly(ctx, [[shB[0] - 8, shB[1] - 2], [shB[0] - 1, shB[1] - 5],
-      [hip[0] - 5, hip[1] - 4], [hip[0] - 10, hip[1] - 2]], '#5b4a33', out);
-    // far arm + far leg (darker)
-    drawArm(ctx, c, shB, armB, true, out, o);
-    drawLeg(ctx, c, hips[0], knees[0], feet[0], true, out);
-    // near leg
-    drawLeg(ctx, c, hips[1], knees[1], feet[1], false, out);
-    // torso
-    drawTorso(ctx, c, hip, shC, shF, shB, lean, bulk, out);
-    if (c.wrench && !down) drawWrench(ctx, hip[0] + 8 * bulk, hip[1] - 2, 0.5);
-    // near arm + weapon + flashlight
-    drawArm(ctx, c, shF, armF, false, out, o);
-    if (!down && o.weapon && !o.mimic)
-      drawHeldWeapon(ctx, o.weapon, armF.ha, aim, o, aF, eF);
-    if (!down && o.light && !o.mimic && !longGun)
-      drawTorch(ctx, armB.ha, aim);
-    // head
-    drawHead(ctx, c, headC, neck, o, t, out);
-    ctx.restore();
-    return { headY: down ? -30 : headC[1] - 14, hand: armF.ha };
-  }
-
-  function drawLeg(ctx, c, hip, knee, foot, far, out) {
-    var col = far ? c.pantsSh : c.pants;
-    limb(ctx, [hip, knee], 9.5, col, out);
-    limb(ctx, [knee, [foot[0], foot[1] - 3]], 8, col, out);
-    // boot
-    var lift = foot[1] < -1;
-    poly(ctx, [[foot[0] - 4, foot[1] - 5], [foot[0] + 3, foot[1] - 5],
-      [foot[0] + 8, foot[1] - (lift ? 2.5 : 0.5)], [foot[0] + 8, foot[1]],
-      [foot[0] - 4.5, foot[1]]], c.boots, out, 1.6);
-  }
-  function drawArm(ctx, c, sh, a, far, out, o) {
-    var sleeve = far ? c.jacketSh : c.jacket;
-    limb(ctx, [sh, a.el], 8.6, sleeve, out);
-    if (c.armband && !far) { // Mara red-cross armband on near upper arm
-      var mx = (sh[0] + a.el[0]) / 2, my = (sh[1] + a.el[1]) / 2;
-      ctx.save(); ctx.translate(mx, my);
-      ctx.rotate(Math.atan2(a.el[1] - sh[1], a.el[0] - sh[0]));
-      ctx.fillStyle = '#f3f4f6'; ctx.fillRect(-3.4, -5.2, 6.8, 10.4);
-      ctx.strokeStyle = out; ctx.lineWidth = 1.2; ctx.strokeRect(-3.4, -5.2, 6.8, 10.4);
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(-1.1, -3.4, 2.2, 6.8); ctx.fillRect(-3.2, -1.1, 6.4, 2.2);
-      ctx.restore();
-    }
-    limb(ctx, [a.el, a.ha], 7, far ? c.skinSh : c.skin, out);
-    ell(ctx, a.ha[0], a.ha[1], 3.6, 3.6, far ? c.skinSh : c.skin, out);
-  }
-  function drawTorso(ctx, c, hip, shC, shF, shB, lean, bulk, out) {
-    var hw = 9.5 * bulk, sw2 = 11.5 * bulk;
-    var pts = [
-      rot(-hw, hip[1] + 2, hip[0], hip[1], lean),
-      rot(-sw2, shC[1] + 3, hip[0], hip[1], lean),
-      rot(-4, shC[1] - 3, hip[0], hip[1], lean),
-      rot(5, shC[1] - 3, hip[0], hip[1], lean),
-      rot(sw2, shC[1] + 3, hip[0], hip[1], lean),
-      rot(hw, hip[1] + 2, hip[0], hip[1], lean)
-    ];
-    poly(ctx, pts, c.jacket, out, 2);
-    // shirt V
-    var v1 = rot(-3.5, shC[1] - 2, hip[0], hip[1], lean);
-    var v2 = rot(5, shC[1] - 2, hip[0], hip[1], lean);
-    var v3 = rot(1, shC[1] + 13, hip[0], hip[1], lean);
-    poly(ctx, [v1, v2, v3], c.shirt, null);
-    // jacket shading + zipper line
-    var z1 = rot(1, shC[1] + 12, hip[0], hip[1], lean);
-    var z2 = rot(1, hip[1] + 1, hip[0], hip[1], lean);
-    ctx.strokeStyle = c.jacketSh; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(z1[0], z1[1]); ctx.lineTo(z2[0], z2[1]); ctx.stroke();
-    var s1 = rot(-sw2 + 2, shC[1] + 4, hip[0], hip[1], lean);
-    var s2 = rot(-hw + 1.5, hip[1] + 1, hip[0], hip[1], lean);
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.stroke();
-    if (c.plaid) { // plaid checks clipped to torso
-      ctx.save();
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath(); ctx.clip();
-      ctx.strokeStyle = c.plaid; ctx.lineWidth = 2.6;
-      for (var gx = -14; gx <= 14; gx += 7) {
-        var g1 = rot(gx, shC[1] - 4, hip[0], hip[1], lean);
-        var g2 = rot(gx, hip[1] + 3, hip[0], hip[1], lean);
-        ctx.beginPath(); ctx.moveTo(g1[0], g1[1]); ctx.lineTo(g2[0], g2[1]); ctx.stroke();
-      }
-      for (var gy = 0; gy < 30; gy += 7.5) {
-        var h1 = rot(-14, shC[1] + gy, hip[0], hip[1], lean);
-        var h2 = rot(14, shC[1] + gy, hip[0], hip[1], lean);
-        ctx.beginPath(); ctx.moveTo(h1[0], h1[1]); ctx.lineTo(h2[0], h2[1]); ctx.stroke();
-      }
-      ctx.restore();
-    }
-    // belt
-    var b1 = rot(-hw, hip[1] - 1, hip[0], hip[1], lean);
-    var b2 = rot(hw, hip[1] - 1, hip[0], hip[1], lean);
-    ctx.strokeStyle = '#241a12'; ctx.lineWidth = 4.4;
-    ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
-    var bk = rot(1, hip[1] - 1, hip[0], hip[1], lean);
-    ctx.fillStyle = '#c9a86a'; ctx.fillRect(bk[0] - 2.4, bk[1] - 2, 4.8, 4);
-  }
-  function drawWrench(ctx, x, y, a) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 11); ctx.stroke();
-    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, -2.5, 3.6, 0.7, 5.2); ctx.stroke();
-    ctx.restore();
-  }
-  function drawTorch(ctx, ha, aim) {
-    ctx.save(); ctx.translate(ha[0], ha[1]); ctx.rotate(aim);
-    ctx.fillStyle = '#1f2937'; ctx.fillRect(-2, -2.2, 9, 4.4);
-    ctx.fillStyle = '#f59e0b'; ctx.fillRect(6, -2.8, 2.6, 5.6);
-    var g = ctx.createRadialGradient(10, 0, 1, 10, 0, 15);
-    g.addColorStop(0, 'rgba(254,243,199,0.75)');
-    g.addColorStop(1, 'rgba(254,243,199,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(10, 0, 15, 0, 7); ctx.fill();
-    ctx.restore();
-  }
-  function drawHeldWeapon(ctx, kind, ha, aim, o, aF, eF) {
-    ctx.save(); ctx.translate(ha[0], ha[1]);
-    if (kind === 'axe') {
-      var ang = o.swing > 0 ? (aF + eF) - Math.PI / 2 + 0.5 : -0.9;
-      ctx.rotate(ang);
-      ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 3.6; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(17, 0); ctx.stroke();
-      ctx.strokeStyle = OUT; ctx.lineWidth = 1.4;
-      poly(ctx, [[11, -2], [20, -8.5], [22.5, 1], [13, 4]], '#7d8ca3', OUT, 1.5);
-      poly(ctx, [[17, -6.5], [20, -8.5], [22.5, 1], [19, 0]], '#aebdd2', null);
-    } else if (kind === 'pistol' || kind === 'flare') {
-      ctx.rotate(o.aiming ? aim : 0.5);
-      ctx.fillStyle = kind === 'flare' ? '#b45309' : '#23272f';
-      poly(ctx, [[-3, -2.6], [11, -2.6], [11, 1.4], [3, 1.4], [2, 7], [-2.5, 7]], ctx.fillStyle, OUT, 1.3);
-      ctx.fillStyle = kind === 'flare' ? '#f59e0b' : '#4b5563';
-      ctx.fillRect(8.5, -2, 3.4, 3);
-      if (o.recoil > 0.55) { // muzzle flash
-        ctx.fillStyle = 'rgba(253,224,71,0.95)';
-        poly(ctx, [[12, 0], [21, -3.4], [17.5, 0], [21, 3.4]], ctx.fillStyle, null);
-      }
-    } else { // long gun
-      ctx.rotate(o.aiming ? aim : 0.35);
-      var len = kind === 'rifle' ? 34 : 30;
-      ctx.fillStyle = '#7c4a21';
-      poly(ctx, [[-13, 1], [-2, -1.6], [8, -1.6], [8, 2.6], [-4, 3.4], [-12, 5]], '#7c4a21', OUT, 1.3);
-      ctx.fillStyle = '#23272f'; ctx.fillRect(4, -2.4, len - 4, 3.6);
-      ctx.strokeStyle = OUT; ctx.lineWidth = 1.1; ctx.strokeRect(4, -2.4, len - 4, 3.6);
-      ctx.fillStyle = '#4b5563'; ctx.fillRect(12, 1.2, 9, 3.4);
-      if (kind === 'rifle') { ctx.fillStyle = '#111827'; ctx.fillRect(10, -5.6, 9, 3.2); }
-      if (o.recoil > 0.55) {
-        ctx.fillStyle = 'rgba(253,224,71,0.95)';
-        poly(ctx, [[len + 1, -0.6], [len + 11, -4], [len + 6, -0.6], [len + 11, 3]], ctx.fillStyle, null);
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawBackHair(ctx, c, headC, shC, t, ph, moving, out) {
-    var sway = moving ? Math.sin(ph - 0.7) * 2.4 : Math.sin(t * 1.6) * 1.1;
-    if (c.style === 'ponytail') {
-      var bx = headC[0] - 9, by = headC[1] - 6;
-      for (var i = 0; i < 5; i++) {
-        var yy = by + i * 7.5, xx = bx - 2 - i * 1.1 + sway * (i / 4);
-        ell(ctx, xx, yy, 5.6 - i * 0.55, 7.5, i % 2 ? c.hair : c.hairHi, i === 0 ? out : null, 0.18);
-      }
-      ell(ctx, bx, by - 2, 3, 3, '#e5484d', out);
-    } else if (c.style === 'braid') {
-      // long back hair
-      poly(ctx, [[headC[0] - 11, headC[1] - 8], [headC[0] - 13, shC[1] + 16],
-        [headC[0] - 4, shC[1] + 20], [headC[0] - 2, headC[1] - 4]], c.hair, out);
-    } else if (c.style === 'curls') {
-      for (var j = 0; j < 9; j++) {
-        var a = -0.4 + j * 0.42;
-        var cx = headC[0] - 6 + Math.cos(a + 2.4) * 8 + sway * 0.4;
-        var cy = headC[1] + 2 + j * 4.6;
-        ell(ctx, cx - 3, cy, 7.5, 7.5, j % 2 ? c.hair : c.hairHi, null);
-      }
-      ell(ctx, headC[0] - 10, headC[1] + 14, 8, 13, c.hair, out);
-    }
-  }
-
-  function drawHead(ctx, c, hc, neck, o, t, out) {
-    var down = o.pose === 'down' || o.pose === 'dead';
-    // neck
-    limb(ctx, [[neck[0], neck[1] + 3], [hc[0] - 1, hc[1] + 9]], 7, c.skinSh, out);
-    // face shape: anime jaw
-    ctx.beginPath();
-    ctx.moveTo(hc[0] - 10.5, hc[1] - 6);
-    ctx.quadraticCurveTo(hc[0] - 11, hc[1] + 6, hc[0] - 5, hc[1] + 11.5);
-    ctx.quadraticCurveTo(hc[0] + 1, hc[1] + 14.5, hc[0] + 6, hc[1] + 11);
-    ctx.quadraticCurveTo(hc[0] + 11.5, hc[1] + 5, hc[0] + 11, hc[1] - 6);
-    ctx.quadraticCurveTo(hc[0] + 10, hc[1] - 13.5, hc[0], hc[1] - 14);
-    ctx.quadraticCurveTo(hc[0] - 10, hc[1] - 13.5, hc[0] - 10.5, hc[1] - 6);
-    ctx.closePath();
-    ctx.fillStyle = c.skin; ctx.fill();
-    ctx.strokeStyle = out; ctx.lineWidth = 1.9; ctx.lineJoin = 'round'; ctx.stroke();
-    // ear
-    ell(ctx, hc[0] - 9.5, hc[1] + 2, 2.8, 3.8, c.skin, out);
-    // beard (under mouth area, over jaw)
-    if (c.beard) {
-      ctx.beginPath();
-      ctx.moveTo(hc[0] - 10, hc[1] + 1);
-      ctx.quadraticCurveTo(hc[0] - 9, hc[1] + 12, hc[0] - 2, hc[1] + 15.5);
-      ctx.quadraticCurveTo(hc[0] + 5, hc[1] + 16.5, hc[0] + 9.5, hc[1] + 10);
-      ctx.quadraticCurveTo(hc[0] + 11, hc[1] + 5, hc[0] + 10.5, hc[1] + 2);
-      ctx.quadraticCurveTo(hc[0] + 6, hc[1] + 7.5, hc[0] + 1, hc[1] + 8);
-      ctx.quadraticCurveTo(hc[0] - 6, hc[1] + 8, hc[0] - 10, hc[1] + 1);
-      ctx.closePath();
-      ctx.fillStyle = c.hair; ctx.fill();
-      ctx.strokeStyle = out; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 1.3;
-      for (var bi = -1; bi <= 2; bi++) {
-        ctx.beginPath();
-        ctx.moveTo(hc[0] + bi * 4.5, hc[1] + 9.5);
-        ctx.quadraticCurveTo(hc[0] + bi * 4.5 + 1, hc[1] + 13, hc[0] + bi * 4, hc[1] + 15);
-        ctx.stroke();
-      }
-    }
-    // eyes
-    var blink = ((t * 0.31 + (o.blinkSeed || 0)) % 1) > 0.965;
-    var closed = down || blink || o.hurt;
-    drawEye(ctx, c, hc[0] + 1.5, hc[1] + 1, 2.5, closed, o);
-    drawEye(ctx, c, hc[0] + 8, hc[1] + 1, 2.9, closed, o);
-    // brows
-    ctx.strokeStyle = c.style === 'grey' ? '#6b7280' : c.hair;
-    ctx.lineWidth = 2; ctx.lineCap = 'round';
-    var browY = hc[1] - 4.6 + (o.scared ? -1.6 : 0);
-    var tilt = o.scared ? -0.5 : o.hurt ? 0.9 : 0.35;
-    ctx.beginPath(); ctx.moveTo(hc[0] - 1.6, browY - tilt);
-    ctx.lineTo(hc[0] + 4.4, browY + tilt * 0.4); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(hc[0] + 5.4, browY + tilt * 0.4);
-    ctx.lineTo(hc[0] + 11, browY - tilt); ctx.stroke();
-    // nose + mouth
-    ctx.strokeStyle = c.skinSh; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(hc[0] + 10.6, hc[1] + 4.5);
-    ctx.lineTo(hc[0] + 9.4, hc[1] + 6.6); ctx.stroke();
-    ctx.strokeStyle = '#8a4b3a'; ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    if (o.mimic) { // wrong wide grin
-      ctx.arc(hc[0] + 4.5, hc[1] + 7.5, 5, 0.15, Math.PI - 0.4);
-    } else if (o.scared || o.pose === 'grabbed') {
-      ell(ctx, hc[0] + 5.5, hc[1] + 9.3, 2.2, 2.9, '#7c3f30', null);
-    } else if (o.hurt) {
-      ctx.moveTo(hc[0] + 2.5, hc[1] + 10); ctx.lineTo(hc[0] + 8.5, hc[1] + 9.2);
-    } else if (down) {
-      ctx.moveTo(hc[0] + 3, hc[1] + 9.8); ctx.lineTo(hc[0] + 8, hc[1] + 9.8);
-    } else {
-      ctx.arc(hc[0] + 5.5, hc[1] + 8.2, 3, 0.25, Math.PI - 0.7);
-    }
-    ctx.stroke();
-    if (c.freckles) {
-      ctx.fillStyle = 'rgba(160,90,50,0.65)';
-      [[3, 6], [5.5, 6.8], [8, 6.2], [6.8, 5.2]].forEach(function (f) {
-        ctx.beginPath(); ctx.arc(hc[0] + f[0], hc[1] + f[1], 0.75, 0, 7); ctx.fill();
-      });
-    }
-    if (c.scar) {
-      ctx.strokeStyle = 'rgba(190,120,100,0.9)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(hc[0] + 9.8, hc[1] - 1);
-      ctx.lineTo(hc[0] + 7.8, hc[1] + 5.5); ctx.stroke();
-    }
-    drawHairFront(ctx, c, hc, o, t, out);
-  }
-  function drawEye(ctx, c, x, y, r, closed, o) {
-    if (closed) {
-      ctx.strokeStyle = '#2a1c12'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath();
-      if (o.hurt) { // squeezed > <
-        ctx.moveTo(x - r, y - 2); ctx.lineTo(x + r * 0.6, y + 0.6);
-        ctx.lineTo(x - r, y + 3);
-      } else {
-        ctx.arc(x, y - 1, r, 0.25, Math.PI - 0.25);
-      }
-      ctx.stroke();
-      return;
-    }
-    ell(ctx, x, y, r * 0.92, r * 1.25, '#ffffff', null);
-    ell(ctx, x + r * 0.18, y + 0.3, r * 0.62, r * 0.95, o.mimic ? '#d97706' : c.eyes, null);
-    ell(ctx, x + r * 0.18, y + 0.3, r * 0.3, r * 0.5, '#14100c', null);
-    ell(ctx, x + r * 0.42, y - r * 0.42, r * 0.24, r * 0.24, '#ffffff', null);
-    ctx.strokeStyle = '#241a12'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x, y - r * 0.28, r * 1.02, Math.PI * 1.08, Math.PI * 1.95); ctx.stroke();
-  }
-  function spikes(ctx, hc, c, out, pts) {
-    poly(ctx, pts.map(function (p) { return [hc[0] + p[0], hc[1] + p[1]]; }), c.hair, out, 1.9);
-  }
-  function drawHairFront(ctx, c, hc, o, t, out) {
-    var sway = Math.sin(t * 2.3 + (o.blinkSeed || 0) * 9) * 0.6;
-    if (c.style === 'messy') {
-      spikes(ctx, hc, c, out, [
-        [-11.5, 2], [-13, -7], [-9, -6], [-10.5, -13], [-5, -10], [-4.5, -16],
-        [0.5, -11.5], [3.5, -16.5], [6.5, -11], [11, -14], [10.5, -8],
-        [13.5, -9], [11.5, -2], [8, -5.5], [6, -1.5], [3.5, -6], [0.5, -2],
-        [-2.5, -6.5], [-5.5, -2.5], [-8.5, -6], [-10, -1]]);
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hc[0] - 7, hc[1] - 11);
-      ctx.quadraticCurveTo(hc[0] - 1, hc[1] - 14, hc[0] + 6, hc[1] - 12); ctx.stroke();
-    } else if (c.style === 'ponytail') {
-      spikes(ctx, hc, c, out, [
-        [-11, 4], [-12, -6], [-8, -12.5], [-1, -15], [6, -14], [11, -9],
-        [11.8, -3], [8.5, -6.5], [4, -4.8], [-1, -7.5], [-6, -5.5], [-9.5, -2]]);
-      // side lock
-      poly(ctx, [[hc[0] - 11, hc[1] - 2], [hc[0] - 8.6, hc[1] - 2],
-        [hc[0] - 9.4 + sway, hc[1] + 13], [hc[0] - 11.6, hc[1] + 12]], c.hair, out, 1.5);
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(hc[0] - 8, hc[1] - 11);
-      ctx.quadraticCurveTo(hc[0] + 1, hc[1] - 14.5, hc[0] + 8, hc[1] - 10.5); ctx.stroke();
-    } else if (c.style === 'cap') {
-      // short hair sides
-      poly(ctx, [[hc[0] - 11, hc[1] - 4], [hc[0] - 8, hc[1] - 5],
-        [hc[0] - 8.6, hc[1] + 5], [hc[0] - 11, hc[1] + 4]], c.hair, out, 1.4);
-      // camo cap dome + brim
-      ctx.beginPath();
-      ctx.moveTo(hc[0] - 11.5, hc[1] - 5);
-      ctx.quadraticCurveTo(hc[0] - 10, hc[1] - 16, hc[0] + 1, hc[1] - 16.5);
-      ctx.quadraticCurveTo(hc[0] + 11, hc[1] - 16, hc[0] + 11.5, hc[1] - 5.5);
-      ctx.closePath();
-      ctx.fillStyle = '#55663c'; ctx.fill();
-      ctx.strokeStyle = out; ctx.lineWidth = 1.9; ctx.stroke();
-      ctx.fillStyle = '#3d4c2a';
-      ell(ctx, hc[0] - 5, hc[1] - 11, 4.4, 3, '#3d4c2a', null, 0.4);
-      ell(ctx, hc[0] + 5.5, hc[1] - 13, 3.8, 2.6, '#6d7c4a', null, -0.3);
-      ell(ctx, hc[0] + 2, hc[1] - 8, 3.4, 2.4, '#7a6a44', null, 0.2);
-      poly(ctx, [[hc[0] + 4, hc[1] - 6.5], [hc[0] + 19, hc[1] - 4.5],
-        [hc[0] + 19.5, hc[1] - 1.8], [hc[0] + 5, hc[1] - 3.4]], '#47562f', out, 1.7);
-      ell(ctx, hc[0] + 0.5, hc[1] - 16.2, 2, 1.5, '#3d4c2a', out);
-    } else if (c.style === 'braid') {
-      spikes(ctx, hc, c, out, [
-        [-11.5, 3], [-12.5, -6], [-8, -13], [-1, -15.5], [6.5, -14.5],
-        [11.5, -9], [12, -2], [8.5, -5.5], [5, -2], [1.5, -6.5], [-2.5, -3],
-        [-6.5, -6.5], [-9.5, -2]]);
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hc[0] - 8, hc[1] - 11.5);
-      ctx.quadraticCurveTo(hc[0] + 1, hc[1] - 15, hc[0] + 8.5, hc[1] - 11); ctx.stroke();
-      // braid over front shoulder, segmented, swinging
-      var bx = hc[0] + 10.5, by = hc[1] + 6;
-      for (var i = 0; i < 6; i++) {
-        var yy = by + i * 6.4, xx = bx + (i % 2 ? 1.7 : -1.7) + sway * (i / 5) * 1.6;
-        ell(ctx, xx, yy, 4.3 - i * 0.28, 4.6, i % 2 ? c.hair : c.hairHi, out, i % 2 ? 0.5 : -0.5);
-      }
-      ell(ctx, bx + sway * 1.6, by + 6 * 6.4, 2.4, 2, '#35507a', out);
-    } else if (c.style === 'curls') {
-      for (var j = 0; j < 8; j++) {
-        var a = Math.PI * (0.95 + j * 0.16);
-        var cx = hc[0] + Math.cos(a) * -10.5 + 1;
-        var cy = hc[1] - 6 + Math.sin(a) * -8.5;
-        ell(ctx, cx, cy, 5.6, 5.6, j % 2 ? c.hair : c.hairHi, j % 3 === 0 ? out : null);
-      }
-      // front strand
-      for (var k = 0; k < 4; k++)
-        ell(ctx, hc[0] + 12.6 + sway * 0.5, hc[1] + 3 + k * 6.5, 4.0, 4.5,
-            k % 2 ? c.hairHi : c.hair, out);
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(hc[0] - 3, hc[1] - 10, 4.5, 3.4, 5.6); ctx.stroke();
-    } else if (c.style === 'grey') {
-      spikes(ctx, hc, c, out, [
-        [-11, 1], [-11.5, -7], [-7, -12.5], [0, -14.5], [7, -13.5],
-        [11, -8.5], [11.5, -3], [8, -6], [4, -8.5], [-1, -7], [-6, -8.5], [-9.5, -4]]);
-      ctx.strokeStyle = c.hairHi; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hc[0] - 7, hc[1] - 11);
-      ctx.quadraticCurveTo(hc[0] + 2, hc[1] - 13.5, hc[0] + 8, hc[1] - 10); ctx.stroke();
-    }
-  }
-
-  // ---------- skin walker ----------
-  // Unit space height ~150, origin feet, facing +x.
-  // o: {pose:'idle|lope', phase, t, swipe 0..1, hurt, burn}
-  function drawWalker(ctx, o) {
-    var t = o.t || 0, ph = o.phase || 0;
-    var loping = o.pose === 'lope';
-    var fur = '#26221e', furSh = '#17140f', furHi = '#453c31';
-    var out = o.hurt ? '#dc2626' : '#0d0b09';
-    var pitch = loping ? 0.30 + Math.sin(ph) * 0.10 : 0.22 + Math.sin(t * 1.1) * 0.03;
-    var bob = loping ? Math.abs(Math.sin(ph)) * 6 : Math.sin(t * 1.4) * 1.6;
-    var hip = [0, -64 - bob];
-    var shC = rot(6, hip[1] - 40, hip[0], hip[1], pitch);
-    var headC = rot(shC[0] + 13, shC[1] - 15, shC[0], shC[1], pitch * 0.5 +
-      (loping ? Math.sin(ph - 0.6) * 0.08 : Math.sin(t * 0.8) * 0.06));
-    // legs (digitigrade): thigh 34, shin 34, foot long
-    var feet = [], knees = [];
-    for (var s = 0; s < 2; s++) {
-      var fx, fy;
-      if (loping) {
-        var p = ph + s * 0.85; // gallop offset, not alternating walk
-        fx = Math.sin(p) * 24 + (s ? 3 : -3);
-        fy = -Math.max(0, Math.cos(p)) * 15;
-        if (Math.cos(p) <= 0) fy = 0;
-      } else { fx = s ? 10 : -9; fy = 0; }
-      feet.push([fx, fy]);
-      knees.push(ik(hip[0] + (s ? 4 : -4), hip[1] + 2, fx - 6, fy - 12, 34, 34));
-    }
-    // arms: long, shoulders to claws near ground
-    var shF = [shC[0] + 5, shC[1] + 3], shB = [shC[0] - 6, shC[1] + 3];
-    function wArm(sh, a1, a2) {
-      var el = [sh[0] + Math.sin(a1) * 33, sh[1] + Math.cos(a1) * 33];
-      var ha = [el[0] + Math.sin(a1 + a2) * 34, el[1] + Math.cos(a1 + a2) * 34];
-      return { el: el, ha: ha };
-    }
-    var aF, eF, aB, eB;
-    if (o.swipe > 0) {
-      var sw = o.swipe;
-      aF = 2.6 - sw * 2.9; eF = 0.7 - sw * 0.6;
-      aB = -0.5; eB = 0.5;
-    } else if (loping) {
-      aF = Math.sin(ph + 0.5) * 0.75 + 0.25; eF = 0.45;
-      aB = Math.sin(ph + 0.5 + 0.85) * 0.75 + 0.1; eB = 0.55;
-    } else {
-      aF = 0.22 + Math.sin(t * 1.3) * 0.07; eF = 0.38;
-      aB = -0.12 + Math.cos(t * 1.15) * 0.07; eB = 0.48;
-    }
-    var armF = wArm(shF, aF, eF), armB = wArm(shB, aB, eB);
-
-    function wLimb(pts, w, col) { limb(ctx, pts, w, col, out); }
-    function claws(ha, ang) {
-      ctx.strokeStyle = '#cfc4ae'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-      for (var i = -1; i <= 1; i++) {
-        var a = ang + i * 0.38;
-        ctx.beginPath(); ctx.moveTo(ha[0], ha[1]);
-        ctx.quadraticCurveTo(ha[0] + Math.sin(a) * 8, ha[1] + Math.cos(a) * 8,
-          ha[0] + Math.sin(a + 0.3) * 13, ha[1] + Math.cos(a + 0.3) * 13);
-        ctx.stroke();
-      }
-      ell(ctx, ha[0], ha[1], 5, 6, fur, out);
-    }
-    // far limbs
-    wLimb([shB, armB.el], 11, furSh);
-    wLimb([armB.el, armB.ha], 8.5, furSh);
-    claws(armB.ha, aB + eB);
-    wLimb([[hip[0] - 4, hip[1] + 2], knees[0]], 13, furSh);
-    wLimb([knees[0], [feet[0][0] - 6, feet[0][1] - 12]], 9.5, furSh);
-    wLimb([[feet[0][0] - 6, feet[0][1] - 12], [feet[0][0] + 8, feet[0][1] - 1]], 6, furSh);
-    // tail-ish fur skirt / hips
-    poly(ctx, [[hip[0] - 15, hip[1] - 8], [hip[0] + 13, hip[1] - 10],
-      [hip[0] + 15, hip[1] + 14], [hip[0] + 6, hip[1] + 6], [hip[0] + 1, hip[1] + 18],
-      [hip[0] - 6, hip[1] + 7], [hip[0] - 14, hip[1] + 16]], fur, out, 2);
-    // near leg
-    wLimb([[hip[0] + 4, hip[1] + 2], knees[1]], 14, fur);
-    wLimb([knees[1], [feet[1][0] - 6, feet[1][1] - 12]], 10, fur);
-    wLimb([[feet[1][0] - 6, feet[1][1] - 12], [feet[1][0] + 9, feet[1][1] - 1]], 6.5, fur);
-    // torso: hunched, jagged mane
-    var torso = [
-      rot(-14, hip[1] - 2, hip[0], hip[1], pitch),
-      rot(-16, shC[1] + 8, hip[0], hip[1], pitch),
-      rot(-8, shC[1] - 6, hip[0], hip[1], pitch),
-      rot(10, shC[1] - 7, hip[0], hip[1], pitch),
-      rot(17, shC[1] + 10, hip[0], hip[1], pitch),
-      rot(12, hip[1] + 2, hip[0], hip[1], pitch),
-      rot(5, hip[1] - 6, hip[0], hip[1], pitch),
-      rot(-2, hip[1] + 3, hip[0], hip[1], pitch),
-      rot(-8, hip[1] - 5, hip[0], hip[1], pitch)
-    ];
-    poly(ctx, torso, fur, out, 2.2);
-    // chest fur shading + ribs
-    ctx.strokeStyle = furHi; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-    for (var r = 0; r < 4; r++) {
-      var rp = rot(8 - r * 2, shC[1] + 8 + r * 9, hip[0], hip[1], pitch);
-      ctx.beginPath(); ctx.moveTo(rp[0] - 9, rp[1]);
-      ctx.quadraticCurveTo(rp[0], rp[1] + 4, rp[0] + 7, rp[1] - 1); ctx.stroke();
-    }
-    // spine spikes
-    ctx.fillStyle = furSh;
-    for (var sp = 0; sp < 5; sp++) {
-      var spp = rot(-13 + sp * 1.5, shC[1] + 2 + sp * 10, hip[0], hip[1], pitch);
-      poly(ctx, [[spp[0], spp[1]], [spp[0] - 11, spp[1] - 7], [spp[0] - 2, spp[1] + 6]], furSh, out, 1.4);
-    }
-    // near arm + claws (+ swipe arcs)
-    if (o.swipe > 0.25 && o.swipe < 0.95) {
-      ctx.strokeStyle = 'rgba(226,232,240,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      for (var arc = 0; arc < 3; arc++) {
-        ctx.beginPath();
-        ctx.arc(shF[0], shF[1], 58 + arc * 9, -1.9 + o.swipe * 1.6, -0.9 + o.swipe * 1.6);
-        ctx.stroke();
-      }
-    }
-    wLimb([shF, armF.el], 12, fur);
-    wLimb([armF.el, armF.ha], 9, fur);
-    claws(armF.ha, aF + eF);
-    drawWalkerHead(ctx, headC, t, o, out);
-    return { headY: headC[1] - 34 };
-  }
-  function drawWalkerHead(ctx, hc, t, o, out) {
-    // antlers (behind skull)
-    ctx.strokeStyle = '#8d7c63'; ctx.lineCap = 'round';
-    [-1, 1].forEach(function (s) {
-      var bx = hc[0] - 3 + s * 5, by = hc[1] - 11;
-      ctx.lineWidth = 4.2;
-      ctx.beginPath(); ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + s * 13, by - 20, bx + s * 19, by - 38); ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(bx + s * 6, by - 12);
-      ctx.quadraticCurveTo(bx + s * 15, by - 18, bx + s * 21, by - 28); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx + s * 12, by - 25);
-      ctx.quadraticCurveTo(bx + s * 8, by - 34, bx + s * 9, by - 43); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx + s * 2, by - 6);
-      ctx.lineTo(bx + s * 11, by - 12); ctx.stroke();
+  var cache = {};
+  function spriteCanvas(id, frame, grey) {
+    var key = id + '|' + frame + '|' + (grey ? 1 : 0);
+    if (cache[key]) return cache[key];
+    var pal = CHARS[id] || CHARS.alex;
+    var rows = (id === 'walker' ? WALKER_MAP : BASE).slice();
+    if (id !== 'walker' && frame === 1)
+      rows = rows.slice(0, 18).concat(LEGS_B);
+    var grid = rows.map(function (r) { return r.split(''); });
+    (pal.acc || []).forEach(function (a) {
+      for (var y = a[1]; y < a[1] + a[3]; y++)
+        for (var x = a[0]; x < a[0] + a[2]; x++)
+          if (grid[y] && x < grid[y].length) grid[y][x] = a[4];
     });
-    // mane behind skull
-    poly(ctx, [[hc[0] - 13, hc[1] - 8], [hc[0] - 18, hc[1] + 10],
-      [hc[0] - 10, hc[1] + 6], [hc[0] - 12, hc[1] + 20], [hc[0] - 3, hc[1] + 12],
-      [hc[0] + 2, hc[1] + 22], [hc[0] + 6, hc[1] + 10], [hc[0] + 12, hc[1] + 14],
-      [hc[0] + 10, hc[1] - 6]], '#1c1915', out, 1.8);
-    // pale skull, elongated snout
-    ctx.beginPath();
-    ctx.moveTo(hc[0] - 10, hc[1] - 9);
-    ctx.quadraticCurveTo(hc[0] - 2, hc[1] - 15, hc[0] + 7, hc[1] - 11);
-    ctx.quadraticCurveTo(hc[0] + 15, hc[1] - 6, hc[0] + 19, hc[1] + 2);
-    ctx.quadraticCurveTo(hc[0] + 20, hc[1] + 7, hc[0] + 14, hc[1] + 8);
-    ctx.quadraticCurveTo(hc[0] + 10, hc[1] + 13, hc[0] + 2, hc[1] + 13);
-    ctx.quadraticCurveTo(hc[0] - 8, hc[1] + 12, hc[0] - 10.5, hc[1] + 2);
-    ctx.closePath();
-    ctx.fillStyle = '#d8cdb4'; ctx.fill();
-    ctx.strokeStyle = out; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-    // shading + cracks
-    ctx.strokeStyle = 'rgba(120,105,80,0.7)'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(hc[0] - 4, hc[1] - 12);
-    ctx.quadraticCurveTo(hc[0] + 2, hc[1] - 6, hc[0] - 1, hc[1] - 1); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(hc[0] + 13, hc[1] - 4);
-    ctx.lineTo(hc[0] + 16, hc[1] + 3); ctx.stroke();
-    // eye sockets + amber glow
-    ell(ctx, hc[0] + 1, hc[1] - 2, 4.6, 5.4, '#14100b', null);
-    ell(ctx, hc[0] + 11, hc[1] - 2.5, 3.8, 4.6, '#14100b', null);
+    var cvs = document.createElement('canvas');
+    cvs.width = 20; cvs.height = grid.length;
+    var g = cvs.getContext('2d');
+    for (var yy = 0; yy < grid.length; yy++)
+      for (var xx = 0; xx < grid[yy].length; xx++) {
+        var col = pal[grid[yy][xx]];
+        if (!col) continue;
+        if (grey) {
+          var n = parseInt(col.slice(1), 16);
+          var gr = Math.round(((n >> 16 & 255) + (n >> 8 & 255) + (n & 255)) / 3);
+          col = 'rgb(' + gr + ',' + gr + ',' + gr + ')';
+        }
+        g.fillStyle = col; g.fillRect(xx, yy, 1, 1);
+      }
+    cache[key] = cvs;
+    return cvs;
+  }
+  // weapon pixel stamps drawn beside the sprite (facing +x)
+  function drawWeapon(ctx, kind, swing, t) {
     ctx.save();
-    ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 9;
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath(); ctx.arc(hc[0] + 1.6, hc[1] - 1.6, 2.1, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(hc[0] + 11.4, hc[1] - 2.2, 1.8, 0, 7); ctx.fill();
+    ctx.translate(30, -52);
+    if (kind === 'rifle' || kind === 'shotgun') {
+      ctx.rotate(-0.12 - swing * 0.2);
+      ctx.fillStyle = '#5a3d22'; ctx.fillRect(-14, -3, 16, 6);
+      ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, -2, 30, 4);
+      ctx.fillStyle = '#454b54'; ctx.fillRect(24, -3, 6, 2);
+    } else if (kind === 'pistol') {
+      ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, -2, 14, 4);
+      ctx.fillRect(0, 2, 5, 8);
+    } else if (kind === 'axe') {
+      ctx.rotate(-0.7 + swing * 1.5);
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, -26, 4, 34);
+      ctx.fillStyle = '#b8c0c8';
+      ctx.beginPath(); ctx.moveTo(2, -26); ctx.lineTo(16, -20);
+      ctx.lineTo(16, -8); ctx.lineTo(2, -12); ctx.closePath(); ctx.fill();
+    } else if (kind === 'flare' || kind === 'torch') {
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, -6, 4, 18);
+      var fl = 1 + Math.sin(t * 13) * 0.18;
+      ctx.fillStyle = '#ff8c2a';
+      ctx.beginPath(); ctx.ellipse(0, -14, 6 * fl, 10 * fl, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd23a';
+      ctx.beginPath(); ctx.ellipse(0, -12, 3.4 * fl, 6 * fl, 0, 0, 7); ctx.fill();
+    } else if (kind === 'wrench') {
+      ctx.rotate(0.5 - swing * 0.8);
+      ctx.fillStyle = '#b8c0c8'; ctx.fillRect(-2, -18, 4, 22);
+      ctx.beginPath(); ctx.arc(0, -20, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0)';
+    }
     ctx.restore();
-    // brow ridge
-    ctx.strokeStyle = '#a5936f'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(hc[0] - 4, hc[1] - 7.5);
-    ctx.lineTo(hc[0] + 6, hc[1] - 6); ctx.lineTo(hc[0] + 15, hc[1] - 7); ctx.stroke();
-    // nose slits + teeth grin
-    ctx.strokeStyle = '#4a3f2c'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(hc[0] + 16.5, hc[1] + 3.5); ctx.lineTo(hc[0] + 15, hc[1] + 6); ctx.stroke();
-    var grin = o.swipe > 0 ? 3.2 : 1.6;
-    ctx.beginPath();
-    ctx.moveTo(hc[0] - 2, hc[1] + 9);
-    ctx.quadraticCurveTo(hc[0] + 7, hc[1] + 9 + grin, hc[0] + 16, hc[1] + 7.5);
-    ctx.stroke();
-    ctx.fillStyle = '#efe6cc';
-    for (var i = 0; i < 5; i++) {
-      var tx = hc[0] + 1 + i * 3.4, ty = hc[1] + 9.6 + Math.sin(i / 4 * Math.PI) * grin * 0.7;
-      poly(ctx, [[tx, ty], [tx + 2.6, ty], [tx + 1.3, ty + 4.2]], '#efe6cc', null);
+  }
+  function drawSprite(ctx, id, o, px) {
+    var pose = o.pose || 'idle', t = o.t || 0, ph = o.phase || 0;
+    var moving = pose === 'walk' || pose === 'run' || pose === 'lope';
+    var frame = moving && Math.sin(ph * 2) > 0 ? 1 : 0;
+    var img = spriteCanvas(id, frame, pose === 'dead');
+    var w = 20 * px, h = img.height * px;
+    var bob = moving ? Math.abs(Math.sin(ph * 2)) * -px
+      : Math.round(Math.sin(t * 2.1 + (o.blinkSeed || 0) * 7)) * (px * 0.34);
+    var lunge = (o.swing || 0) * 14 + (o.swipe || 0) * 18;
+    var shakeX = o.hurt ? Math.sin(t * 40) * 2.4 : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (pose === 'down' || pose === 'dead') {
+      // fallen: rotate flat around ground point
+      ctx.translate(shakeX, -h * 0.16);
+      ctx.rotate(-1.35);
+      ctx.drawImage(img, -w / 2, -h, w, h);
+    } else {
+      var squash = (pose === 'crouch' || pose === 'kneel' || pose === 'build') ? 0.8 : 1;
+      var tall = o.mimic ? 1.09 : 1;
+      var sway = o.mimic ? Math.sin(t * 0.9) * 2.2 : 0;
+      ctx.translate(lunge + shakeX + sway, bob);
+      ctx.scale(1, squash * tall);
+      ctx.drawImage(img, -w / 2, -h, w, h);
+      if (o.hurt) { // red flash, pixel-crisp
+        ctx.globalCompositeOperation = 'source-atop';
+      }
+    }
+    ctx.restore();
+    if (o.hurt && pose !== 'down' && pose !== 'dead') {
+      ctx.save();
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-w / 2 + shakeX, -h + bob, w, h);
+      ctx.restore();
+    }
+    if (o.mimic) { // amber eye glint tell
+      ctx.fillStyle = '#ffb020';
+      ctx.fillRect(-w * 0.16, -h * 0.86 + bob, px * 0.9, px * 0.9);
+      ctx.fillRect(w * 0.08, -h * 0.86 + bob, px * 0.9, px * 0.9);
+    }
+    if (o.light) { // flashlight glow
+      var lg = ctx.createRadialGradient(26, -52, 2, 26, -52, 60);
+      lg.addColorStop(0, 'rgba(255,240,190,0.5)');
+      lg.addColorStop(1, 'rgba(255,240,190,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(26, -52, 60, 0, 7); ctx.fill();
     }
   }
-
+  function drawHuman(ctx, id, o) {
+    drawSprite(ctx, CHARS[id] ? id : 'alex', o, 3.7);
+    if (o.weapon && o.pose !== 'down' && o.pose !== 'dead')
+      drawWeapon(ctx, o.weapon, o.swing || 0, o.t || 0);
+    else if (id === 'rosa' && o.pose === 'build')
+      drawWeapon(ctx, 'wrench', 0.5 + Math.sin((o.t || 0) * 7) * 0.5, o.t || 0);
+  }
+  function drawWalker(ctx, o) {
+    drawSprite(ctx, 'walker', o, 5.2);
+  }
   return { drawHuman: drawHuman, drawWalker: drawWalker, CHARS: CHARS };
   })();
 
@@ -243120,7 +242968,11 @@ var MythGame = (function () {
     drawParticles(ctx, t);
 
     // actors, back-to-front by slot depth
-    var list = Object.keys(actors).map(function (id) { return actors[id]; });
+    var list = Object.keys(actors).map(function (id) { return actors[id]; })
+      .filter(function (a) { // permanent deaths leave the stage
+        return !run || !run.alive || a.id === 'walker' || run.alive[a.id] ||
+               a.pose === 'down' || a.pose === 'dead';
+      });
     list.sort(function (a, b) { return Math.abs(b.slot) - Math.abs(a.slot); });
     var speaker = run && screen === 'story' && S.node(run.node)
       ? S.node(run.node).who : null;
