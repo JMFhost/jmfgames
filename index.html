@@ -29622,6 +29622,22 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
   .mh-feeditem{font-size:11px;max-width:54vw}
   .mh-pill{font-size:11px;padding:5px 8px}
 }
+
+@media (max-width:430px){
+  .mh-joy{width:96px;height:96px;left:8px;bottom:12px}
+  .mh-actions{grid-template-columns:104px 104px;right:6px;bottom:10px}
+  .mh-abtn{min-width:0;min-height:44px;font-size:12px;padding:5px 6px}
+  .mh-walkerbar{bottom:206px;max-width:98vw}
+  .mh-wbtn{min-width:88px;min-height:40px;font-size:11px}
+  .mh-hud{top:50px;flex-wrap:nowrap;overflow:hidden}
+  .mh-pill{font-size:11px;padding:5px 7px;white-space:nowrap}
+  .mh-state{display:none}
+  .mh-iconbtn{width:40px;height:40px}
+  .mh-minimap{width:92px;height:72px;top:98px}
+  .mh-orders{top:176px}
+  .mh-orderbtn{min-height:36px;min-width:84px;font-size:11px}
+  .mh-feed{top:98px}
+}
 </style>
 </head>
 <body>
@@ -244112,8 +244128,8 @@ var MythHorror = (function () {
 
   // ---- resource nodes: trees=wood, rocks=stone, berries/fruit/
   // wheat/fish/meat=food, scrap=metal, herbs, river=water ----
-  var ANIMAL_HP = { rabbit: 10, deer: 20, boar: 35, wolf: 30, bear: 90 };
-  var ANIMAL_DMG = { rabbit: 0, deer: 0, boar: 12, wolf: 8, bear: 20 };
+  var ANIMAL_HP = { rabbit: 10, deer: 20, boar: 35, wolf: 30, bear: 68 };
+  var ANIMAL_DMG = { rabbit: 0, deer: 0, boar: 12, wolf: 7, bear: 15 };
   function makeNodes() {
     var rnd = seeded(5551212);
     var nodes = [], n = 0;
@@ -244178,31 +244194,31 @@ var MythHorror = (function () {
   var BUILDINGS = [
     { id:'walls', name:'Walls', icon:'🧱', max:3,
       desc:'Ring wall. The walker must break through or use the gate.',
-      costs:[{wood:95},{wood:140,stone:95},{wood:110,stone:200,metal:45}] },
+      costs:[{wood:59},{wood:87,stone:59},{wood:68,stone:124,metal:28}] },
     { id:'gate', name:'Gate', icon:'🚪', max:3,
       desc:'Reinforced south gate. Stronger = slower breach.',
-      costs:[{wood:55,stone:25},{wood:70,stone:70,metal:25},{stone:125,metal:70}] },
+      costs:[{wood:34,stone:16},{wood:43,stone:43,metal:16},{stone:78,metal:43}] },
     { id:'torches', name:'Torches', icon:'🔥', max:3,
       desc:'Firelight ring repels and slows the walker. Lv3 floodlights.',
-      costs:[{wood:45},{wood:70,metal:25},{wood:80,metal:60}] },
+      costs:[{wood:28},{wood:43,metal:16},{wood:50,metal:37}] },
     { id:'traps', name:'Trap Ring', icon:'🪤', max:3,
       desc:'Snares around the fort root the walker as it approaches.',
-      costs:[{wood:40,metal:25},{wood:55,metal:45},{wood:70,metal:75}] },
+      costs:[{wood:25,metal:16},{wood:34,metal:28},{wood:43,metal:46}] },
     { id:'medtent', name:'Med Tent', icon:'⛺', max:2,
       desc:'Heal at camp, downed friends bleed slower, wider revive ring.',
-      costs:[{wood:65,herbs:25},{wood:95,herbs:55,metal:25}] },
+      costs:[{wood:40,herbs:16},{wood:59,herbs:34,metal:16}] },
     { id:'towers', name:'Watchtowers', icon:'🗼', max:2,
       desc:'Lookouts spot the walker early and pelt it with stones.',
-      costs:[{wood:85,stone:65},{wood:125,stone:125,metal:40}] },
+      costs:[{wood:53,stone:40},{wood:78,stone:78,metal:25}] },
     { id:'workbench', name:'Workbench', icon:'🛠️', max:2,
       desc:'Craft weapons to fight back. Lv2 unlocks silver weapons.',
-      costs:[{wood:60,stone:30},{wood:80,metal:45,herbs:20}] },
+      costs:[{wood:37,stone:19},{wood:50,metal:28,herbs:12}] },
     { id:'storage', name:'Storage', icon:'📦', max:2,
       desc:'Bigger carry packs and bonus yield on every deposit.',
-      costs:[{wood:55,stone:20},{wood:85,stone:65}] }
+      costs:[{wood:34,stone:12},{wood:53,stone:40}] }
   ];
   var FORT_NAMES = ['Campsite', 'Stockade', 'Fort', 'Stronghold'];
-  var BUILD_PRIORITY = ['torches','walls','gate','workbench','traps','medtent',
+  var BUILD_PRIORITY = ['walls','gate','torches','workbench','traps','medtent',
     'storage','towers','walls','gate','torches','traps','medtent','storage',
     'towers','walls','gate','torches','traps','workbench'];
 
@@ -244230,6 +244246,7 @@ var MythHorror = (function () {
     return WEAPONS.filter(function (x) { return x.id === id; })[0] || null;
   }
   function craftWeapon(m, id) {
+    if (m.mode === 'classic') return false;
     var wp = weaponById(id);
     if (!wp || m.fort.workbench < (wp.bench || 1)) return false;
     if (!canAfford(m, wp.cost)) return false;
@@ -244242,6 +244259,7 @@ var MythHorror = (function () {
   }
   function equipWeapon(m, s, id) {
     if (!s || s.state !== 'alive') return false;
+    if (id && s.weapon && s.weapon.id === id) return false; // no free durability reset
     if (id) {
       if (!m.weaponsStock[id]) return false;
       if (s.weapon) m.weaponsStock[s.weapon.id] =
@@ -244252,6 +244270,7 @@ var MythHorror = (function () {
     } else {
       // auto-equip best available
       var order = ['silver','flaregun','bow','axe','spear','molotov'];
+      if (s.weapon && order.indexOf(s.weapon.id) === 0) return false; // already best
       for (var i = 0; i < order.length; i++) {
         if (m.weaponsStock[order[i]] > 0 && (!s.weapon || s.weapon.id !== order[i])) {
           return equipWeapon(m, s, order[i]);
@@ -244261,6 +244280,23 @@ var MythHorror = (function () {
     }
     emit(m, 'equipped', { id: s.id, weapon: id });
     return true;
+  }
+  // hp<=0 resolution shared by weapons + traps: silver kills,
+  // anything else drives it off for the night (classic: players win)
+  function walkerDown(m, silver, byId_) {
+    var w = m.walker;
+    if (silver) {
+      w.state = 'dead'; m.over = true; m.winner = 'players';
+      m.killedWalker = true;
+      emit(m, 'walkerKilled', { id: byId_ || null });
+    } else {
+      w.hp = w.hpMax * 0.35; w.state = 'retreat'; w.t = 45;
+      w.x = DEN.x; w.y = DEN.y; w.targetId = null;
+      if (w.form === 'human') { w.form = 'walker'; w.disguiseId = null; }
+      m.coop += 30;
+      emit(m, 'walkerDrivenOff', { id: byId_ || null });
+      if (m.mode === 'classic') { m.over = true; m.winner = 'players'; }
+    }
   }
   function weaponAttack(m, s) {
     var w = m.walker;
@@ -244292,18 +244328,7 @@ var MythHorror = (function () {
         emit(m, 'molotov', { id: s.id });
       } else if (wp && wp.silver) { w.fxSlow = Math.max(w.fxSlow || 0, 4); }
       if (w.hp <= 0) {
-        if (wp && wp.silver) {
-          w.state = 'dead'; m.over = true; m.winner = 'players';
-          m.killedWalker = true;
-          emit(m, 'walkerKilled', { id: s.id });
-        } else {
-          // driven off for the rest of the night
-          w.hp = w.hpMax * 0.35; w.state = 'retreat'; w.t = 45;
-          w.x = DEN.x; w.y = DEN.y; w.targetId = null;
-          m.coop += 30;
-          emit(m, 'walkerDrivenOff', { id: s.id });
-          if (m.mode === 'classic') { m.over = true; m.winner = 'players'; }
-        }
+        walkerDown(m, !!(wp && wp.silver), s.id);
       } else if (w.hp < w.hpMax * 0.32 && w.state !== 'retreat') {
         w.state = 'retreat'; w.t = 10;
         emit(m, 'walkerWounded', {});
@@ -244335,19 +244360,23 @@ var MythHorror = (function () {
   }
   function trySleep(m, s, planHours) {
     if (!s || s.state !== 'alive' || s.sleeping) return false;
-    var atCamp = dist(s, CAMP) < CAMP.r + 40;
+    if (m.mode === 'classic') {
+      if (s.human) emit(m, 'sleepDenied', { id: s.id, why: 'classic' }); return false;
+    }
+    var atCamp = dist(s, CAMP) < CAMP.r + 60;
     var atTent = HIDES.some(function (h) {
       return h.kind === 'tent' && dist(s, h) < 60;
     });
-    if (m.mode === 'endless' && m.phase === 'night') {
-      if (!atCamp) { emit(m, 'sleepDenied', { id: s.id, why: 'camp' }); return false; }
+    if (m.mode === 'endless' && (m.phase === 'night' || m.phase === 'dusk')) {
+      if (!atCamp) { if (s.human) emit(m, 'sleepDenied', { id: s.id, why: 'camp' }); return false; }
       if (guardsAwake(m, s.id) < 2) {
-        emit(m, 'sleepDenied', { id: s.id, why: 'guards' }); return false;
+        if (s.human) emit(m, 'sleepDenied', { id: s.id, why: 'guards' }); return false;
       }
     } else if (!atCamp && !atTent) {
-      emit(m, 'sleepDenied', { id: s.id, why: 'camp' }); return false;
+      if (s.human) emit(m, 'sleepDenied', { id: s.id, why: 'camp' }); return false;
     }
     s.sleeping = true; s.sleptHours = 0;
+    s.preSleepAwake = s.awakeHours; s.preSleepLimit = s.activeLimit;
     s.sleepPlan = planHours || 8;
     s.workMode = false; s.working = null; s.hidden = false;
     emit(m, 'sleep', { id: s.id, plan: s.sleepPlan });
@@ -244356,9 +244385,15 @@ var MythHorror = (function () {
   function wakeUp(m, s, why) {
     if (!s.sleeping) return false;
     s.sleeping = false;
-    // exact ratio: active allowance = 2x hours slept (cap 16h)
-    s.activeLimit = Math.round(clamp(2 * s.sleptHours, 1, 16) * 100) / 100;
-    s.awakeHours = 0;
+    if (s.sleptHours < 0.75 && s.preSleepLimit) {
+      // interrupted nap (alarm/dawn): keep prior allowance, no collapse loop
+      s.activeLimit = s.preSleepLimit;
+      s.awakeHours = Math.max(0, (s.preSleepAwake || 0) - s.sleptHours);
+    } else {
+      // exact ratio: active allowance = 2x hours slept (cap 16h)
+      s.activeLimit = Math.round(clamp(2 * s.sleptHours, 1, 16) * 100) / 100;
+      s.awakeHours = 0;
+    }
     emit(m, 'wake', { id: s.id, why: why || 'plan',
       slept: Math.round(s.sleptHours * 10) / 10, active: s.activeLimit });
     return true;
@@ -244382,6 +244417,7 @@ var MythHorror = (function () {
     return RESOURCES.every(function (r) { return (m.resources[r] || 0) >= (cost[r] || 0); });
   }
   function startBuild(m, id) {
+    if (m.mode === 'classic') return false;
     var cost = buildCost(m, id);
     if (!cost || !canAfford(m, cost) || m.project) return false;
     RESOURCES.forEach(function (r) { m.resources[r] -= (cost[r] || 0); });
@@ -244391,7 +244427,9 @@ var MythHorror = (function () {
   }
   function repairWalls(m) {
     if (m.fort.walls <= 0 || m.fort.wallHp >= m.fort.wallMax) return false;
+    if (m.repairCd > 0) return false;
     if ((m.resources.wood || 0) < 15) return false;
+    m.repairCd = 25;
     m.resources.wood -= 15;
     m.fort.wallHp = m.fort.wallMax; m.fort.gateHp = m.fort.gateMax;
     m.fort.breachAngle = null;
@@ -244415,7 +244453,7 @@ var MythHorror = (function () {
         x: CAMP.x + Math.cos(ang) * rad, y: CAMP.y + Math.sin(ang) * rad,
         vx: 0, vy: 0, face: Math.cos(ang) >= 0 ? 1 : -1, hp: 100, stamina: 100,
         state: 'alive', hidden: false, crouch: false, light: true, noise: 0,
-        cooldown: 0, fear: 0, bleed: 240, reviveProgress: 0, hunger: 0,
+        cooldown: 0, fear: 0, bleed: 300, reviveProgress: 0, hunger: 0,
         carry: {}, carryTotal: 0, working: null, workMode: false,
         gatherT: 0, fishState: null, huntCd: 0, warnCd: 0, alertT: 0,
         sleeping: false, sleptHours: 0, sleepPlan: 8,
@@ -244432,9 +244470,10 @@ var MythHorror = (function () {
       x: DEN.x, y: DEN.y, vx: 0, vy: 0, face: 1,
       state: mode === 'endless' ? 'dormant' : 'patrol',
       targetId: null, tx: CAMP.x, ty: CAMP.y, t: 0,
-      speed: mode === 'classic' ? baseSpeed + 16 : baseSpeed,
-      baseSpeed: baseSpeed, attackCd: 0, attackCdMax: 20,
-      senseBonus: mode === 'classic' ? 40 : 0, breachDps: 6, fear: 0, revealedT: 0, hp: 130, hpMax: 130,
+      speed: mode === 'classic' ? baseSpeed + 16 : baseSpeed - 8,
+      baseSpeed: baseSpeed, attackCd: 0, attackCdMax: 26,
+      senseBonus: mode === 'classic' ? 40 : 0, breachDps: 6, fear: 0, revealedT: 0,
+      hp: mode === 'classic' ? 160 : 130, hpMax: mode === 'classic' ? 160 : 130,
       cooldowns: { scent: 0, mimic: 0, pounce: 0, darkness: 0, echo: 0, transform: 0 },
       form: 'walker', disguiseId: null, transformT: 0, suspicion: 0, mingleT: 0,
       scentT: 0, scentId: null, memory: {}, kills: 0
@@ -244502,7 +244541,7 @@ var MythHorror = (function () {
     return m.mode === 'classic' || m.phase === 'night';
   }
   function carryCap(m, s) {
-    return 5 + m.fort.storage * 2 +
+    return 7 + m.fort.storage * 2 +
       ((s.id === 'rosa' || s.id === 'tara' || s.id === 'marco') ? 2 : 0);
   }
 
@@ -244571,7 +244610,7 @@ var MythHorror = (function () {
 
   // ---- abilities (unchanged roster) ----
   function useAbility(m, s) {
-    if (!s || s.state !== 'alive' || s.cooldown > 0) return false;
+    if (!s || s.state !== 'alive' || s.sleeping || s.cooldown > 0) return false;
     s.cooldown = s.cooldownMax; m.stats.abilitiesUsed++;
     var w = m.walker;
     switch (s.ability) {
@@ -244602,7 +244641,7 @@ var MythHorror = (function () {
   function useWalkerAbility(m, abilityId, aim) {
     var w = m.walker;
     if (!w || w.cooldowns[abilityId] === undefined || w.cooldowns[abilityId] > 0) return false;
-    if (m.mode === 'endless' && m.phase === 'day' &&
+    if (!walkerActive(m) &&
         (abilityId === 'pounce' || abilityId === 'darkness' ||
          abilityId === 'transform')) return false;
     if (abilityId === 'transform' && w.form === 'human') return false;
@@ -244644,7 +244683,7 @@ var MythHorror = (function () {
         var face = aim && aim.faceId ? byId(m, aim.faceId) : separated;
         w.form = 'human';
         w.disguiseId = face ? face.id : 'alex';
-        w.transformT = 45; w.suspicion = 0; w.mingleT = 0;
+        w.transformT = 45; w.suspicion = 0; w.mingleT = 0; w.gateChecked = false;
         w.state = 'infiltrate'; w.targetId = null;
         emit(m, 'transform', { disguise: w.disguiseId, human: !!w.human });
         break;
@@ -244669,29 +244708,48 @@ var MythHorror = (function () {
   function channelersFor(m, downed) {
     var r = 95 + m.fort.medtent * 15;
     return m.survivors.filter(function (s) {
-      return s.state === 'alive' && !s.hidden && dist(s, downed) <= r;
+      return s.state === 'alive' && !s.hidden && !s.sleeping &&
+        dist(s, downed) <= r;
     });
   }
   function tickRevives(m, dt) {
+    // each channeler serves only their nearest downed (no parallel revives)
+    var assigned = {};
+    m.survivors.forEach(function (s) {
+      if (s.state !== 'alive' || s.hidden || s.sleeping) return;
+      var best = null, bd = 1e18, r = 95 + m.fort.medtent * 15;
+      m.survivors.forEach(function (d) {
+        if (d.state !== 'downed') return;
+        var dd = dist(s, d);
+        if (dd <= r && dd < bd) { bd = dd; best = d; }
+      });
+      if (best) assigned[s.id] = best.id;
+    });
     m.survivors.forEach(function (d) {
       if (d.state !== 'downed') return;
       var bleedRate = (dist(d, CAMP) < CAMP.r + 60)
         ? (1 - m.fort.medtent * 0.3) : 1;
-      if (m.mode === 'endless' && m.phase === 'day') bleedRate = 0; // safe day: stabilized
-      d.bleed -= dt * bleedRate;
-      if (d.bleed <= 0) { d.state = 'dead'; emit(m, 'death', { id: d.id }); return; }
-      var ch = channelersFor(m, d);
+      // safe day stabilizes but does not freeze: unrevivable downed
+      // must eventually die or the match softlocks forever
+      if (m.mode === 'endless' && m.phase === 'day') bleedRate *= 0.15;
+      var ch = channelersFor(m, d).filter(function (s) {
+        return assigned[s.id] === d.id;
+      });
       d.channelers = ch.length;
       if (ch.length >= REVIVE_PLAYERS) {
         d.reviveProgress += dt / REVIVE_SECONDS;
         ch.forEach(function (s) { s.channeling = d.id; s.working = null; });
         if (d.reviveProgress >= 1) {
-          d.state = 'alive'; d.hp = 55; d.bleed = 240; d.reviveProgress = 0;
+          d.state = 'alive'; d.hp = 55; d.bleed = 300; d.reviveProgress = 0;
           m.stats.revives++; m.coop += 25;
           emit(m, 'revived', { id: d.id });
         }
       } else {
         d.reviveProgress = Math.max(0, d.reviveProgress - dt / (REVIVE_SECONDS * 3));
+      }
+      if (d.state === 'downed') {
+        d.bleed -= dt * bleedRate;
+        if (d.bleed <= 0) { d.state = 'dead'; emit(m, 'death', { id: d.id }); }
       }
     });
   }
@@ -244712,12 +244770,19 @@ var MythHorror = (function () {
     RESOURCES.forEach(function (r) {
       var n = s.carry[r] || 0;
       if (n) {
-        var bonus = m.fort.storage ? Math.floor(n * 0.1 * m.fort.storage) : 0;
-        var cap = 140 + m.fort.storage * 90;
-        m.resources[r] = Math.min(cap, m.resources[r] + n + bonus); total += n;
+        var bonus = m.fort.storage ? Math.ceil(n * 0.1 * m.fort.storage) : 0;
+        var cap = 240 + m.fort.storage * 120;
+        var room = Math.max(0, cap - m.resources[r]);
+        var put = Math.min(n, room);
+        m.resources[r] += put + (put ? bonus : 0);
+        s.carry[r] = n - put; // overflow stays in the pack, not destroyed
+        total += put;
       }
     });
-    s.carry = {}; s.carryTotal = 0;
+    s.carryTotal = RESOURCES.reduce(function (a, r) {
+      return a + (s.carry[r] || 0);
+    }, 0);
+    if (!s.carryTotal) s.carry = {};
     m.stats.deposited += total; m.coop += total;
     emit(m, 'deposit', { id: s.id, n: total });
     return total;
@@ -244751,7 +244816,7 @@ var MythHorror = (function () {
     s.noise = node.kind === 'tree' ? 0.55 : 0.25;
     if (node.kind === 'fish') return fishTick(m, s, dt, false);
     s.gatherT += dt;
-    var interval = node.kind === 'tree' ? 3.4 : (node.res === 'food' ? 4.6 : 2.8);
+    var interval = node.kind === 'tree' ? 2.2 : (node.res === 'food' ? 3.2 : 1.9);
     if (s.id === 'rosa' || s.id === 'tara') interval *= 0.8;
     if (s.gatherT >= interval) {
       s.gatherT = 0;
@@ -244798,13 +244863,13 @@ var MythHorror = (function () {
   }
   function huntStrike(m, s, animal) {
     if (!animal || animal.state !== 'alive' || s.huntCd > 0) return false;
+    if (!s || s.state !== 'alive' || s.sleeping) return false;
     var d = dist(s, animal);
-    if (d > 200) return false;
-    s.huntCd = s.weapon ? 1.5 : 2.2; s.working = 'hunt'; s.noise = 0.85;
     var wp = s.weapon ? weaponById(s.weapon.id) : null;
     var range = wp ? Math.max(200, wp.range) : 200;
     if (d > range) return false;
     if (wp && wp.ammo && (m.ammo[wp.ammo] || 0) <= 0) return false;
+    s.huntCd = s.weapon ? 1.5 : 2.2; s.working = 'hunt'; s.noise = 0.85;
     var hitP = wp ? 0.97 : (d < 90 ? 0.9 : (d < 150 ? 0.68 : 0.45));
     if (s.id === 'cole' || s.id === 'hank' || s.id === 'kenji') hitP += 0.12;
     emit(m, 'huntThrow', { id: s.id, kind: animal.kind,
@@ -244858,7 +244923,8 @@ var MythHorror = (function () {
     if (node) return { action: 'gather', label: node.kind === 'tree' ? '🪓 CHOP' :
       node.kind === 'fruit' ? '🍎 PICK FRUIT' : node.kind === 'berry' ? '🫐 PICK' :
       node.kind === 'water' ? '💧 COLLECT' : '⛏️ GATHER', node: node };
-    if (animal && ad < 340) return { action: 'hunt', label:
+    var huntRange = s.weapon ? Math.max(200, (weaponById(s.weapon.id) || {}).range || 200) : 200;
+    if (animal && ad < huntRange) return { action: 'hunt', label:
       (animal.kind === 'bear' || animal.kind === 'wolf' ? '⚔️ FIGHT ' : '🏹 HUNT ') +
       animal.kind.toUpperCase(), animal: animal };
     if (m.project && dist(s, CAMP) < CAMP.r + 40)
@@ -244891,7 +244957,7 @@ var MythHorror = (function () {
       var cost = buildCost(m, next);
       var lacks = RESOURCES.filter(function (r) { return (m.resources[r] || 0) < (cost[r] || 0); });
       if (lacks.length) {
-        var want = lacks[0];
+        var want = lacks[Math.abs(m.survivors.indexOf(s)) % lacks.length];
         if (want === 'wood') return ['tree'];
         if (want === 'stone') return ['rock'];
         if (want === 'metal') return ['scrap', 'crate', 'crystal'];
@@ -244916,13 +244982,18 @@ var MythHorror = (function () {
     return null;
   }
   function rescueSquad(m, downed) {
-    var ai = aliveList(m).filter(function (o) { return !o.human; })
-      .sort(function (a, b) { return dist(a, downed) - dist(b, downed); });
-    var squad = ai.slice(0, 6);
-    // medics always join the rescue
+    var ai = aliveList(m).filter(function (o) {
+      return !o.human && !o.sleeping;
+    }).sort(function (a, b) { return dist(a, downed) - dist(b, downed); });
+    var squad = ai.slice(0, 7);
+    // medics always join the rescue (distinct slots, never evict each other)
     ai.forEach(function (o) {
       if ((o.id === 'mara' || o.id === 'lena') && squad.indexOf(o) < 0 && squad.length) {
-        squad[squad.length - 1] = o;
+        for (var i = squad.length - 1; i >= 0; i--) {
+          if (squad[i].id !== 'mara' && squad[i].id !== 'lena') {
+            squad[i] = o; break;
+          }
+        }
       }
     });
     var guards = ai.filter(function (o) { return squad.indexOf(o) < 0; }).slice(0, 2);
@@ -245029,7 +245100,7 @@ var MythHorror = (function () {
       }
       if (m.phase === 'night' && !nightShift &&
           (!guardTonight || m.order === 'follow' || m.order === 'gather') &&
-          m.order !== 'defend' && (idxS % 2 === 0 || exhausted) &&
+          m.order !== 'defend' && (idxS % 3 === 0 || exhausted) &&
           guardsAwake(m, s.id) >= 2 &&
           dCamp < CAMP.r && dist(w, CAMP) > FORT_R + 260) {
         if (trySleep(m, s, exhausted ? 8 : 5)) return;
@@ -245056,7 +245127,7 @@ var MythHorror = (function () {
         return dist(a, s) - dist(b, s);
       })[0];
       var team = rescueSquad(m, d0);
-      var walkerBlocks = active && dist(w, d0) < 300 && w.state === 'chase';
+      var walkerBlocks = active && dist(w, d0) < 165 && w.state === 'chase';
       if (team.squad.indexOf(s) >= 0 && !walkerBlocks) {
         s.hidden = false; ai.mode = 'revive';
         if (dist(s, d0) > 68) { moveToward(s, d0.x, d0.y, speed * 1.35, dt); s.noise = 0.55; }
@@ -245177,7 +245248,7 @@ var MythHorror = (function () {
     var classicNight = m.mode === 'classic';
     if (nightish || classicNight || m.order === 'defend') {
       var defender = s.job === 'defend' || s.job === 'hunt' || s.job === 'build' ||
-        m.order === 'defend';
+        s.task === 'guard' || m.order === 'defend';
       if (dCamp > CAMP.r + 130 && (nightish || m.order === 'defend')) {
         // head home; sneak/hide if the walker is between us and camp
         if (active && dw < 430) {
@@ -245325,9 +245396,10 @@ var MythHorror = (function () {
       });
       m.animals.forEach(function (a) {
         if (a.state !== 'alive') return;
-        // never solo a bear/wolf: only with a buddy or a bow
-        if ((a.kind === 'bear' || a.kind === 'wolf') && !buddyNear &&
-            !(s.weapon && s.weapon.id === 'bow')) return;
+        // never solo a bear/wolf: armed + buddy + healthy, or bow
+        if ((a.kind === 'bear' || a.kind === 'wolf') &&
+            !(s.weapon && s.hp > 62 &&
+              (buddyNear || s.weapon.id === 'bow'))) return;
         var d = dist(s, a) + (a.kind === 'rabbit' ? 220 : 0) +
           (a.kind === 'bear' ? 900 : a.kind === 'wolf' ? 500 : 0);
         if (d < pd) { pd = d; prey = a; }
@@ -245428,17 +245500,17 @@ var MythHorror = (function () {
     w.y = CAMP.y + Math.sin(ang) * keepR;
     if (walkerActive(m)) {
       if (atGate) {
-        m.fort.gateHp -= w.breachDps * dt;
+        m.fort.gateHp = Math.max(0, m.fort.gateHp - w.breachDps * dt);
         w.state = 'breach';
         if (m.fort.gateHp <= 0) {
-          m.fort.breachAngle = GATE_ANGLE;
+          if (m.fort.breachAngle === null) m.fort.breachAngle = GATE_ANGLE;
           emit(m, 'breach', { gate: true });
         }
       } else {
-        m.fort.wallHp -= w.breachDps * dt;
+        m.fort.wallHp = Math.max(0, m.fort.wallHp - w.breachDps * dt);
         w.state = 'breach';
         if (m.fort.wallHp <= 0) {
-          m.fort.breachAngle = ang;
+          if (m.fort.breachAngle === null) m.fort.breachAngle = ang;
           emit(m, 'breach', { gate: false });
         }
       }
@@ -245475,7 +245547,9 @@ var MythHorror = (function () {
       return;
     }
     if (w.state === 'retreat') {
+      var prevRX = w.x, prevRY = w.y;
       moveToward(w, w.x + (w.x - CAMP.x), w.y + (w.y - CAMP.y), w.speed * 1.1, dt);
+      wallBlock(m, w, prevRX, prevRY, dt); // no phasing through walls
       if (w.t <= 0) w.state = 'patrol';
       return;
     }
@@ -245510,6 +245584,12 @@ var MythHorror = (function () {
       });
       var goal = sleepersIn.length && dist(w, CAMP) < FORT_R + 60
         ? sleepersIn[0] : CAMP;
+      // wear a face, use the gate like a friend — never batter the wall
+      if (m.fort.walls > 0 && dist(w, CAMP) >= FORT_R &&
+          m.fort.breachAngle === null) {
+        var gp2 = gatePoint();
+        if (dist(w, gp2) > 40) goal = gp2;
+      }
       if (dist(w, goal) > 58) {
         moveToward(w, goal.x, goal.y, speed * 0.72, dt);
       } else {
@@ -245547,13 +245627,17 @@ var MythHorror = (function () {
       if (!t || t.state !== 'alive') { w.state = 'patrol'; w.targetId = null; return; }
       if (w.cooldowns.pounce <= 0 && dist(w, t) > 200 && dist(w, t) < 300 && m.rng() < dt * 0.3) {
         useWalkerAbility(m, 'pounce', { x: t.x, y: t.y });
-        prevX = w.x; prevY = w.y;
+        // prevX/prevY stay pre-pounce: leap cannot clear the wall ring
       }
       // prey inside the fort: go for the gate (or the breach)
       var tx2 = t.x, ty2 = t.y;
-      if (m.fort.walls > 0 && dist(t, CAMP) < FORT_R && dCamp >= FORT_R &&
-          m.fort.breachAngle === null) {
-        var gp = gatePoint(); tx2 = gp.x; ty2 = gp.y;
+      if (m.fort.walls > 0 && dist(t, CAMP) < FORT_R && dCamp >= FORT_R) {
+        if (m.fort.breachAngle !== null) {
+          tx2 = CAMP.x + Math.cos(m.fort.breachAngle) * (FORT_R + 30);
+          ty2 = CAMP.y + Math.sin(m.fort.breachAngle) * (FORT_R + 30);
+        } else {
+          var gp = gatePoint(); tx2 = gp.x; ty2 = gp.y;
+        }
       }
       moveToward(w, tx2, ty2, speed * 0.99, dt);
       if (!canSense(m, t) && (dist(w, t) > 340 || m.t - (w.lastSense || 0) > 5)) {
@@ -245588,18 +245672,24 @@ var MythHorror = (function () {
       if (moveToward(w, w.tx, w.ty, speed * 0.7, dt)) w.t = 0;
     }
     wallBlock(m, w, prevX, prevY, dt);
+    var prevWX = w.x, prevWY = w.y;
     m.wards.forEach(function (wd) {
       var d = dist(w, wd);
       if (d < wd.r) { w.x += (w.x - wd.x) / (d || 1) * 60 * dt * 4; w.y += (w.y - wd.y) / (d || 1) * 60 * dt * 4; }
     });
+    wallBlock(m, w, prevWX, prevWY, dt); // ward cannot shove it through
   }
   function walkerAttack(m) {
     var w = m.walker;
     if (!walkerActive(m)) return null;
-    if (w.state === 'stunned' || w.state === 'rooted' || w.state === 'dormant') return null;
-    var hit = null;
+    if (w.state === 'stunned' || w.state === 'rooted' || w.state === 'dormant' ||
+        w.state === 'retreat') return null;
+    var hit = null, hitD = 1e18;
     m.survivors.forEach(function (s) {
-      if (s.state === 'alive' && dist(w, s) < 52 && !s.hidden) hit = s;
+      var dd = dist(w, s);
+      if (s.state === 'alive' && dd < 52 && !s.hidden && dd < hitD) {
+        hit = s; hitD = dd;
+      }
     });
     // 1 guard only: the rest sleep on, vulnerable (downed, revivable)
     if (!hit && m.mode === 'endless' && m.phase === 'night' &&
@@ -245613,10 +245703,10 @@ var MythHorror = (function () {
       var fromHuman = w.form === 'human';
       w.attackCd = fromHuman ? w.attackCdMax * 0.6 : w.attackCdMax;
       w.state = 'retreat'; w.t = 6;
-      if (fromHuman) hit.bleed = 150; // devastating inside strike
       hit.state = 'downed'; hit.hp = 0; hit.hidden = false; hit.working = null;
       hit.sleeping = false;
-      hit.reviveProgress = 0; hit.bleed = 240;
+      hit.reviveProgress = 0;
+      hit.bleed = fromHuman ? 180 : 300; // devastating inside strike
       m.stats.downs++; w.kills++;
       emit(m, 'downed', { id: hit.id, disguised: fromHuman });
       if (fromHuman) exposeWalker(m, 'attack');
@@ -245629,7 +245719,7 @@ var MythHorror = (function () {
   function applyNight(m) {
     var w = m.walker, n = m.night;
     w.speed = Math.min(w.baseSpeed + 52, w.baseSpeed + (n - 1) * 6);
-    w.attackCdMax = Math.max(8, 20 - (n - 1) * 1.5);
+    w.attackCdMax = Math.max(11, 26 - (n - 1) * 1.8);
     w.senseBonus = Math.min(60, (n - 1) * 7);
     w.breachDps = 6 + (n - 1) * 1.6;
     w.hpMax = 130 + (n - 1) * 38;
@@ -245652,7 +245742,7 @@ var MythHorror = (function () {
       if (m.resources.water >= 1 && m.rng() < 0.5) m.resources.water -= 1;
     });
     m.survivors.forEach(function (s) {
-      if (s.state === 'downed') { s.bleed = Math.max(s.bleed, 240); }
+      if (s.state === 'downed') { s.bleed = Math.max(s.bleed, 120); }
       s.fear = 0;
     });
     m.walker.state = 'dormant'; m.walker.targetId = null;
@@ -245675,7 +245765,8 @@ var MythHorror = (function () {
     }
     if (m.phase === 'day') {
       m.phase = 'dusk'; m.phaseT = DUSK_SECONDS;
-      m.survivors.forEach(function (s) { if (s.sleeping) wakeUp(m, s, 'dusk'); });
+      // sleepers keep sleeping into the night (shift system);
+      // the guard rule protects or punishes them there
       emit(m, 'dusk', { night: m.night });
     } else if (m.phase === 'dusk') {
       m.phase = 'night'; m.phaseT = NIGHT_SECONDS; m.packDone = false;
@@ -245700,8 +245791,13 @@ var MythHorror = (function () {
       if (id === 'walls') {
         f.wallMax = 260 + f.walls * 220; f.wallHp = f.wallMax;
         f.breachAngle = null;
+        if (f.gate > 0 && f.gateHp <= 0) f.gateHp = f.gateMax;
       }
-      if (id === 'gate') { f.gateMax = 140 + f.gate * 160; f.gateHp = f.gateMax; }
+      if (id === 'gate') {
+        f.gateMax = 140 + f.gate * 160; f.gateHp = f.gateMax;
+        if (f.breachAngle !== null &&
+            angleDiff(f.breachAngle, GATE_ANGLE) < 0.2) f.breachAngle = null;
+      }
       emit(m, 'built', { id: id, level: f[id], fort: fortName(m) });
     }
     // auto-build in endless when affordable (builders do the work)
@@ -245731,7 +245827,7 @@ var MythHorror = (function () {
       }
     }
     // med tent healing at camp (uses herbs slowly)
-    if (f.medtent > 0) {
+    if (f.medtent > 0 && m.resources.herbs > 0) {
       f.herbT += dt;
       var healed = false;
       aliveList(m).forEach(function (s) {
@@ -245739,7 +245835,7 @@ var MythHorror = (function () {
           s.hp = clamp(s.hp + dt * 1.6 * f.medtent, 0, 100); healed = true;
         }
       });
-      if (healed && f.herbT > 20 && m.resources.herbs > 0) {
+      if (healed && f.herbT > 20) {
         f.herbT = 0; m.resources.herbs -= 1;
       }
     }
@@ -245747,7 +245843,7 @@ var MythHorror = (function () {
   function exposeWalker(m, why) {
     var w = m.walker;
     if (w.form !== 'human') return false;
-    w.form = 'walker'; w.transformT = 0; w.suspicion = 0;
+    w.form = 'walker'; w.transformT = 0; w.suspicion = 0; w.gateChecked = false;
     w.state = 'retreat'; w.t = 6; w.targetId = null;
     m.coop += 12;
     emit(m, 'exposed', { why: why || 'tells', disguise: w.disguiseId });
@@ -245758,13 +245854,15 @@ var MythHorror = (function () {
     // code-word challenge: nearest face within 200px
     var w = m.walker;
     if (!s || s.state !== 'alive' || s.sleeping) return false;
+    if (s.challengeCd > 0) return false;
+    s.challengeCd = 10;
     if (w.form === 'human' && dist(s, w) < 210) {
       emit(m, 'challenge', { id: s.id, disguise: w.disguiseId, caught: true });
       exposeWalker(m, 'codeword');
       return true;
     }
     var near = aliveList(m).filter(function (o) {
-      return o !== s && dist(o, s) < 210;
+      return o !== s && !o.sleeping && dist(o, s) < 210;
     })[0];
     if (near) {
       emit(m, 'challenge', { id: s.id, target: near.id, caught: false });
@@ -245819,6 +245917,7 @@ var MythHorror = (function () {
     }
   }
   function craftTrap(m) {
+    if (m.mode === 'classic') return false;
     if (m.fort.workbench < 1) return false;
     var cost = { wood: 6, metal: 4 };
     if (!canAfford(m, cost)) return false;
@@ -245868,6 +245967,7 @@ var MythHorror = (function () {
         m.walker.state = 'rooted'; m.walker.t = 4;
         m.walker.hp -= 18;
         emit(m, 'snared', {});
+        if (m.walker.hp <= 0) walkerDown(m, false, null);
         return false;
       }
       return true;
@@ -245885,7 +245985,8 @@ var MythHorror = (function () {
     if (m.phase === 'night' && walkerActive(m) &&
         dist(m.walker, CAMP) < FORT_R + 30) {
       var sleepers = m.survivors.filter(function (x) {
-        return x.sleeping && x.state === 'alive';
+        return x.sleeping && x.state === 'alive' &&
+          dist(x, CAMP) < CAMP.r + 60;
       });
       if (sleepers.length) {
         var guards = guardsAwake(m, null);
@@ -245912,8 +246013,10 @@ var MythHorror = (function () {
         s.hp = clamp(s.hp + dt * 0.55, 0, 100);
         s.stamina = clamp(s.stamina + dt * 2.2, 0, 100);
         s.noise = 0.03; s.vx = 0; s.vy = 0; s.working = null;
-        // guards alert: wake sleepers when it attacks the fort
-        if (danger && s.sleptHours > 0.4) wakeUp(m, s, 'alarm');
+        // guards alert: 2+ awake guards wake sleepers; with fewer,
+        // nobody sounds the alarm (Jesse's guard rule has teeth)
+        if (danger && s.sleptHours > 0.4 &&
+            guardsAwake(m, null) >= 2) wakeUp(m, s, 'alarm');
         else if (s.sleptHours >= s.sleepPlan) wakeUp(m, s, 'plan');
       } else {
         s.awakeHours += dt / HOUR_SECONDS;
@@ -245934,14 +246037,14 @@ var MythHorror = (function () {
       var stock = Object.keys(m.weaponsStock)
         .reduce(function (a, k) { return a + m.weaponsStock[k]; }, 0);
       if (armed + stock < aliveList(m).length) {
-        var want = m.fort.workbench >= 2 && m.resources.metal > 70 ? 'silver'
-          : m.resources.wood > 90 ? (m.rng() < 0.5 ? 'bow' : 'spear')
-          : m.resources.metal > 55 ? 'flaregun' : 'spear';
+        var want = m.fort.workbench >= 2 && m.resources.metal > 34 ? 'silver'
+          : m.resources.wood > 50 ? (m.rng() < 0.5 ? 'bow' : 'spear')
+          : m.resources.metal > 28 ? 'flaregun' : 'spear';
         if (!craftWeapon(m, want)) craftWeapon(m, 'spear');
       }
-      if (m.trapKits < 4 && m.resources.wood > 70 && m.resources.metal > 30)
+      if (m.trapKits < 4 && m.resources.wood > 40 && m.resources.metal > 14)
         craftTrap(m);
-      if (m.ammo.arrows < 10 && m.resources.wood > 60) {
+      if (m.ammo.arrows < 10 && m.resources.wood > 34) {
         m.resources.wood -= 8; m.ammo.arrows += 12;
         emit(m, 'crafted', { id: 'arrows' });
       }
@@ -246082,7 +246185,7 @@ var MythHorror = (function () {
   function step(m, dt, input) {
     if (m.over) return m;
     input = input || {};
-    dt = Math.min(dt, 0.1);
+    dt = isFinite(dt) ? clamp(dt, 0, 0.1) : 0;
     m.t += dt;
     if (m.mode === 'classic') m.timeLeft -= dt;
     tickPhase(m, dt);
@@ -246091,8 +246194,10 @@ var MythHorror = (function () {
     ['decoys','snares','wards','smokes'].forEach(function (k) {
       m[k] = m[k].filter(function (o) { o.t -= dt; return o.t > 0; });
     });
+    if (m.repairCd > 0) m.repairCd -= dt;
     m.survivors.forEach(function (s) {
       s.cooldown = Math.max(0, s.cooldown - dt);
+      if (s.challengeCd > 0) s.challengeCd -= dt;
       if (s.huntCd > 0) s.huntCd -= dt;
       if (s.atkCd > 0) s.atkCd -= dt;
       s.hideT = s.hidden ? (s.hideT || 0) + dt : 0;
@@ -246180,8 +246285,15 @@ var MythHorror = (function () {
     tickTransform(m, dt);
     tickSleep(m, dt); // guard rule/alarm before the walker strikes
     m.survivors.forEach(function (s) { if (!s.human && s.state === 'alive') survivorAI(m, s, dt); });
-    // human walker: by day it waits/plans (no killing), hunts at night
+    if (m.over) return m; // silver kill etc: walker does not act post-game
+    // human walker: by day it waits in the den like the AI walker
     if (w.human) {
+      if (!walkerActive(m)) {
+        w.state = 'dormant'; w.vx = 0; w.vy = 0;
+        w.x += (DEN.x - w.x) * Math.min(1, dt);
+        w.y += (DEN.y - w.y) * Math.min(1, dt);
+        if (input.walkerAbility) useWalkerAbility(m, input.walkerAbility, { x: input.aimX, y: input.aimY });
+      } else {
       var wm = Math.sqrt((input.dx||0)*(input.dx||0) + (input.dy||0)*(input.dy||0));
       if (w.state === 'stunned' || w.state === 'rooted') { w.t -= dt; if (w.t <= 0) w.state = 'patrol'; }
       else if (wm > 0.1) {
@@ -246196,8 +246308,11 @@ var MythHorror = (function () {
       } else { w.vx = 0; w.vy = 0; }
       if (m.mode === 'endless' && m.phase === 'day') w.state = 'dormant';
       else if (w.state === 'dormant') w.state = 'patrol';
+      var prevHWX = w.x, prevHWY = w.y;
       if (input.walkerAbility) useWalkerAbility(m, input.walkerAbility, { x: input.aimX, y: input.aimY });
+      wallBlock(m, w, prevHWX, prevHWY, dt); // pounce cannot clear walls
       if (input.attack) walkerAttack(m);
+      }
     } else {
       walkerAI(m, dt);
       walkerAttack(m);
@@ -246215,9 +246330,12 @@ var MythHorror = (function () {
     tickAnimals(m, dt);
     tickNodes(m, dt);
     tickRevives(m, dt);
-    if (aliveList(m).length === 0) {
+    if (m.mode === 'classic' && m.timeLeft <= 0 && !m.over) {
+      // survived the full 30:00 — timer win beats a same-tick wipe
+      m.over = true; m.winner = 'players'; emit(m, 'end', { winner: 'players' });
+    } else if (aliveList(m).length === 0 && !m.over) {
       m.over = true; m.winner = 'walker'; emit(m, 'end', { winner: 'walker' });
-    } else if (m.mode === 'classic' && m.timeLeft <= 0) {
+    } else if (false) {
       m.over = true; m.winner = 'players'; emit(m, 'end', { winner: 'players' });
     }
     return m;
@@ -246234,30 +246352,49 @@ var MythHorror = (function () {
       killedWalker: m.killedWalker,
       animals: m.animals, project: m.project, fort: m.fort,
       survivors: m.survivors, walker: m.walker, darknessT: m.darknessT,
-      stormT: m.stormT, stats: m.stats, over: m.over, winner: m.winner
+      stormT: m.stormT, stats: m.stats, over: m.over, winner: m.winner,
+      decoys: m.decoys, snares: m.snares, wards: m.wards, smokes: m.smokes,
+      packDone: !!m.packDone, oneGuardWarned: !!m.oneGuardWarned,
+      craftCd: m.craftCd || 0, repairCd: m.repairCd || 0
     }));
   }
   function deserialize(data, rng) {
     var m = createMatch({ difficulty: data.difficulty, playerId: data.playerId,
       mode: data.mode || 'classic', rng: rng });
-    m.t = data.t; m.timeLeft = data.timeLeft;
-    m.survivors = data.survivors; m.walker = data.walker;
+    m.t = data.t || 0; m.timeLeft = data.timeLeft === undefined ? m.timeLeft : data.timeLeft;
+    if (Array.isArray(data.survivors)) {
+      var fresh = {};
+      m.survivors.forEach(function (s) { fresh[s.id] = s; });
+      m.survivors = data.survivors.map(function (s) {
+        return Object.assign({}, fresh[s.id] || {}, s);
+      });
+    }
+    if (data.walker) m.walker = Object.assign({}, m.walker, data.walker);
+    m.walker.cooldowns = Object.assign(
+      { scent: 0, mimic: 0, pounce: 0, darkness: 0, echo: 0, transform: 0 },
+      m.walker.cooldowns || {});
     m.darknessT = data.darknessT || 0; m.stormT = data.stormT || 0;
-    m.stats = data.stats; m.over = !!data.over; m.winner = data.winner;
+    m.stats = Object.assign({}, m.stats, data.stats || {});
+    m.over = !!data.over; m.winner = data.winner;
+    m.decoys = data.decoys || []; m.snares = data.snares || [];
+    m.wards = data.wards || []; m.smokes = data.smokes || [];
+    m.packDone = !!data.packDone; m.oneGuardWarned = !!data.oneGuardWarned;
+    m.craftCd = data.craftCd || 0; m.repairCd = data.repairCd || 0;
     if (data.mode) {
       m.phase = data.phase; m.phaseT = data.phaseT; m.night = data.night;
       m.nightsSurvived = data.nightsSurvived || 0; m.order = data.order || 'auto';
-      m.coop = data.coop || 0; m.resources = data.resources;
-      m.nodes = data.nodes; m.animals = data.animals;
-      m.project = data.project; m.fort = data.fort;
+      m.coop = data.coop || 0;
+      m.resources = Object.assign({}, m.resources, data.resources || {});
+      if (Array.isArray(data.nodes) && data.nodes.length) m.nodes = data.nodes;
+      if (Array.isArray(data.animals) && data.animals.length) m.animals = data.animals;
+      m.project = data.project || null;
+      m.fort = Object.assign({}, m.fort, data.fort || {});
       m.weaponsStock = data.weaponsStock || {};
       m.ammo = data.ammo || { arrows: 0, flares: 0 };
       m.shiftMode = data.shiftMode || 'balanced';
       m.trapKits = data.trapKits === undefined ? 2 : data.trapKits;
       m.trapsPlaced = data.trapsPlaced || [];
-      if (m.resources.hide === undefined) m.resources.hide = 0;
       m.killedWalker = !!data.killedWalker;
-      if (m.fort.workbench === undefined) m.fort.workbench = 0;
     } else {
       // old-format save: gather everyone at the new campsite
       m.survivors.forEach(function (s, i) {
@@ -246470,7 +246607,7 @@ var MythHorrorGame = (function () {
   var input = { dx: 0, dy: 0, run: false, crouch: false };
   var queued = {}; // one-shot inputs
   var imgs = {}, sheets = {}, anims = {}, cam = { x: 840, y: 630 }, shake = 0, flash = 0;
-  var sheetOpenedAt = 0, feed = [], heartT = 0, profile = { wins: 0, losses: 0, sfx: true, bestNights: 0, bestTime: 0 };
+  var sheetOpenedAt = 0, suppressBackdropClick = false, bannerTimer = null, feed = [], heartT = 0, profile = { wins: 0, losses: 0, sfx: true, bestNights: 0, bestTime: 0 };
   var ART = 'assets/myth-of-dead/';
   var SPRITES = { alex:'anime-alex', mara:'anime-mara', cole:'anime-cole', june:'anime-june',
     eli:'anime-eli', rosa:'anime-rosa', hank:'anime-hank', ivy:'anime-ivy', noah:'anime-noah',
@@ -246514,7 +246651,7 @@ var MythHorrorGame = (function () {
   function loadProfile() {
     try {
       var raw = localStorage.getItem('jmf-phone-mythdead-profile');
-      if (raw) profile = JSON.parse(raw);
+      if (raw) profile = Object.assign({ wins: 0, losses: 0, sfx: true, bestNights: 0, bestTime: 0 }, JSON.parse(raw) || {});
     } catch (e) {}
   }
   function saveProfile() {
@@ -246561,6 +246698,8 @@ var MythHorrorGame = (function () {
     els.btnChallenge = el('button', 'mh-orderbtn mh-challengebtn', '🗣️ CHALLENGE');
     els.btnChallenge.type = 'button';
     bindTap(els.btnChallenge, function () {
+      var me = playerActor();
+      if (!me || me.state !== 'alive' || me.sleeping) { pushFeed('🗣️ You cannot challenge right now'); return; }
       queued.challenge = true;
       pushFeed('🗣️ "Code word?"');
     });
@@ -246568,6 +246707,8 @@ var MythHorrorGame = (function () {
     els.btnTrap = el('button', 'mh-orderbtn', '🪤 TRAP');
     els.btnTrap.type = 'button';
     bindTap(els.btnTrap, function () {
+      var me = playerActor();
+      if (!me || me.state !== 'alive' || me.sleeping) { pushFeed('🪤 You cannot set a trap right now'); return; }
       if (match && match.trapKits <= 0) {
         pushFeed('🪤 No trap kits — craft at the workbench');
         return;
@@ -246648,6 +246789,7 @@ var MythHorrorGame = (function () {
     els.sheet = el('div', 'mh-sheet'); els.sheet.hidden = true; root.appendChild(els.sheet);
     els.backdrop = el('div', 'mh-backdrop'); els.backdrop.hidden = true;
     els.backdrop.addEventListener('click', function () {
+      if (suppressBackdropClick) { suppressBackdropClick = false; return; }
       if (Date.now() - sheetOpenedAt < 350) return;
       closeSheet();
     });
@@ -246715,6 +246857,19 @@ var MythHorrorGame = (function () {
     els.btnFort.style.display = (match && match.playerId === 'walker') ? 'none' : '';
     els.btnSleep.style.display = (match && match.playerId === 'walker') ? 'none' : '';
     els.btnAttack.style.display = '';
+    var isWalker = match && match.playerId === 'walker';
+    var isClassic = match && match.mode === 'classic';
+    els.btnLight.style.display = isWalker ? 'none' : '';
+    els.btnCrouch.style.display = isWalker ? 'none' : '';
+    if (isClassic) {
+      els.orders.style.display = 'none';
+      els.btnFort.style.display = 'none';
+      els.btnSleep.style.display = 'none';
+      els.res.style.display = 'none';
+      els.fortPill.style.display = 'none';
+    } else {
+      els.res.style.display = ''; els.fortPill.style.display = '';
+    }
   }
   function showTitle() {
     screen = 'title'; stopLoop();
@@ -246776,7 +246931,7 @@ var MythHorrorGame = (function () {
     wcard.appendChild(wimg);
     wcard.appendChild(el('span', 'mh-cardname', 'SKINWALKER'));
     wcard.appendChild(el('span', 'mh-cardrole', 'Hunt all 20'));
-    wcard.appendChild(el('span', 'mh-cardab', '✦ 5 hunting abilities'));
+    wcard.appendChild(el('span', 'mh-cardab', '✦ 6 hunting abilities'));
     wcard.addEventListener('click', function () { selected = 'walker'; showSelect(); });
     grid.appendChild(wcard);
     box.appendChild(grid);
@@ -246790,16 +246945,23 @@ var MythHorrorGame = (function () {
     start.type = 'button';
     start.addEventListener('click', function () { startMatch(selected, difficulty, null, mode); });
     box.appendChild(start);
-    showOverlay([box]);
+    var keepSelScroll = els.overlay.hidden ? 0 : els.overlay.scrollTop;
+    showOverlay([box]); els.overlay.scrollTop = keepSelScroll;
     drawBackdrop();
   }
   function startMatch(playerId, diff, saved, md) {
     match = saved ? E.deserialize(saved)
       : E.createMatch({ playerId: playerId, difficulty: diff, mode: md || mode });
-    anims = {};
+    anims = {}; queued = {}; input = { dx: 0, dy: 0, run: false, crouch: false };
+    shake = 0; flash = 0; heartT = 0;
+    if (els.btnRun) els.btnRun.classList.remove('mh-on');
+    if (els.btnCrouch) els.btnCrouch.classList.remove('mh-on');
+    if (els.vignette) els.vignette.style.opacity = '0.18';
+    if (AU && AU.setTension) AU.setTension(0);
     screen = 'game'; feed = []; els.feed.innerHTML = '';
     hideOverlay(); closeSheet();
-    cam.x = E.CAMP.x; cam.y = E.CAMP.y;
+    var actor0 = playerActor();
+    cam.x = actor0 ? actor0.x : E.CAMP.x; cam.y = actor0 ? actor0.y : E.CAMP.y;
     banner(match.playerId === 'walker'
       ? (match.mode === 'endless' ? '👹 Wait for nightfall. Then hunt.' : '👹 Hunt them all. 30:00.')
       : (match.mode === 'endless'
@@ -246810,7 +246972,8 @@ var MythHorrorGame = (function () {
   }
   function banner(text) {
     els.banner.textContent = text; els.banner.hidden = false;
-    setTimeout(function () { els.banner.hidden = true; }, 3200);
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { els.banner.hidden = true; }, 3200);
   }
   function pushFeed(text) {
     feed.unshift(text); feed = feed.slice(0, 4);
@@ -246823,7 +246986,7 @@ var MythHorrorGame = (function () {
     els.sheet.innerHTML = '';
     nodes.forEach(function (n) { els.sheet.appendChild(n); });
     els.sheet.hidden = false; els.backdrop.hidden = false;
-    sheetOpenedAt = Date.now();
+    sheetOpenedAt = Date.now(); suppressBackdropClick = true;
   }
   function closeSheet() { els.sheet.hidden = true; els.backdrop.hidden = true; }
   function sheetBtn(label, fn) {
@@ -246834,11 +246997,12 @@ var MythHorrorGame = (function () {
     if (screen !== 'game') return;
     openSheet([el('h2', 'mh-h2', 'Paused — it waits for no one'),
       sheetBtn('▶ Resume', closeSheet),
-      sheetBtn('💾 Save Match', function () { saveSlot(0); banner('Saved.'); closeSheet(); }),
-      sheetBtn('⌂ Abandon Night', function () { closeSheet(); showTitle(); })]);
+      sheetBtn('💾 Save Match', function () { banner(saveSlot(0) ? 'Saved.' : 'Save failed — storage full?'); closeSheet(); }),
+      sheetBtn('⌂ Abandon Night', function () { closeSheet(); match = null; showTitle(); })]);
   }
   function resText(r) {
-    return '🪵' + r.wood + ' 🪨' + r.stone + ' 🍖' + r.food +
+    r = r || {};
+    return '🪵' + (r.wood || 0) + ' 🪨' + r.stone + ' 🍖' + r.food +
       ' 🔩' + r.metal + ' 🌿' + r.herbs + ' 💧' + r.water +
       ' 🦌' + (r.hide || 0);
   }
@@ -246849,6 +247013,9 @@ var MythHorrorGame = (function () {
   }
   function openFort() {
     if (!match) return;
+    var fortMe = playerActor();
+    var fortUsable = match.mode === 'endless' && fortMe && fortMe.state === 'alive' &&
+      !fortMe.sleeping && E.dist(fortMe, E.CAMP) < E.CAMP.r + 60;
     var nodes = [el('h2', 'mh-h2', '🏰 ' + E.fortName(match) +
       (match.mode === 'endless' ? ' — Night ' + match.night : '')),
       el('p', 'mh-help', resText(match.resources) +
@@ -246864,7 +247031,7 @@ var MythHorrorGame = (function () {
         (cost ? ' — ' + costText(cost) : lvl >= b.max ? ' — MAX' : '');
       var btn = el('button', 'mh-bigbtn mh-alt mh-buildbtn', label);
       btn.type = 'button'; btn.dataset.build = b.id;
-      btn.disabled = !cost || !E.canAfford(match, cost) || !!match.project;
+      btn.disabled = !fortUsable || !cost || !E.canAfford(match, cost) || !!match.project;
       btn.addEventListener('click', function () {
         E.startBuild(match, b.id); closeSheet();
         pushFeed('🔨 Building ' + b.name + '…');
@@ -246881,7 +247048,7 @@ var MythHorrorGame = (function () {
       nodes.push(hp);
       var rep2 = el('button', 'mh-bigbtn mh-alt', '🔧 Repair walls (🪵15)');
       rep2.type = 'button'; rep2.dataset.repair = '1';
-      rep2.disabled = match.resources.wood < 15 ||
+      rep2.disabled = !fortUsable || match.resources.wood < 15 ||
         (match.fort.wallHp >= match.fort.wallMax && match.fort.gateHp >= match.fort.gateMax);
       rep2.addEventListener('click', function () {
         E.repairWalls(match); closeSheet(); pushFeed('🔧 Walls repaired');
@@ -246897,7 +247064,7 @@ var MythHorrorGame = (function () {
     [['balanced','⚖️ Balanced'],['owls','🦉 Night Owls'],['early','🌅 Early Birds']]
       .forEach(function (sh) {
         var b = el('button', 'mh-diff' + (match.shiftMode === sh[0] ? ' mh-on' : ''), sh[1]);
-        b.type = 'button'; b.dataset.shift = sh[0];
+        b.type = 'button'; b.dataset.shift = sh[0]; b.disabled = !fortUsable;
         b.addEventListener('click', function () {
           match.shiftMode = sh[0]; pushFeed('😴 Shift plan: ' + sh[1]); openFort();
         });
@@ -246921,7 +247088,7 @@ var MythHorrorGame = (function () {
     } else {
       var me = playerActor();
       nodes.push(el('p', 'mh-help', 'Your weapon: ' +
-        (me && me.weapon ? E.weaponById(me.weapon.id).icon + ' ' +
+        (me && me.weapon && E.weaponById(me.weapon.id) ? E.weaponById(me.weapon.id).icon + ' ' +
           E.weaponById(me.weapon.id).name + ' (durability ' + me.weapon.dur + ')'
           : 'bare hands') +
         ' · 🏹 Arrows ' + match.ammo.arrows + ' · 🔫 Flares ' + match.ammo.flares));
@@ -246929,7 +247096,7 @@ var MythHorrorGame = (function () {
       var trapBtn = el('button', 'mh-diff', '🪤 Craft Trap Kit (🪵6 🔩4) ×' +
         match.trapKits + ' — kills wolves, maims bears');
       trapBtn.type = 'button'; trapBtn.dataset.craftTrap = '1';
-      trapBtn.disabled = match.resources.wood < 6 || match.resources.metal < 4;
+      trapBtn.disabled = !fortUsable || match.resources.wood < 6 || match.resources.metal < 4;
       trapBtn.addEventListener('click', function () {
         E.craftTrap(match); pushFeed('🪤 Trap kit crafted'); sfx('build'); openFort();
       });
@@ -246942,7 +247109,7 @@ var MythHorrorGame = (function () {
         var craft = el('button', 'mh-diff', wp.icon + ' Craft ' + wp.name +
           ' (' + costText(wp.cost) + ')' + (stock ? ' ×' + stock : ''));
         craft.type = 'button'; craft.dataset.craft = wp.id;
-        craft.disabled = locked || !E.canAfford(match, wp.cost);
+        craft.disabled = !fortUsable || locked || !E.canAfford(match, wp.cost);
         craft.addEventListener('click', function () {
           E.craftWeapon(match, wp.id);
           pushFeed('🛠️ Crafted ' + wp.name); sfx('build'); openFort();
@@ -246950,7 +247117,7 @@ var MythHorrorGame = (function () {
         row.appendChild(craft);
         if (stock > 0 && match.playerId !== 'walker') {
           var eq = el('button', 'mh-diff', 'Equip');
-          eq.type = 'button'; eq.dataset.equip = wp.id;
+          eq.type = 'button'; eq.dataset.equip = wp.id; eq.disabled = !fortUsable;
           eq.addEventListener('click', function () {
             E.equipWeapon(match, playerActor(), wp.id);
             pushFeed('⚔️ Equipped ' + wp.name); closeSheet();
@@ -246963,7 +247130,8 @@ var MythHorrorGame = (function () {
       });
     }
     nodes.push(sheetBtn('Close', closeSheet));
-    openSheet(nodes);
+    var keepScroll = els.sheet.hidden ? 0 : els.sheet.scrollTop;
+    openSheet(nodes); els.sheet.scrollTop = keepScroll;
   }
   function openHelp() {
     openSheet([el('h2', 'mh-h2', 'How to Survive'),
@@ -246995,8 +247163,9 @@ var MythHorrorGame = (function () {
   }
   function slotKey(n) { return 'jmf-phone-mythdead-slot-' + (n + 1); }
   function saveSlot(n) {
-    if (!match) return;
-    try { localStorage.setItem(slotKey(n), JSON.stringify(E.serialize(match))); } catch (e) {}
+    if (!match || screen !== 'game') return false;
+    try { localStorage.setItem(slotKey(n), JSON.stringify(E.serialize(match))); return true; }
+    catch (e) { return false; }
   }
   function openSaves() {
     var nodes = [el('h2', 'mh-h2', 'Save Slots')];
@@ -247016,6 +247185,7 @@ var MythHorrorGame = (function () {
         nodes.push(el('p', 'mh-help', label));
         var row = el('div', 'mh-diffrow');
         var save = el('button', 'mh-diff', 'Save'); save.type = 'button';
+        save.disabled = screen !== 'game' || !match;
         save.addEventListener('click', function () { saveSlot(n); openSaves(); });
         var load = el('button', 'mh-diff', 'Load'); load.type = 'button';
         load.disabled = !raw;
@@ -247025,6 +247195,10 @@ var MythHorrorGame = (function () {
         var del = el('button', 'mh-diff', 'Delete'); del.type = 'button';
         del.disabled = !raw;
         del.addEventListener('click', function () {
+          if (del.dataset.armed !== '1') {
+            del.dataset.armed = '1'; del.textContent = 'Tap again to delete';
+            return;
+          }
           try { localStorage.removeItem(slotKey(n)); } catch (e) {}
           openSaves();
         });
@@ -247033,7 +247207,8 @@ var MythHorrorGame = (function () {
       })(n);
     }
     nodes.push(sheetBtn('Close', closeSheet));
-    openSheet(nodes);
+    var keepScroll2 = els.sheet.hidden ? 0 : els.sheet.scrollTop;
+    openSheet(nodes); els.sheet.scrollTop = keepScroll2;
   }
 
   // ---------- loop ----------
@@ -247091,7 +247266,10 @@ var MythHorrorGame = (function () {
       }
       if (ev.type === 'downed') { pushFeed('🩸 ' + nameOf(d.id) + ' is DOWN!'); sfx('strike'); shake = 8; flash = 0.5; }
       else if (ev.type === 'revived') { pushFeed('✚ ' + nameOf(d.id) + ' is back on their feet!'); sfx('revive'); }
-      else if (ev.type === 'death') { pushFeed('💀 ' + nameOf(d.id) + ' is gone.'); sfx('death'); }
+      else if (ev.type === 'death') {
+        pushFeed('💀 ' + nameOf(d.id) + ' is gone.'); sfx('death');
+        if (d.id === match.playerId) banner('💀 You died. Spectating — your team fights on.');
+      }
       else if (ev.type === 'mimic') { pushFeed('🗣️ A familiar voice calls from the trees…'); sfx('growl'); }
       else if (ev.type === 'darkness') { pushFeed('🌑 Every light dies.'); sfx('sting'); }
       else if (ev.type === 'dragged') { pushFeed('👹 Dragged from hiding: ' + nameOf(d.id) + '!'); sfx('strike'); }
@@ -247271,7 +247449,8 @@ var MythHorrorGame = (function () {
         compass = ' · 🏕️ ' + dirs[Math.round(((ang * 180 / Math.PI) + 360) / 45) % 8] +
           ' ' + Math.round(dCamp / 10) + 'm';
       }
-      setText(els.state, (me.state === 'downed' ? '🩸 DOWN — need 5 friends!'
+      setText(els.state, (me.state === 'dead' ? '💀 You are gone — spectating your team'
+        : me.state === 'downed' ? '🩸 DOWN — need 5 friends!'
         : match.phase === 'day' && match.mode === 'endless'
           ? (me.carryTotal ? '🎒 Carrying ' + me.carryTotal + ' — bring it home' : '☀️ Safe. Gather & build')
         : me.hidden && (me.hideT || 0) > 6 ? '🫥 Hold your breath… it can hear you'
@@ -247287,7 +247466,7 @@ var MythHorrorGame = (function () {
       els.btnHide.classList.toggle('mh-on', !!me.hidden);
       var ctx = E.contextFor(match, me);
       setText(els.btnWork, me.workMode && ctx && ctx.action !== 'fishCatch'
-        ? '✋ STOP' : (ctx ? ctx.label : '⛏️ WORK'));
+        ? '✋ STOP' : (ctx && ctx.action === 'fort' ? '🏕️ CAMP' : ctx ? ctx.label : '⛏️ WORK'));
       els.btnWork.classList.toggle('mh-on', !!me.workMode);
       setText(els.btnSleep, me.sleeping ? '☀️ WAKE' :
         '😴 SLEEP ⚡' + E.energyPct(me) + '%');
@@ -247337,12 +247516,14 @@ var MythHorrorGame = (function () {
     // teammates + downed
     match.survivors.forEach(function (s) {
       if (s.state === 'dead') return;
+      if (match.playerId === 'walker' && !s.human &&
+          E.dist(s, match.walker) > 520 && s.state !== 'downed') return;
       ctx.fillStyle = s.human ? '#ffd94d' : s.state === 'downed' ? '#ff4040' : '#9fe8a8';
       ctx.beginPath(); ctx.arc(MX(s.x), MY(s.y), s.human ? 3.4 : 2, 0, 7); ctx.fill();
     });
     // walker only when revealed / pinged / tower-spotted (or you are it)
     var w = match.walker;
-    if (w.form === 'human' && match.playerId !== 'walker') {
+    if (w.form === 'human' && match.playerId !== 'walker' && w.revealedT <= 0) {
       ctx.fillStyle = '#9fe8a8';
       ctx.beginPath(); ctx.arc(MX(w.x), MY(w.y), 2, 0, 7); ctx.fill();
     } else if (match.playerId === 'walker' || w.revealedT > 0 ||
@@ -247404,7 +247585,10 @@ var MythHorrorGame = (function () {
     var ctx = els.canvas.getContext('2d');
     var W = els.canvas.width, H = els.canvas.height;
     var me = playerActor();
-    if (me) { cam.x += (me.x - cam.x) * 0.12; cam.y += (me.y - cam.y) * 0.12; }
+    if (me && me.state === 'dead' && match.playerId !== 'walker') {
+      var spec = E.aliveList(match)[0] || me;
+      cam.x += (spec.x - cam.x) * 0.12; cam.y += (spec.y - cam.y) * 0.12;
+    } else if (me) { cam.x += (me.x - cam.x) * 0.12; cam.y += (me.y - cam.y) * 0.12; }
     var zoom = W < 430 ? 0.92 : 1.05;
     var ox = W / 2 - cam.x * zoom, oy = H / 2 - cam.y * zoom;
     if (shake > 0) { ox += (Math.random() - 0.5) * shake; oy += (Math.random() - 0.5) * shake; shake *= 0.85; }
@@ -247821,9 +248005,21 @@ var MythHorrorGame = (function () {
     mount = mountEl;
     loadProfile(); loadImgs(); build(); showTitle();
     window.addEventListener('resize', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    window.addEventListener('pagehide', function () {
+      if (screen === 'game' && match && !match.over) saveSlot(0);
+    });
   }
-  function onOpen() { resize(); if (screen === 'game') startLoop(); else drawBackdrop(); }
-  function onClose() { stopLoop(); if (match && !match.over) saveSlot(0); }
+  function onOpen() {
+    resize();
+    if (screen === 'game') { startLoop(); if (match && !match.over) openPause(); }
+    else drawBackdrop();
+  }
+  function onClose() {
+    stopLoop();
+    if (screen === 'game' && match && !match.over) saveSlot(0);
+    if (AU && AU.setTension) AU.setTension(0);
+  }
   function reinit() { loadProfile(); if (screen !== 'game') showTitle(); }
   function reload() { reinit(); }
 
