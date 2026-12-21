@@ -29572,6 +29572,12 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
 .mh-card.mh-on{border-color:#ffd94d;background:rgba(60,40,6,.9)}
 .mh-wcard{border-color:#e63946;background:rgba(40,4,10,.92)}
 .mh-cardimg{height:84px;max-width:100%;object-fit:contain}
+/* Select cards idle-animate from the same 16-pose sheets:
+   frame 0 <-> frame 1 (look-back) via background-position steps. */
+.mh-cardanim{width:92px;height:92px;background-size:400% 400%;
+  background-position:0% 0%;background-repeat:no-repeat;
+  animation:mh-idle 2.2s steps(1,end) infinite}
+@keyframes mh-idle{0%,72%{background-position:0% 0%}73%,100%{background-position:33.333% 0%}}
 .mh-cardname{font-weight:800;font-size:14px}
 .mh-cardrole{font-size:11px;color:#9fb3a3}
 .mh-cardab{font-size:11px;color:#ffd94d;font-weight:700}
@@ -243979,13 +243985,44 @@ var MythHorror = (function () {
     {x:240,y:560,w:230,h:160},{x:760,y:540,w:240,h:170},{x:1260,y:580,w:220,h:160},
     {x:480,y:950,w:230,h:160},{x:1050,y:960,w:240,h:160}
   ];
+  // Plenty of places to hide (Jesse Dec 20 7:48 PM CT): 72 spots,
+  // 9 kinds, spread so no part of the map is far from cover and all
+  // 20 players can scatter. Cabins get locker/bush/porch/crate;
+  // the woods get logs, woodpiles, tents, tall grass, sheds, bushes.
   var HIDES = [];
   CABINS.forEach(function (c, i) {
     HIDES.push({x:c.x+24,y:c.y+c.h+26,kind:'locker',id:'hide'+i+'a'});
     HIDES.push({x:c.x+c.w-24,y:c.y-26,kind:'bush',id:'hide'+i+'b'});
+    HIDES.push({x:c.x+c.w/2,y:c.y+c.h+30,kind:'porch',id:'hide'+i+'c'});
+    HIDES.push({x:c.x-28,y:c.y+c.h/2,kind:'crate',id:'hide'+i+'d'});
   });
-  [[420,420],[900,400],[1420,430],[120,900],[620,820],[1520,900],[840,1120],[330,1160]]
-    .forEach(function (p, i) { HIDES.push({x:p[0],y:p[1],kind:'bush',id:'bush'+i}); });
+  (function () {
+    var kinds = ['bush','log','grass','woodpile','tent','bush','shed','grass','log','crate'];
+    var s = 987654321;
+    function rnd() { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
+    var placed = 0;
+    for (var cell = 0; cell < 40; cell++) {
+      var gx = cell % 8, gy = Math.floor(cell / 8);
+      for (var att = 0; att < 80; att++) {
+        var x = 90 + gx * 205 + (rnd() - 0.5) * 150;
+        var y = 90 + gy * 255 + (rnd() - 0.5) * 180;
+        x = clamp(x, 44, WORLD.w - 44); y = clamp(y, 44, WORLD.h - 44);
+        var bad = CABINS.some(function (c) {
+          return x > c.x - 36 && x < c.x + c.w + 36 && y > c.y - 36 && y < c.y + c.h + 36;
+        });
+        if (bad) continue;
+        if (Math.sqrt((x-840)*(x-840) + (y-860)*(y-860)) < 165) continue;
+        var near = HIDES.some(function (h) {
+          return Math.sqrt((x-h.x)*(x-h.x) + (y-h.y)*(y-h.y)) < 72;
+        });
+        if (near) continue;
+        HIDES.push({ x: Math.round(x), y: Math.round(y),
+          kind: kinds[placed % kinds.length], id: 'wild' + placed });
+        placed++;
+        break;
+      }
+    }
+  })();
   var FIRE = { x: 840, y: 860, r: 120 };
   var TREES = [];
   (function () {
@@ -244289,7 +244326,10 @@ var MythHorror = (function () {
     var w = m.walker, d = dist(w, s);
     if (s.state !== 'alive') return false;
     if (s.fx.camo > 0 && Math.abs(s.vx) + Math.abs(s.vy) < 5) return d < 45;
-    var sight = s.hidden ? 44 : (s.crouch ? 185 : 270);
+    // Hiding helps, not invincible: hold your breath — after ~6s
+    // hidden, breathing gives you away at growing range (cap 110).
+    var sight = s.hidden ? 44 + Math.min(66, Math.max(0, (s.hideT || 0) - 6) * 7)
+      : (s.crouch ? 185 : 270);
     if (s.light && m.darknessT <= 0) sight += 55;
     if (d < sight) {
       var inSmoke = m.smokes.some(function (sm) { return dist(s, sm) < sm.r; });
@@ -244403,6 +244443,7 @@ var MythHorror = (function () {
     });
     m.survivors.forEach(function (s) {
       s.cooldown = Math.max(0, s.cooldown - dt);
+      s.hideT = s.hidden ? (s.hideT || 0) + dt : 0;
       s.channeling = null;
       Object.keys(s.fx).forEach(function (k) { s.fx[k] -= dt; if (s.fx[k] <= 0) delete s.fx[k]; });
     });
@@ -244503,6 +244544,147 @@ var MythHorror = (function () {
 })();
 </script>
 <script>
+// source: mh-anim.js
+// mh-anim.js — Myth of Dead FULL ANIMATION (Dec 20, 2026).
+// Every survivor + the skinwalker is a generated 16-pose sprite
+// sheet (assets/myth-of-dead/anim-<id>.webp, 4x4 grid, identity
+// matched to the anime cast). This segment is the pure animation
+// state machine: pose selection + stride phase, node-testable.
+// Survivor frames: 0 idle, 1 idle look-back, 2 walk L, 3 walk pass,
+// 4 walk R, 5 run stride, 6 run land, 7 crouch sneak, 8 hide peek,
+// 9 downed crawl, 10 downed writhe, 11 revive kneel, 12 revive
+// press, 13 ability cast, 14 hurt flinch, 15 death.
+// Walker frames: 0 stalk idle, 1 prowl L, 2 prowl R, 3 chase run,
+// 4 pounce coil, 5 pounce leap, 6 drag, 7 mimic, 8 darkness surge,
+// 9 hurt recoil, 10 retreat, 11 attack swipe, 12 scent sniff,
+// 13 echo howl, 14 stunned sway, 15 rooted struggle.
+var MythAnim = (function () {
+  'use strict';
+
+  // Per-sheet frame boxes [x,y,w,h] in sheet pixels + standing
+  // reference height, measured from the keyed sheets. Filled by
+  // process-anim-sheets.py; uniform scale targetH/refH preserves
+  // the painted body proportions across every pose.
+  var FRAMES = /*FRAMES*/{"alex":{"f":[[82,2,91,254],[337,4,88,252],[566,4,145,252],[843,3,114,253],[46,269,157,243],[283,287,193,225],[540,287,183,225],[812,350,156,162],[63,598,118,150],[260,638,243,102],[523,650,224,92],[795,602,179,143],[20,870,187,144],[283,769,186,255],[568,799,149,220],[768,947,254,67]],"ref":254},"anya":{"f":[[89,3,82,253],[349,6,70,250],[571,4,137,250],[856,5,83,250],[52,273,150,237],[282,296,197,212],[547,296,176,212],[829,350,130,158],[50,636,141,96],[260,632,242,100],[532,642,212,88],[808,589,160,142],[31,881,178,135],[283,774,188,250],[570,803,149,219],[774,957,244,63]],"ref":253},"cole":{"f":[[78,2,94,254],[334,4,104,252],[568,3,144,252],[843,4,108,251],[43,274,165,237],[273,293,213,200],[536,295,201,213],[812,356,167,156],[82,620,92,137],[259,639,250,105],[522,628,233,116],[787,594,200,152],[23,872,194,145],[288,773,181,250],[539,810,204,210],[774,944,241,73]],"ref":254},"dante":{"f":[[88,3,84,252],[332,7,92,247],[572,5,136,248],[840,6,113,249],[56,265,146,243],[276,291,209,200],[548,296,179,211],[810,359,158,152],[85,621,86,136],[264,649,237,100],[534,655,202,94],[802,609,180,143],[34,884,181,135],[288,772,182,249],[545,808,181,211],[772,960,243,58]],"ref":252},"eli":{"f":[[82,8,84,246],[338,10,93,242],[573,9,137,242],[840,9,116,244],[49,269,154,241],[287,285,184,206],[546,284,171,226],[811,340,161,167],[70,594,110,146],[256,628,255,108],[533,645,208,94],[792,591,187,148],[29,869,186,142],[283,768,186,248],[574,791,138,221],[768,954,248,59]],"ref":246},"hank":{"f":[[77,3,83,253],[336,4,82,252],[567,3,145,252],[837,4,123,252],[53,266,147,246],[276,275,203,228],[543,282,184,229],[828,328,130,184],[86,620,83,137],[261,650,244,99],[528,649,216,97],[795,608,180,140],[23,885,190,132],[281,772,195,250],[569,795,158,219],[768,962,253,58]],"ref":253},"ivy":{"f":[[81,4,89,246],[329,5,87,244],[571,4,139,246],[848,5,96,246],[60,264,138,241],[282,274,193,228],[546,277,176,228],[830,348,128,157],[82,620,92,137],[265,647,237,95],[522,655,234,85],[802,586,163,156],[47,866,153,147],[291,775,154,243],[541,802,200,216],[769,961,247,54]],"ref":246},"june":{"f":[[93,9,67,240],[349,8,70,239],[574,9,135,238],[858,9,69,239],[62,266,134,235],[296,279,174,222],[551,289,177,212],[829,349,130,153],[82,620,89,137],[260,618,248,101],[521,639,239,80],[801,579,171,141],[34,854,179,133],[299,774,151,242],[564,781,151,234],[768,935,249,55]],"ref":240},"kenji":{"f":[[94,5,72,248],[337,6,98,247],[570,5,139,244],[848,6,104,245],[55,266,146,241],[274,281,211,206],[541,289,192,216],[829,347,137,160],[73,622,109,117],[256,632,256,105],[523,629,222,111],[805,574,167,165],[33,865,177,147],[289,774,167,248],[568,800,169,220],[768,954,251,60]],"ref":248},"lena":{"f":[[93,2,67,253],[338,4,81,250],[570,3,142,250],[847,3,106,251],[53,261,148,246],[271,292,215,212],[537,294,202,212],[824,339,138,170],[73,599,104,147],[264,635,244,99],[517,635,238,98],[807,586,154,160],[35,871,175,140],[294,768,163,255],[559,790,172,227],[770,947,250,61]],"ref":253},"lucas":{"f":[[87,1,84,255],[352,3,66,252],[573,3,138,251],[840,4,115,250],[53,264,146,244],[285,295,196,208],[545,297,187,209],[815,350,156,159],[78,601,110,134],[256,637,256,95],[533,634,211,100],[799,597,177,137],[29,885,183,130],[279,770,184,254],[547,808,176,209],[771,945,250,66]],"ref":255},"mara":{"f":[[86,3,76,250],[345,3,70,251],[565,3,150,249],[851,4,95,248],[54,266,145,242],[283,279,187,225],[546,287,178,220],[833,346,133,159],[84,620,92,137],[260,619,252,104],[519,631,241,92],[797,584,181,140],[30,865,188,133],[289,772,170,251],[542,799,205,222],[770,931,249,60]],"ref":250},"marco":{"f":[[81,2,93,254],[339,1,87,255],[558,1,163,255],[831,2,136,254],[10,286,233,225],[282,288,196,222],[544,328,185,183],[851,364,89,137],[2,631,254,114],[265,611,230,133],[541,578,184,167],[785,587,206,159],[28,768,183,255],[287,793,186,228],[517,944,245,72],[770,944,246,72]],"map":[0,1,2,3,2,4,5,6,7,8,9,10,11,12,13,15],"ref":254},"maya":{"f":[[87,2,86,254],[335,2,86,254],[571,2,140,254],[844,2,108,254],[52,272,150,240],[280,275,179,237],[547,280,168,232],[815,339,152,173],[75,601,100,157],[259,628,242,124],[523,653,227,98],[788,592,197,162],[22,864,196,153],[289,768,166,255],[533,796,206,225],[769,952,246,66]],"ref":254},"noah":{"f":[[101,1,56,255],[346,4,69,251],[570,2,141,252],[853,1,82,254],[56,264,143,244],[289,290,176,218],[547,293,175,215],[830,351,125,159],[80,640,98,113],[261,658,240,90],[530,661,211,89],[810,601,157,148],[40,882,169,137],[292,776,153,247],[569,809,172,214],[773,966,247,53]],"ref":255},"omar":{"f":[[88,5,85,251],[334,6,101,250],[560,4,161,252],[835,6,122,250],[39,274,169,238],[266,294,222,218],[534,295,205,217],[807,348,156,164],[67,605,189,149],[256,643,251,111],[521,641,229,112],[775,601,205,154],[11,864,211,150],[270,768,190,253],[537,782,231,237],[768,953,245,61]],"ref":251},"priya":{"f":[[85,4,89,248],[348,4,79,248],[569,4,143,246],[849,4,92,247],[49,268,157,239],[271,290,216,209],[552,296,171,209],[820,343,138,166],[65,583,118,155],[256,627,253,103],[520,651,231,85],[788,595,191,144],[31,861,180,137],[295,768,166,253],[558,801,170,215],[769,918,251,65]],"ref":248},"rosa":{"f":[[88,3,88,253],[340,4,85,252],[566,4,152,252],[850,3,98,253],[54,268,148,242],[279,283,191,226],[538,288,188,222],[819,352,143,158],[81,620,93,137],[256,650,254,95],[523,657,237,89],[794,591,170,154],[28,874,182,145],[296,768,163,255],[556,805,183,214],[768,963,252,57]],"ref":253},"sofia":{"f":[[79,1,91,255],[335,1,89,254],[572,1,138,251],[852,1,89,253],[54,262,144,246],[284,277,189,229],[543,279,180,227],[814,354,148,151],[83,620,90,137],[256,647,251,104],[521,654,230,97],[799,586,163,171],[20,871,193,145],[286,774,173,250],[543,799,189,221],[768,963,250,54]],"ref":255},"tara":{"f":[[81,2,90,254],[333,0,89,256],[560,2,153,254],[839,2,117,254],[55,267,148,245],[274,281,214,231],[540,291,193,221],[824,362,141,150],[55,624,142,137],[264,657,237,98],[520,663,236,98],[800,601,173,156],[32,872,179,147],[296,771,155,253],[526,791,207,231],[769,962,252,60]],"ref":254},"walker":{"f":[[81,5,100,247],[306,13,138,234],[550,21,164,226],[774,31,238,206],[72,300,109,208],[305,277,180,200],[555,280,167,228],[854,259,101,249],[11,525,220,239],[293,528,167,236],[561,533,159,223],[780,534,237,221],[49,857,158,155],[309,792,123,225],[589,779,99,240],[775,815,232,192]],"ref":247}};
+
+  var WALK_CYCLE = [2, 3, 4, 3];   // contact, pass, contact, pass
+  var RUN_CYCLE = [5, 6];
+  var PROWL_CYCLE = [1, 2];
+  var CHASE_CYCLE = [3, 2, 3, 1];
+
+  function cyc(list, dist, step) {
+    var i = Math.floor(dist / step) % list.length;
+    if (i < 0) i += list.length;
+    return list[i];
+  }
+
+  // o: {speed, dist, t, seed, castT, hurtT}
+  function survivorPose(a, o) {
+    o = o || {};
+    var t = o.t || 0, seed = o.seed || 0;
+    if (a.state === 'dead') return { state: 'death', frame: 15 };
+    if (a.state === 'downed') {
+      // crawl reach <-> writhe, slow and desperate
+      var f = Math.floor((t + seed) / 1.15) % 2 === 0 ? 9 : 10;
+      return { state: 'downed', frame: f };
+    }
+    if (o.hurtT > 0) return { state: 'hurt', frame: 14 };
+    if (o.castT > 0) return { state: 'cast', frame: 13 };
+    if (a.channeling) {
+      var rf = Math.floor((t + seed) / 0.55) % 2 === 0 ? 11 : 12;
+      return { state: 'revive', frame: rf };
+    }
+    if (a.hidden) return { state: 'hide', frame: 8 };
+    var sp = o.speed || 0;
+    if (a.crouch && sp > 14) return { state: 'crouch', frame: 7 };
+    if (a.crouch) return { state: 'crouch', frame: 7 };
+    if (sp > 148) return { state: 'run', frame: cyc(RUN_CYCLE, o.dist || 0, 36) };
+    if (sp > 16) return { state: 'walk', frame: cyc(WALK_CYCLE, o.dist || 0, 17) };
+    // idle breathing: mostly frame 0, occasional look-back frame 1
+    var ph = (t + seed * 3.7) % 4.6;
+    return { state: 'idle', frame: ph > 3.4 ? 1 : 0 };
+  }
+
+  // o: {speed, dist, t, seed, act:{kind,t,dur}, hurtT}
+  function walkerPose(w, o) {
+    o = o || {};
+    var t = o.t || 0;
+    if (w.state === 'stunned') return { state: 'stunned', frame: 14 };
+    if (w.state === 'rooted') return { state: 'rooted', frame: 15 };
+    if (o.hurtT > 0) return { state: 'hurt', frame: 9 };
+    if (o.act && o.act.t > 0) {
+      var k = o.act.kind, frac = 1 - o.act.t / (o.act.dur || 1);
+      if (k === 'pounce') return { state: 'pounce', frame: frac < 0.32 ? 4 : 5 };
+      if (k === 'mimic') return { state: 'mimic', frame: 7 };
+      if (k === 'darkness') return { state: 'darkness', frame: 8 };
+      if (k === 'scent') return { state: 'scent', frame: 12 };
+      if (k === 'echo') return { state: 'echo', frame: 13 };
+      if (k === 'drag') return { state: 'drag', frame: 6 };
+      if (k === 'attack') return { state: 'attack', frame: 11 };
+    }
+    var sp = o.speed || 0;
+    if (w.state === 'retreat' && sp > 16) return { state: 'retreat', frame: 10 };
+    if (sp > 118) return { state: 'chase', frame: cyc(CHASE_CYCLE, o.dist || 0, 32) };
+    if (sp > 14) return { state: 'prowl', frame: cyc(PROWL_CYCLE, o.dist || 0, 30) };
+    return { state: 'stalk', frame: 0 };
+  }
+
+  // Per-actor tracker: distance-integrated stride phase (feet move
+  // exactly as fast as the body — no sliding), smoothed speed,
+  // one-shot timers, crossfade bookkeeping.
+  function createTracker(seed) {
+    return { px: null, py: null, dist: 0, speed: 0, frame: -1,
+      prevFrame: -1, fade: 0, castT: 0, hurtT: 0, act: null,
+      seed: seed || 0, state: 'idle' };
+  }
+  function updateTracker(tr, a, dt, t) {
+    if (tr.px === null) { tr.px = a.x; tr.py = a.y; }
+    var dx = a.x - tr.px, dy = a.y - tr.py;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    tr.px = a.x; tr.py = a.y;
+    if (d > 70) d = 0; // teleport (dash/shortcut/pounce): no stride
+    tr.dist += d;
+    var inst = dt > 0 ? d / dt : 0;
+    tr.speed += (inst - tr.speed) * Math.min(1, dt * 10);
+    if (tr.castT > 0) tr.castT -= dt;
+    if (tr.hurtT > 0) tr.hurtT -= dt;
+    if (tr.act) { tr.act.t -= dt; if (tr.act.t <= 0) tr.act = null; }
+    if (tr.fade > 0) tr.fade = Math.max(0, tr.fade - dt / 0.07);
+    var pose = a.id === 'walker'
+      ? walkerPose(a, { speed: tr.speed, dist: tr.dist, t: t, seed: tr.seed,
+          act: tr.act, hurtT: tr.hurtT })
+      : survivorPose(a, { speed: tr.speed, dist: tr.dist, t: t, seed: tr.seed,
+          castT: tr.castT, hurtT: tr.hurtT });
+    if (pose.frame !== tr.frame) {
+      tr.prevFrame = tr.frame; tr.frame = pose.frame; tr.fade = 1;
+    }
+    tr.state = pose.state;
+    return pose;
+  }
+  // Vertical bob (px at zoom 1) + breathing scale for a pose.
+  function bobFor(state, dist, t, seed) {
+    if (state === 'walk') return Math.abs(Math.sin(dist / 17 * Math.PI / 2)) * 2.2;
+    if (state === 'run' || state === 'chase') return Math.abs(Math.sin(dist / 36 * Math.PI)) * 4.2;
+    if (state === 'prowl') return Math.abs(Math.sin(dist / 30 * Math.PI / 2)) * 1.6;
+    if (state === 'crouch') return Math.abs(Math.sin(dist / 22 * Math.PI / 2)) * 1.4;
+    if (state === 'hide') return Math.sin(t * 1.7 + seed * 5) * 1.1; // peek
+    if (state === 'downed') return Math.sin(t * 2.6 + seed * 5) * 1.2; // writhe
+    if (state === 'revive') return Math.abs(Math.sin(t * 5.7 + seed)) * 1.6; // press
+    if (state === 'stalk' || state === 'mimic') return Math.sin(t * 0.9 + seed) * 1.8; // sway
+    if (state === 'stunned') return Math.sin(t * 3.1) * 2.0;
+    return Math.sin(t * 2.1 + seed * 7) * 0.8; // idle breathing
+  }
+
+  var api = { FRAMES: FRAMES, survivorPose: survivorPose,
+    walkerPose: walkerPose, createTracker: createTracker,
+    updateTracker: updateTracker, bobFor: bobFor,
+    WALK_CYCLE: WALK_CYCLE, RUN_CYCLE: RUN_CYCLE };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined' && window) window.MythAnim = api;
+  return api;
+})();
+</script>
+<script>
 // source: mh-game.js
 // mh-game.js — Myth of Dead HORROR UI: canvas stealth hunt,
 // character select (20 + skinwalker), joystick + ability buttons,
@@ -244511,12 +244693,13 @@ var MythHorror = (function () {
 var MythHorrorGame = (function () {
   'use strict';
   var E = (typeof MythHorror !== 'undefined') ? MythHorror : null;
+  var AN = (typeof MythAnim !== 'undefined') ? MythAnim : null;
   var AU = (typeof MythAudio !== 'undefined') ? MythAudio : null;
   var mount = null, els = {}, match = null, raf = null, lastTs = 0;
   var screen = 'title', selected = 'alex', difficulty = 'normal';
   var input = { dx: 0, dy: 0, run: false, crouch: false };
   var queued = {}; // one-shot inputs
-  var imgs = {}, cam = { x: 840, y: 630 }, shake = 0, flash = 0;
+  var imgs = {}, sheets = {}, anims = {}, cam = { x: 840, y: 630 }, shake = 0, flash = 0;
   var sheetOpenedAt = 0, feed = [], heartT = 0, profile = { wins: 0, losses: 0, sfx: true };
   var ART = 'assets/myth-of-dead/';
   var SPRITES = { alex:'anime-alex', mara:'anime-mara', cole:'anime-cole', june:'anime-june',
@@ -244546,8 +244729,17 @@ var MythHorrorGame = (function () {
   function loadImgs() {
     Object.keys(SPRITES).forEach(function (k) {
       var img = new Image(); img.src = ART + SPRITES[k] + '.webp'; imgs[k] = img;
+      var sh = new Image(); sh.src = ART + 'anim-' + k + '.webp'; sheets[k] = sh;
     });
     var bg = new Image(); bg.src = ART + 'bg-trail.webp'; imgs._bg = bg;
+  }
+  function tracker(id) {
+    if (!anims[id] && AN) {
+      var seed = 0;
+      for (var i = 0; i < id.length; i++) seed += id.charCodeAt(i) * (i + 3);
+      anims[id] = AN.createTracker((seed % 97) / 97);
+    }
+    return anims[id];
   }
   function loadProfile() {
     try {
@@ -244719,7 +244911,9 @@ var MythHorrorGame = (function () {
     E.ROSTER.forEach(function (r) {
       var card = el('button', 'mh-card' + (selected === r[0] ? ' mh-on' : ''));
       card.type = 'button'; card.dataset.id = r[0];
-      var img = el('img', 'mh-cardimg'); img.src = ART + SPRITES[r[0]] + '.webp'; img.alt = r[1];
+      var img = el('div', 'mh-cardimg mh-cardanim');
+      img.style.backgroundImage = 'url(' + ART + 'anim-' + r[0] + '.webp)';
+      img.setAttribute('role', 'img'); img.setAttribute('aria-label', r[1]);
       card.appendChild(img);
       card.appendChild(el('span', 'mh-cardname', r[1]));
       card.appendChild(el('span', 'mh-cardrole', r[3]));
@@ -244729,7 +244923,9 @@ var MythHorrorGame = (function () {
     });
     var wcard = el('button', 'mh-card mh-wcard' + (selected === 'walker' ? ' mh-on' : ''));
     wcard.type = 'button'; wcard.dataset.id = 'walker';
-    var wimg = el('img', 'mh-cardimg'); wimg.src = ART + SPRITES.walker + '.webp'; wimg.alt = 'Skinwalker';
+    var wimg = el('div', 'mh-cardimg mh-cardanim');
+    wimg.style.backgroundImage = 'url(' + ART + 'anim-walker.webp)';
+    wimg.setAttribute('role', 'img'); wimg.setAttribute('aria-label', 'Skinwalker');
     wcard.appendChild(wimg);
     wcard.appendChild(el('span', 'mh-cardname', 'SKINWALKER'));
     wcard.appendChild(el('span', 'mh-cardrole', 'Hunt all 20'));
@@ -244750,6 +244946,7 @@ var MythHorrorGame = (function () {
   }
   function startMatch(playerId, diff, saved) {
     match = saved ? E.deserialize(saved) : E.createMatch({ playerId: playerId, difficulty: diff });
+    anims = {};
     screen = 'game'; feed = []; els.feed.innerHTML = '';
     hideOverlay(); closeSheet();
     banner(playerId === 'walker' ? '👹 Hunt them all. 30:00.' : '🌲 Survive 30:00. It is listening.');
@@ -244849,6 +245046,11 @@ var MythHorrorGame = (function () {
     if (me) { inp.aimX = me.x + input.dx * 300; inp.aimY = me.y + input.dy * 300; }
     E.step(match, dt, inp);
     handleEvents();
+    if (AN) {
+      var tNow = match.t;
+      match.survivors.forEach(function (s) { AN.updateTracker(tracker(s.id), s, dt, tNow); });
+      AN.updateTracker(tracker('walker'), match.walker, dt, tNow);
+    }
     updateHud(dt);
     draw();
     if (match.over) endMatch();
@@ -244861,6 +245063,22 @@ var MythHorrorGame = (function () {
   function handleEvents() {
     match.events.forEach(function (ev) {
       var d = ev.data;
+      // animation one-shots
+      if (AN) {
+        if (ev.type === 'ability' && d.id && tracker(d.id)) tracker(d.id).castT = 0.75;
+        else if (ev.type === 'downed' && d.id && tracker(d.id)) {
+          tracker(d.id).hurtT = 0.5;
+          tracker('walker').act = { kind: 'attack', t: 0.55, dur: 0.55 };
+        }
+        else if (ev.type === 'dragged') tracker('walker').act = { kind: 'drag', t: 1.2, dur: 1.2 };
+        else if (ev.type === 'pounce') tracker('walker').act = { kind: 'pounce', t: 0.7, dur: 0.7 };
+        else if (ev.type === 'mimic') tracker('walker').act = { kind: 'mimic', t: 1.6, dur: 1.6 };
+        else if (ev.type === 'darkness') tracker('walker').act = { kind: 'darkness', t: 1.1, dur: 1.1 };
+        else if (ev.type === 'echo') tracker('walker').act = { kind: 'echo', t: 1.1, dur: 1.1 };
+        else if (ev.type === 'flare' || ev.type === 'floodlight') tracker('walker').hurtT = 0.8;
+        else if (ev.type === 'walkerAbility' && d.ability === 'scent')
+          tracker('walker').act = { kind: 'scent', t: 1.0, dur: 1.0 };
+      }
       if (ev.type === 'downed') { pushFeed('🩸 ' + nameOf(d.id) + ' is DOWN!'); sfx('strike'); shake = 8; flash = 0.5; }
       else if (ev.type === 'revived') { pushFeed('✚ ' + nameOf(d.id) + ' is back on their feet!'); sfx('revive'); }
       else if (ev.type === 'death') { pushFeed('💀 ' + nameOf(d.id) + ' is gone.'); sfx('death'); }
@@ -244898,6 +245116,7 @@ var MythHorrorGame = (function () {
     } else if (me) {
       var dw = E.dist(me, w);
       setText(els.state, me.state === 'downed' ? '🩸 DOWN — need 5 friends!'
+        : me.hidden && (me.hideT || 0) > 6 ? '🫥 Hold your breath… it can hear you'
         : me.hidden ? '🫥 Hidden… hold your breath'
         : dw < 260 ? '💓 IT IS CLOSE' : dw < 480 ? '👁️ Something moves…' : '🌲 Quiet… for now');
       setText(els.btnAbility, '✦ ' + me.abilityName.toUpperCase() +
@@ -244979,10 +245198,14 @@ var MythHorrorGame = (function () {
       ctx.strokeStyle = '#17100a'; ctx.lineWidth = 3;
       ctx.strokeRect(X(c.x), Y(c.y), c.w * zoom, c.h * zoom);
     });
-    // hides
+    // hides: 72 spots, 9 kinds, each visually distinct
+    var HIDE_ICON = { locker: '🗄️', bush: '🌿', porch: '🏠', crate: '📦',
+      log: '🪵', woodpile: '🪓', tent: '⛺', grass: '🌾', shed: '🏚️' };
     E.HIDES.forEach(function (h) {
+      var sx = X(h.x), sy = Y(h.y);
+      if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) return;
       ctx.font = Math.round(26 * zoom) + 'px serif';
-      ctx.fillText(h.kind === 'locker' ? '🗄️' : '🌿', X(h.x), Y(h.y) + 8);
+      ctx.fillText(HIDE_ICON[h.kind] || '🌿', sx, sy + 8);
     });
     // trees
     ctx.fillStyle = '#12291a';
@@ -245013,25 +245236,56 @@ var MythHorrorGame = (function () {
   function drawActor(ctx, a, X, Y, zoom) {
     var isWalker = a.id === 'walker';
     var h = (isWalker ? 132 : 88) * zoom;
-    var img = imgs[a.id];
-    var bob = Math.sin(Date.now() / 140 + a.x * 0.05) * (Math.abs(a.vx || 0) + Math.abs(a.vy || 0) > 4 ? 3 : 1);
+    var tr = AN ? tracker(a.id) : null;
+    var meta = AN && AN.FRAMES[a.id];
+    var sheet = sheets[a.id];
+    var animated = !!(tr && meta && sheet && sheet.complete && sheet.naturalWidth);
+    var bob = animated ? AN.bobFor(tr.state, tr.dist, match.t, tr.seed) * zoom
+      : Math.sin(Date.now() / 140 + a.x * 0.05) * (Math.abs(a.vx || 0) + Math.abs(a.vy || 0) > 4 ? 3 : 1);
     ctx.save();
-    ctx.translate(X(a.x), Y(a.y) + bob);
-    if (a.state === 'downed' || a.state === 'dead') ctx.rotate(Math.PI / 2.2);
+    ctx.translate(X(a.x), Y(a.y) - bob);
+    if (!animated && (a.state === 'downed' || a.state === 'dead')) ctx.rotate(Math.PI / 2.2);
     if (a.hidden) ctx.globalAlpha = 0.45;
     if (a.state === 'dead') ctx.globalAlpha = 0.35;
-    // shadow
+    // shadow (wider when lying down)
+    var lying = animated && (tr.state === 'downed' || tr.state === 'death');
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath(); ctx.ellipse(0, 4, h * 0.24, h * 0.07, 0, 0, 7); ctx.fill();
-    if (img && img.complete && img.naturalWidth) {
-      var w = h * (img.naturalWidth / img.naturalHeight);
-      if (a.face < 0) ctx.scale(-1, 1);
-      ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.beginPath(); ctx.ellipse(0, 4 + bob, h * (lying ? 0.52 : 0.24), h * 0.07, 0, 0, 7); ctx.fill();
+    if (animated) {
+      // cast / surge glow ring under the actor
+      if (tr.state === 'cast' || tr.state === 'darkness') {
+        ctx.strokeStyle = tr.state === 'cast' ? 'rgba(255,217,77,0.75)' : 'rgba(150,60,220,0.8)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(0, 4 + bob, h * 0.42, h * 0.13, 0, 0, 7); ctx.stroke();
+      }
+      var breathe = (tr.state === 'idle' || tr.state === 'stalk')
+        ? 1 + Math.sin(match.t * 2.1 + tr.seed * 7) * 0.012 : 1;
+      var drawFrame = function (fi, alpha) {
+        var b = meta.f[meta.map ? meta.map[fi] : fi];
+        if (!b) return;
+        var sc = (h / meta.ref) * breathe;
+        var dw = b[2] * sc, dh = b[3] * sc;
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        if (a.face < 0) ctx.scale(-1, 1);
+        ctx.drawImage(sheet, b[0], b[1], b[2], b[3], -dw / 2, -dh, dw, dh);
+        ctx.restore();
+      };
+      if (tr.prevFrame >= 0 && tr.fade > 0 && tr.prevFrame !== tr.frame)
+        drawFrame(tr.prevFrame, tr.fade);
+      drawFrame(tr.frame, 1);
     } else {
-      ctx.fillStyle = isWalker ? '#1a1a22' : '#7a4a2b';
-      ctx.beginPath(); ctx.arc(0, -h * 0.55, h * 0.3, 0, 7); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(h * 0.3) + 'px sans-serif';
-      ctx.textAlign = 'center'; ctx.fillText(isWalker ? '👹' : a.name[0], 0, -h * 0.45);
+      var img = imgs[a.id];
+      if (img && img.complete && img.naturalWidth) {
+        var w = h * (img.naturalWidth / img.naturalHeight);
+        if (a.face < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w / 2, -h, w, h);
+      } else {
+        ctx.fillStyle = isWalker ? '#1a1a22' : '#7a4a2b';
+        ctx.beginPath(); ctx.arc(0, -h * 0.55, h * 0.3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(h * 0.3) + 'px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(isWalker ? '👹' : a.name[0], 0, -h * 0.45);
+      }
     }
     ctx.restore();
     // name + status
@@ -245040,8 +245294,14 @@ var MythHorrorGame = (function () {
     ctx.fillStyle = a.human ? '#ffd94d' : (isWalker ? '#ff5a5a' : '#e8f0e8');
     ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 3;
     var label = a.name + (a.human ? ' (you)' : '');
-    ctx.strokeText(label, X(a.x), Y(a.y) - h - 6);
-    ctx.fillText(label, X(a.x), Y(a.y) - h - 6);
+    var labelH = h;
+    if (tr) {
+      if (tr.state === 'downed' || tr.state === 'death') labelH = h * 0.42;
+      else if (tr.state === 'hide' || tr.state === 'crouch') labelH = h * 0.68;
+      else if (tr.state === 'revive') labelH = h * 0.72;
+    }
+    ctx.strokeText(label, X(a.x), Y(a.y) - labelH - 6);
+    ctx.fillText(label, X(a.x), Y(a.y) - labelH - 6);
     if (a.state === 'downed') {
       // revive ring: progress + channelers x/5
       ctx.strokeStyle = '#333'; ctx.lineWidth = 5;
@@ -245115,7 +245375,15 @@ var MythHorrorGame = (function () {
   function reload() { reinit(); }
 
   var api = { init: init, onOpen: onOpen, onClose: onClose, reinit: reinit, reload: reload,
-    _test: function () { return { screen: screen, match: match, selected: selected }; },
+    _test: function () { return { screen: screen, match: match, selected: selected,
+      anims: anims, sheets: sheets }; },
+    _pose: function (id) { var tr = anims[id];
+      return tr ? { state: tr.state, frame: tr.frame, speed: Math.round(tr.speed),
+        dist: Math.round(tr.dist) } : null; },
+    _animFx: function (id, kind) { var tr = tracker(id); if (!tr) return;
+      if (kind === 'cast') tr.castT = 0.75;
+      else if (kind === 'hurt') tr.hurtT = 0.8;
+      else tr.act = { kind: kind, t: 1.2, dur: 1.2 }; },
     _start: startMatch, _select: showSelect };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined' && window) window.MythHorrorGame = api;
