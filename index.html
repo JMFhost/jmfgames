@@ -28354,6 +28354,23 @@ button.cl-bj-ai-seat.open { background: none; border: 1px dashed var(--cl-line);
   border-radius: 999px; border: 1.5px solid rgba(255,217,59,0.75);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* pixelated up-close cooking (Jesse Dec 23): pixel canvas per step,
+   actual dish photo only at final plating reveal */
+#app-wk .cb-closeup-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; image-rendering: pixelated; image-rendering: crisp-edges;
+}
+#app-wk .cb-closeup-final { aspect-ratio: 16 / 11; }
+#app-wk .cb-closeup-reveal { animation: cb-dish-reveal 2.6s ease-out forwards; }
+@keyframes cb-dish-reveal {
+  from { transform: scale(1.22); filter: saturate(0.7) brightness(0.82); }
+  to { transform: scale(1.02); filter: saturate(1.18) brightness(1.02) contrast(1.05); }
+}
+#app-wk .cb-closeup-label-final {
+  left: 50%; transform: translateX(-50%); bottom: 12px;
+  background: rgba(90,44,8,0.92); color: #ffe9a8; font-size: 13.5px;
+}
 </style>
 <style>
 /* source: gm-game.css */
@@ -225816,7 +225833,7 @@ var WorldKitchenGame = (function () {
       ctx.fillStyle = '#7c2d12'; ctx.fillText(label, lx + 7, ly + 12);
     });
     // dish photo inset (intro/plating) in a pixel frame — clear photo kept
-    if ((scene.kind === 'intro' || scene.kind === 'plating') && S.showPhotoImg &&
+    if (scene.kind === 'plating' && S.showPhotoImg &&
         S.showPhotoImg.complete && S.showPhotoImg.naturalWidth) {
       var fx2 = 392, fy2 = 118, fw = 80, fh = 62;
       _px(ctx, fx2 - 4, fy2 - 4, fw + 8, fh + 8, '#fff7ed');
@@ -225887,77 +225904,450 @@ var WorldKitchenGame = (function () {
         if (S.screen !== 'show' || !S.show || !S.showCanvas) { S.showRafId = null; return; }
         var D = _data();
         var r = D && D.recipe(S.show.recipeId);
-        if (r) _drawPixelShow(S.showCanvas, r, S.show.scenes[S.show.idx], S.show, now || 0);
+        if (r) {
+          _drawPixelShow(S.showCanvas, r, S.show.scenes[S.show.idx], S.show, now || 0);
+          if (S.showCloseCanvas) _drawPixelCloseup(S.showCloseCanvas, r, S.show.scenes[S.show.idx], S.show);
+        }
       } catch (e) {}
       S.showRafId = w.requestAnimationFrame(frame);
     };
     S.showRafId = w.requestAnimationFrame(frame);
   }
-  // Close-up real-cooking shot (Jesse Dec 23: "I want the real cooking
-  // animation up close, not just animated pixel"). Every scene gets a
-  // large realistic close-up of the dish: slow zoom/pan (Ken Burns),
-  // raw->cooked colour transformation across the scene, and technique
-  // overlays (steam, bubbles, sizzle sparks, flames, chop/stir motion,
-  // sauce-gloss sweep). Uses the dish's realistic photo; pixel Linh +
-  // dialogue words stay above it. No voice.
-  var CLOSEUP_LABEL = { intro: 'The dish', chop: 'Knife work, up close',
+  // Pixelated up-close cooking (Jesse Dec 23: "It's just 1 photo
+  // repeated over and over" -> "Let's do pixelated version, up close
+  // cooking step by step" -> "when the dish is done, that is when we
+  // present the actual photo of the dish"). Every cooking scene is a
+  // LARGE detailed pixel close-up of the actual step: the ingredient
+  // itself, transforming raw -> cooked in its vessel, animated
+  // steam/bubbles/sizzle/knife/spoon/ladle/tongs, distinct framing
+  // every scene. The actual dish PHOTO appears only at the final
+  // plating presentation. No voice; dialogue words unchanged.
+  var CUW = 480, CUH = 300;
+  var CLOSEUP_LABEL = { intro: 'Fresh ingredients', chop: 'Knife work, up close',
     stir: 'Stirring, up close', mix: 'Mixing, up close',
     marinate: 'Marinating, up close', prep: 'Prep, up close',
     boil: 'Boiling, up close', simmer: 'Simmering, up close',
-    fry: 'Sizzling in the pan', grill: 'On the grill, up close',
+    fry: 'Sizzling in the pan', grill: 'Over the flame, up close',
     steam: 'Steaming, up close', bake: 'In the oven, up close',
     roll: 'Rolling, up close', chill: 'Chilling, up close',
     plate: 'Plating, up close' };
+  function _cuKind(scene) {
+    var chipT = ((scene.chips || [])[0] || '').toLowerCase();
+    if (chipT) {
+      var fromChips = _cuKindText(chipT);
+      if (fromChips !== 'generic') return fromChips;
+    }
+    return _cuKindText(((scene.chips || []).join(' ') + ' ' + (scene.text || '')).toLowerCase());
+  }
+  function _cuKindText(t) {
+    function has() {
+      for (var i = 0; i < arguments.length; i++) if (t.indexOf(arguments[i]) !== -1) return true;
+      return false;
+    }
+    if (has('onion', 'shallot', 'leek')) return 'onion';
+    if (has('ginger', 'garlic', 'galangal', 'lemongrass')) return 'ginger';
+    if (has('noodle', 'pasta', 'spaghetti', 'pho', 'ramen', 'udon', 'vermicelli')) return 'noodle';
+    if (has('shrimp', 'prawn', 'fish', 'salmon', 'crab', 'squid', 'seafood', 'scallop', 'mussel', 'clam')) return 'seafood';
+    if (has('chicken', 'duck', 'turkey')) return 'chicken';
+    if (has('pork', 'bacon', 'ham', 'sausage')) return 'pork';
+    if (has('beef', 'steak', 'brisket', 'meat', 'lamb', 'sirloin', 'chuck', 'bones', 'oxtail')) return 'meat';
+    if (has('egg')) return 'egg';
+    if (has('rice', 'grain', 'quinoa', 'couscous')) return 'rice';
+    if (has('cheese', 'mozzarella', 'parmesan', 'cream')) return 'cheese';
+    if (has('dough', 'flour', 'bread', 'tortilla', 'pancake', 'batter', 'wrapper', 'pastry', 'crust')) return 'dough';
+    if (has('basil', 'cilantro', 'herb', 'scallion', 'parsley', 'mint', 'garnish', 'chive', 'dill', 'thyme', 'rosemary')) return 'herb';
+    if (has('lemon', 'lime', 'orange', 'apple', 'berry', 'fruit', 'pineapple', 'mango', 'banana')) return 'fruit';
+    if (has('sauce', 'broth', 'soup', 'curry', 'stew', 'stock')) return 'sauce';
+    if (has('spice', 'pepper flake', 'cinnamon', 'star anise', 'clove', 'cumin', 'paprika', 'turmeric', 'chili')) return 'spice';
+    if (has('carrot', 'pepper', 'tomato', 'potato', 'mushroom', 'vegetable', 'cabbage', 'bean', 'pea', 'corn', 'eggplant', 'zucchini', 'broccoli', 'spinach', 'sprout')) return 'veg';
+    return 'generic';
+  }
+  // Big pixel ingredient sprite, centred x/y, unit s (~6px blocks).
+  // prog 0..1 = raw -> cooked transformation for this step.
+  function _cuIngredient(ctx, kind, x, y, s, prog, now, seed) {
+    var i, j;
+    function B(bx, by, bw, bh, c) { _px(ctx, x + bx * s, y + by * s, bw * s, bh * s, c); }
+    var charred = prog;
+    if (kind === 'onion') { // halved onion, rings blackening over flame
+      var rings = ['#e8cfa0', '#f8efdb', '#e2bd82', '#f5e6c8', '#efe0c0'];
+      for (i = 0; i < 5; i++) {
+        var rw = 8.2 - i * 1.55, rh = 6.4 - i * 1.15;
+        for (j = -6; j <= 6; j++) {
+          var ey = j / 6 * rh;
+          var ew = rw * Math.sqrt(Math.max(0.08, 1 - (j / 6) * (j / 6)));
+          B(-ew, ey - 0.55, ew * 2, 1.15, _mixColor(rings[i], '#2b1a10', charred * (0.9 - i * 0.14)));
+        }
+      }
+      B(-0.9, -8.6, 1.8, 2.8, _mixColor('#c9a25e', '#1c1008', charred)); // stem
+      for (i = 0; i < 16; i++) if (_seeded(i, seed) < charred)
+        B(-7 + _seeded(i, seed + 1) * 14, -5.5 + _seeded(i, seed + 2) * 10, 1.7, 1.3, '#140b06');
+    } else if (kind === 'ginger') { // knobby ginger root darkening
+      var knobs = [[-8, -2, 7, 6], [-3, -6, 8, 7], [3, -3, 7, 6], [-5, 2, 9, 5], [2, 2, 6, 5]];
+      knobs.forEach(function (k, n) {
+        B(k[0], k[1], k[2], k[3], _mixColor(n % 2 ? '#e3c184' : '#d9ae6b', '#3a2110', charred * 0.8));
+        B(k[0] + 1, k[1] + 1, k[2] - 3, 1.2, _mixColor('#f2ddae', '#5a3a1a', charred * 0.7));
+      });
+      for (i = 0; i < 10; i++) if (_seeded(i, seed) < charred)
+        B(-8 + _seeded(i, seed + 3) * 16, -6 + _seeded(i, seed + 4) * 10, 1.8, 1.4, '#170d06');
+    } else if (kind === 'meat' || kind === 'pork' || kind === 'chicken') {
+      var raw = kind === 'meat' ? '#c0392b' : kind === 'pork' ? '#e58aa5' : '#f2d5a0';
+      var done = kind === 'chicken' ? '#c97b2d' : '#7c3f12';
+      var slices = 4;
+      for (i = 0; i < slices; i++) {
+        var ox = (i - (slices - 1) / 2) * (5.2 + prog * 2.2); // slices fan apart
+        var oy = Math.abs(i - 1.5) * 1.1;
+        B(ox - 3.4, -6 + oy, 6.8, 11, _mixColor(raw, done, prog));
+        B(ox - 3.4, -6 + oy, 6.8, 1.6, _mixColor('#f7ead2', '#a85b1e', prog)); // fat cap browning
+        B(ox - 1.6, -3 + oy, 1.1, 6, 'rgba(255,240,220,' + (0.75 - prog * 0.5) + ')'); // marbling fades
+        B(ox + 1.2, -2 + oy, 1, 5, 'rgba(255,240,220,' + (0.6 - prog * 0.4) + ')');
+        if (prog > 0.35) B(ox - 3, 2.6 + oy, 6, 1.1, 'rgba(60,30,8,' + (prog - 0.3) + ')'); // sear line
+      }
+    } else if (kind === 'seafood') { // shrimp curling + turning orange
+      for (i = 0; i < 3; i++) {
+        var cx = (i - 1) * 10, curl = prog * 2.2;
+        for (j = 0; j < 7; j++) {
+          var ang = -0.6 + j * (0.32 + curl * 0.05);
+          B(cx + Math.cos(ang) * 5.5 - 1.6, Math.sin(ang) * 5.5 - 1.6, 3.2, 3.2,
+            _mixColor(j % 2 ? '#9db8c4' : '#b9cdd6', j % 2 ? '#e0652a' : '#f08a3c', prog));
+        }
+        B(cx + 5, -6, 3.4, 2, _mixColor('#8aa8b5', '#d35400', prog)); // tail fan
+      }
+    } else if (kind === 'noodle') { // noodle nest, strands lifting + glossing
+      for (i = 0; i < 26; i++) {
+        var nx = -13 + _seeded(i, seed) * 26;
+        var lift = Math.sin(now / 420 + i * 1.3) * (1 + prog * 2.4);
+        var ny = -3 + _seeded(i, seed + 5) * 7 + lift * 0.4;
+        B(nx, ny, 4.6, 1.15, _mixColor('#f2e3bb', '#e8b45a', prog * 0.8));
+        B(nx + 1.2, ny - 1.6 - Math.max(0, lift), 1.1, 1.8, _mixColor('#f8efdb', '#f2c873', prog * 0.8));
+      }
+      B(-14, 5.5, 28, 2.4, _mixColor('#e8d5a8', '#c97b2d', prog * 0.6));
+    } else if (kind === 'egg') {
+      B(-9, -3, 18, 8, '#ffffff'); B(-11, -1, 22, 5, '#f7f3e8'); // white setting
+      var yolk = _mixColor('#ffb020', '#e07b12', prog);
+      B(-4.5, -6.5, 9, 8, yolk); B(-3, -8, 6, 2.4, yolk);
+      B(-2.4, -6, 2.4, 2, 'rgba(255,255,255,' + (0.85 - prog * 0.55) + ')');
+      if (prog > 0.5) { B(-10, 3.6, 20, 1.6, '#d99a4e'); } // crispy edges
+    } else if (kind === 'rice') {
+      for (i = 0; i < 90; i++) {
+        var rx = -14 + _seeded(i, seed) * 28;
+        var ry = 4 - Math.max(0, 8 - Math.abs(rx) * 0.55) * _seeded(i, seed + 6);
+        B(rx, ry, 1.9, 1, _mixColor('#ffffff', '#f2d492', prog * 0.75));
+      }
+    } else if (kind === 'dough') { // flatbread puffing + blistering
+      var puff = prog * 2.6;
+      B(-13, -2 - puff, 26, 5 + puff, _mixColor('#f2e0bc', '#d99a4e', prog));
+      B(-11, -4.4 - puff, 22, 3, _mixColor('#f8ead0', '#e8b45a', prog));
+      for (i = 0; i < 12; i++) if (_seeded(i, seed) < prog + 0.15)
+        B(-11 + _seeded(i, seed + 7) * 22, -4 - puff + _seeded(i, seed + 8) * 3, 2.2, 1.4, '#9a5410');
+    } else if (kind === 'cheese') { // wedge melting
+      B(-11, -7, 22, 8, _mixColor('#ffd93b', '#f2a81c', prog));
+      B(-11, -7, 22, 2, '#ffe98a');
+      for (i = 0; i < 5; i++) {
+        var dx = -9 + i * 4.6, drip = prog * (3 + _seeded(i, seed) * 5);
+        B(dx, 1, 2.6, drip, '#f7b733'); B(dx - 0.4, 1 + drip, 3.4, 1.8, '#f7b733');
+      }
+      B(-6, -4.6, 3, 3, '#e8a81c'); B(3, -5.4, 2.4, 2.4, '#e8a81c'); // holes
+    } else if (kind === 'herb') { // leaves wilting into the dish
+      for (i = 0; i < 16; i++) {
+        var hx = -13 + _seeded(i, seed) * 26, hy = -6 + _seeded(i, seed + 9) * 11 + prog * 2;
+        var leaf = _mixColor(i % 2 ? '#27ae60' : '#2ecc71', '#1e6b3a', prog * 0.8);
+        B(hx, hy, 4.6, 2.4, leaf); B(hx + 1, hy - 1.4, 2.6, 1.6, leaf);
+        B(hx + 2, hy + 0.6, 0.8, 1.4, '#14532d');
+      }
+    } else if (kind === 'fruit') { // citrus half, juice beading
+      B(-8, -8, 16, 16, '#f7b733'); B(-6.6, -6.6, 13.2, 13.2, '#ffe9a8');
+      for (i = 0; i < 4; i++) {
+        B(-6 + (i % 2) * 6.4, -6 + Math.floor(i / 2) * 6.4, 5.6, 5.6, '#f9c74f');
+      }
+      B(-0.7, -6.6, 1.4, 13.2, '#ffe9a8'); B(-6.6, -0.7, 13.2, 1.4, '#ffe9a8');
+      for (i = 0; i < 8; i++) if (_seeded(i, seed) < prog + 0.3)
+        B(-6 + _seeded(i, seed + 10) * 12, -6 + _seeded(i, seed + 11) * 12, 1.2, 1.2, 'rgba(255,255,255,0.9)');
+    } else if (kind === 'sauce') { // glossy sauce swirl deepening
+      B(-15, -4, 30, 10, _mixColor('#e8833a', '#9a3d10', prog));
+      B(-13, -6, 26, 3.4, _mixColor('#f2994a', '#b34a16', prog));
+      for (i = 0; i < 7; i++) {
+        var sx = -12 + i * 4 + Math.sin(now / 500 + i) * 1.6;
+        B(sx, -3 + (i % 3) * 2.4, 3.2, 1.3, 'rgba(255,220,170,' + (0.35 + prog * 0.4) + ')');
+      }
+    } else if (kind === 'spice') { // spice piles blooming in oil
+      var piles = ['#c0392b', '#e67e22', '#8e44ad', '#27ae60'];
+      piles.forEach(function (c, n) {
+        var px0 = -12 + n * 8;
+        B(px0 - 3, 1, 6, 3.4, c); B(px0 - 2, -1.4, 4, 2.6, c); B(px0 - 1, -3.2, 2, 2, c);
+        if (prog > 0.3) B(px0 - 3.6, 4.2, 7.2, 1.2, 'rgba(230,126,34,' + (prog - 0.2) + ')');
+      });
+    } else if (kind === 'veg') { // chopped vegetables softening + glossing
+      var vc = ['#e74c3c', '#27ae60', '#f39c12', '#f7ead2', '#e67e22'];
+      for (i = 0; i < 18; i++) {
+        var vx = -14 + _seeded(i, seed) * 26, vy = -6 + _seeded(i, seed + 12) * 11;
+        B(vx, vy, 3.6, 3, _mixColor(vc[i % vc.length], '#8a4a16', prog * 0.55));
+        B(vx + 0.7, vy + 0.6, 1.2, 1.1, 'rgba(255,255,255,' + (0.3 + prog * 0.45) + ')');
+      }
+    } else { // generic ingredient chunks transforming
+      var gc = ['#e8a87c', '#c97b2d', '#a8c686', '#e74c3c'];
+      for (i = 0; i < 14; i++) {
+        var gx = -13 + _seeded(i, seed) * 24, gy = -6 + _seeded(i, seed + 13) * 11;
+        B(gx, gy, 4.2, 3.4, _mixColor(gc[i % gc.length], '#7c3f12', prog * 0.7));
+        B(gx + 0.8, gy + 0.7, 1.4, 1.2, 'rgba(255,255,255,0.5)');
+      }
+    }
+  }
+  function _cuFlames(ctx, cx, baseY, w, now, seed) {
+    for (var f = 0; f < 9; f++) {
+      var fh = 22 + Math.abs(Math.sin(now / 105 + f * 1.7 + seed)) * 34;
+      var fx = cx - w / 2 + f * (w / 8);
+      _px(ctx, fx - 9, baseY - fh, 18, fh, f % 2 ? '#f97316' : '#fbbf24');
+      _px(ctx, fx - 5, baseY - fh * 0.62, 10, fh * 0.62, '#fef08a');
+      _px(ctx, fx - 2.5, baseY - fh * 0.34, 5, fh * 0.34, '#fff7ed');
+    }
+  }
+  function _cuSteam(ctx, cx, topY, now, seed, n, spread) {
+    for (var p = 0; p < (n || 12); p++) {
+      var pp = ((now / 1600) + p * 0.11 + seed * 0.07) % 1;
+      var px2 = cx - spread / 2 + _seeded(p, seed + 20) * spread + Math.sin(now / 340 + p * 1.7) * 9;
+      var py2 = topY - pp * 92;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.8 * (1 - pp)) + ')';
+      ctx.fillRect(px2, py2, 10 + pp * 16, 8 + pp * 10);
+    }
+  }
+  function _cuHand(ctx, x, y, flip) { // pixel hand gripping a tool
+    _px(ctx, x - 13, y - 52, 26, 34, '#ffffff'); // chef sleeve
+    _px(ctx, x - 13, y - 24, 26, 7, '#dfe6ea');
+    _px(ctx, x - 11, y - 18, 22, 20, '#f2c49b'); // hand
+    _px(ctx, x - 11, y - 2, 22, 5, '#e0a878');
+    for (var f = 0; f < 4; f++) _px(ctx, x - 10 + f * 5.5, y + 2, 4.4, 9, '#f2c49b');
+    if (flip) _px(ctx, x + 9, y - 14, 6, 12, '#f2c49b');
+  }
+  function _drawPixelCloseup(canvas, r, scene, sh) {
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    var seed = (sh.idx + 1) * 17 + (scene.idx || 0) * 31;
+    var prog = Math.max(0, Math.min(1, sh.elapsed / Math.max(1, scene.dur)));
+    var now = sh.elapsed * 1000 + seed * 137; // pause freezes the shot
+    var a = scene.action, v = scene.vessel || 'bowl';
+    var kind = _cuKind(scene);
+    var i;
+    // backdrop: dark kitchen, tint shifts per technique so scenes differ
+    var bg = { grill: '#2b1408', fry: '#2e1a0c', bake: '#33180a', boil: '#14242e',
+      simmer: '#1a2420', steam: '#1c2a30', chop: '#2e2416', plate: '#241a2e' }[a] || '#26190f';
+    _px(ctx, 0, 0, CUW, CUH, bg);
+    for (i = 0; i < 26; i++) // bokeh kitchen lights, seeded per scene
+      _px(ctx, _seeded(i, seed + 30) * CUW, _seeded(i, seed + 31) * 120, 5, 5,
+        'rgba(255,214,140,' + (0.12 + _seeded(i, seed + 32) * 0.3) + ')');
+    // camera: slow push-in + seeded focal drift (never same framing twice)
+    var zoom = 1 + prog * 0.16;
+    var camX = CUW / 2 + (_seeded(seed, 40) - 0.5) * 46 + Math.sin(prog * Math.PI) * (seed % 2 ? 14 : -14);
+    var camY = 158 + (_seeded(seed, 41) - 0.5) * 26;
+    ctx.save();
+    ctx.translate(CUW / 2, CUH / 2); ctx.scale(zoom, zoom); ctx.translate(-camX, -camY + CUH / 2 - 158);
+    var cx = CUW / 2, surfY = 216;
+    if (scene.kind === 'intro') {
+      // mise en place: raw ingredients lined up on the counter
+      _px(ctx, 0, surfY + 26, CUW, CUH - surfY, '#7c4a28');
+      _px(ctx, 0, surfY + 26, CUW, 8, '#b07a45');
+      var kinds = [];
+      (scene.chips || []).forEach(function (c) {
+        var k = _cuKind({ chips: [c], text: '' });
+        if (kinds.indexOf(k) === -1) kinds.push(k);
+      });
+      while (kinds.length < 3) kinds.push(['veg', 'herb', 'spice'][kinds.length]);
+      kinds.slice(0, 3).forEach(function (k, n) {
+        var bx = cx + (n - 1) * 138;
+        _px(ctx, bx - 56, surfY + 8, 112, 12, '#eceff1'); _px(ctx, bx - 46, surfY + 20, 92, 7, '#b0bec5');
+        _cuIngredient(ctx, k, bx, surfY - 26, 4.6, 0, now, seed + n * 7);
+      });
+      for (i = 0; i < 7; i++) { // sparkles
+        var spx = 40 + _seeded(i, seed + 50) * 400, spy = 36 + _seeded(i, seed + 51) * 90 + Math.sin(now / 260 + i * 2) * 4;
+        _px(ctx, spx, spy, 4, 12, '#ffd93b'); _px(ctx, spx - 4, spy + 4, 12, 4, '#ffd93b');
+      }
+    } else if (v === 'board' || a === 'chop' || a === 'roll') {
+      // giant cutting board, knife chopping the actual ingredient
+      _px(ctx, 26, surfY - 6, CUW - 52, 74, '#c98d5a');
+      for (i = 0; i < 5; i++) _px(ctx, 26, surfY + 8 + i * 14, CUW - 52, 3, '#a96f3d');
+      _px(ctx, 26, surfY - 6, CUW - 52, 7, '#e8bc82');
+      _cuIngredient(ctx, kind, cx - 30, surfY - 44, 6.4, prog * 0.35, now, seed);
+      // cut pieces piling up as the scene progresses
+      var cut = Math.floor(prog * 9);
+      for (i = 0; i < cut; i++)
+        _px(ctx, cx + 74 + (i % 3) * 26, surfY - 34 + Math.floor(i / 3) * 15, 20, 12,
+          _mixColor(['#e74c3c', '#27ae60', '#f39c12', '#f7ead2'][i % 4], '#a85b1e', prog * 0.3));
+      if (a === 'roll') { // rolling pin over dough
+        var rp = cx + Math.sin(now / 300) * 74;
+        _px(ctx, rp - 78, surfY - 92, 156, 26, '#d9a84e');
+        _px(ctx, rp - 104, surfY - 84, 26, 11, '#8a5a33'); _px(ctx, rp + 78, surfY - 84, 26, 11, '#8a5a33');
+        _cuHand(ctx, rp - 96, surfY - 62, false);
+      } else { // knife + hand, chopping rhythm
+        var chopPh = Math.abs(Math.sin(now / 190));
+        var kx = cx + 34, ky = surfY - 128 + chopPh * 44;
+        _pxLine(ctx, kx, ky, kx + 74, ky + 88, 13, '#dfe6ea'); // blade
+        _pxLine(ctx, kx + 8, ky + 6, kx + 74, ky + 88, 5, '#90a4ae');
+        _pxLine(ctx, kx - 30, ky - 30, kx + 4, ky + 4, 15, '#5d4037'); // handle
+        _cuHand(ctx, kx - 26, ky - 18, false);
+        if (chopPh > 0.92) for (i = 0; i < 5; i++) // juice flecks on impact
+          _px(ctx, cx + 60 + _seeded(i, seed + Math.floor(now / 380)) * 50, surfY - 44 - _seeded(i, seed + 60) * 22, 5, 5, '#f2c873');
+      }
+    } else if (v === 'grill' || a === 'grill') {
+      // over open flame: grates, charring ingredient, tongs turning it
+      _cuFlames(ctx, cx, surfY + 52, 380, now, seed);
+      _px(ctx, 30, surfY + 44, CUW - 60, 12, '#263238');
+      for (i = 0; i < 11; i++) _px(ctx, 48 + i * 38, surfY + 18, 13, 34, '#37474f');
+      var flip = Math.sin(now / 900) > 0.86 ? -14 : 0; // tong flip hop
+      _cuIngredient(ctx, kind, cx - 40, surfY - 26 + flip, 7, prog, now, seed);
+      if (kind !== 'ginger') _cuIngredient(ctx, 'ginger', cx + 118, surfY - 18 + flip, 5.4, prog, now, seed + 3);
+      // tongs + hand from top right
+      var tx = cx + 66, ty = 44 + Math.sin(now / 900) * 12;
+      _pxLine(ctx, tx + 120, ty - 30, tx, surfY - 66 + flip, 8, '#b0bec5');
+      _pxLine(ctx, tx + 132, ty - 18, tx + 16, surfY - 58 + flip, 8, '#90a4ae');
+      _cuHand(ctx, tx + 128, ty - 6, true);
+      _cuSteam(ctx, cx, surfY - 96, now, seed, 9, 300); // smoke
+      for (i = 0; i < 14; i++) { // embers
+        var ep = ((now / 800) + i * 0.09) % 1;
+        _px(ctx, cx - 170 + _seeded(i, seed + 70) * 340, surfY + 30 - ep * 130, 4, 4, '#fbbf24');
+      }
+    } else if (v === 'oven' || a === 'bake') {
+      // inside the oven: glowing walls, tray, browning + rising
+      _px(ctx, 34, 26, CUW - 68, CUH - 52, '#3a1c0a');
+      var glow = 0.4 + 0.22 * Math.sin(now / 280);
+      ctx.fillStyle = 'rgba(249,115,22,' + glow + ')';
+      ctx.fillRect(34, CUH - 66, CUW - 68, 40);
+      _px(ctx, 34, 26, CUW - 68, 9, '#5a2d10');
+      for (i = 0; i < 6; i++) _px(ctx, 52 + i * 68, 52, 34, 7, '#f97316'); // element
+      _px(ctx, cx - 168, surfY + 18, 336, 14, '#90a4ae'); // tray
+      _px(ctx, cx - 168, surfY + 18, 336, 4, '#cfd8dc');
+      _cuIngredient(ctx, kind, cx, surfY - 34 - prog * 9, 7.4, prog, now, seed);
+      _cuSteam(ctx, cx, surfY - 92, now, seed, 8, 260);
+    } else if (v === 'steamer' || a === 'steam') {
+      // bamboo steamer, lid lifting, clouds of steam
+      _px(ctx, cx - 176, surfY - 66, 352, 92, '#e7c07a');
+      for (i = 0; i < 4; i++) _px(ctx, cx - 176, surfY - 44 + i * 22, 352, 6, '#b45309');
+      for (i = 0; i < 12; i++) _px(ctx, cx - 164 + i * 29, surfY - 66, 5, 92, 'rgba(180,83,9,0.5)');
+      _cuIngredient(ctx, kind, cx, surfY - 96, 6.6, prog, now, seed);
+      var lid = Math.max(0, Math.sin(now / 760)) * 30;
+      _px(ctx, cx - 186, surfY - 140 - lid, 372, 26, '#d9a84e');
+      _px(ctx, cx - 186, surfY - 140 - lid, 372, 6, '#eec27a');
+      _px(ctx, cx - 22, surfY - 156 - lid, 44, 17, '#8a5a33');
+      _cuSteam(ctx, cx, surfY - 128 - lid, now, seed, 16, 330);
+    } else if (v === 'pan' || a === 'fry') {
+      // wok/pan close-up: sizzle, toss arc, spatula
+      _cuFlames(ctx, cx, surfY + 58, 320, now, seed);
+      var shake = Math.sin(now / 85) * 5;
+      _px(ctx, cx - 196 + shake, surfY - 30, 392, 34, '#263238');
+      _px(ctx, cx - 176 + shake, surfY - 44, 352, 18, '#37474f');
+      _px(ctx, cx + 196 + shake, surfY - 22, 96, 15, '#11181c'); // handle
+      _px(ctx, cx - 160 + shake, surfY - 50, 320, 9, _mixColor('#f2b04e', '#9a5410', prog * 0.6)); // oil/sauce
+      _cuIngredient(ctx, kind, cx - 46 + shake, surfY - 72, 6.8, prog, now, seed);
+      for (i = 0; i < 6; i++) { // tossed bits arcing
+        var tp = ((now / 640) + i * 0.17) % 1;
+        _px(ctx, cx - 130 + tp * 260 + shake, surfY - 96 - Math.sin(tp * Math.PI) * 74, 13, 13,
+          ['#e74c3c', '#27ae60', '#f39c12', '#f7ead2'][i % 4]);
+      }
+      for (i = 0; i < 18; i++) { // sizzle sparks
+        var sp2 = ((now / 620) + i * 0.07) % 1;
+        _px(ctx, cx - 160 + _seeded(i, seed + 80) * 320 + shake, surfY - 56 - sp2 * 66, 5, 5, '#fde68a');
+      }
+      _cuSteam(ctx, cx, surfY - 120, now, seed, 8, 280);
+    } else if (v === 'plate' || a === 'plate') {
+      // mid-show plating step: ladle pouring over the pixel dish
+      _px(ctx, cx - 190, surfY + 6, 380, 20, '#eceff1');
+      _px(ctx, cx - 158, surfY - 12, 316, 20, '#ffffff');
+      _px(ctx, cx - 132, surfY - 40, 264, 30, _mixColor('#f7c873', '#b45f16', prog * 0.5));
+      _cuIngredient(ctx, kind === 'generic' ? 'herb' : kind, cx, surfY - 66, 6.2, Math.max(prog, 0.7), now, seed);
+      var pour = (Math.sin(now / 620) + 1) / 2;
+      var lx = cx + 96 + Math.sin(now / 620) * 34;
+      _pxLine(ctx, lx + 66, 6, lx, 88, 11, '#8a5a33'); // ladle handle
+      _px(ctx, lx - 30, 82, 60, 22, '#546e7a'); _px(ctx, lx - 24, 76, 48, 10, '#f2b04e');
+      _cuHand(ctx, lx + 70, 34, true);
+      for (i = 0; i < 4; i++) // broth stream
+        _px(ctx, lx - 8 + i * 5, 104, 4, 66 + pour * 22, 'rgba(242,176,78,0.9)');
+      _px(ctx, lx - 26, surfY - 52, 52, 9, 'rgba(242,176,78,0.75)'); // splash pool
+      _cuSteam(ctx, cx, surfY - 104, now, seed, 10, 280);
+    } else if (v === 'bowl' || a === 'stir' || a === 'mix' || a === 'marinate' || a === 'prep' || a === 'chill') {
+      // mixing bowl close-up: spoon swirling, contents coming together
+      _px(ctx, cx - 188, surfY - 58, 376, 22, '#eceff1');
+      _px(ctx, cx - 168, surfY - 36, 336, 44, '#cfd8dc');
+      _px(ctx, cx - 118, surfY + 8, 236, 20, '#90a4ae');
+      _px(ctx, cx - 168, surfY - 66, 336, 13, _mixColor('#f7c873', '#c97b2d', prog * 0.65));
+      var swirl = now / 460;
+      _cuIngredient(ctx, kind, cx + Math.cos(swirl) * 34, surfY - 90 + Math.sin(swirl) * 9, 6.4, prog, now, seed);
+      var spoonX = cx + Math.cos(swirl + 2.4) * 104;
+      _pxLine(ctx, spoonX + 44, 8, spoonX, surfY - 74, 12, '#8a5a33');
+      _px(ctx, spoonX - 19, surfY - 84, 38, 24, '#b07a45');
+      _cuHand(ctx, spoonX + 48, 36, true);
+      if (a === 'chill' || a === 'marinate') // frost / marinade sheen
+        for (i = 0; i < 12; i++)
+          _px(ctx, cx - 160 + _seeded(i, seed + 90) * 320, surfY - 84 + _seeded(i, seed + 91) * 40, 5, 5, 'rgba(190,230,255,0.85)');
+    } else { // pot: boil / simmer — broth surface, bubbles, skimming spoon
+      _cuFlames(ctx, cx, surfY + 56, 330, now, seed);
+      _px(ctx, cx - 192, surfY - 92, 384, 122, '#78909c');
+      _px(ctx, cx - 192, surfY - 92, 384, 16, '#b0bec5');
+      _px(ctx, cx - 216, surfY - 62, 26, 15, '#546e7a'); _px(ctx, cx + 190, surfY - 62, 26, 15, '#546e7a');
+      for (i = 0; i < 7; i++) _px(ctx, cx - 178 + i * 54, surfY - 40, 7, 62, 'rgba(255,255,255,0.28)'); // steel shine
+      // broth surface deepening + clearing as it simmers
+      _px(ctx, cx - 176, surfY - 108, 352, 20, _mixColor('#d98a3a', '#8a4a12', prog * 0.75));
+      _px(ctx, cx - 176, surfY - 108, 352, 6, _mixColor('#f2b04e', '#c97b2d', prog * 0.6));
+      _cuIngredient(ctx, kind, cx - 52, surfY - 116, 6.2, prog, now, seed);
+      var bubN = a === 'boil' ? 22 : 12;
+      for (i = 0; i < bubN; i++) { // bubbles bursting on the surface
+        var bp = ((now / (a === 'boil' ? 560 : 980)) + i * 0.13) % 1;
+        var bx2 = cx - 168 + _seeded(i, seed + 100) * 336;
+        var bs = 5 + bp * (a === 'boil' ? 15 : 10);
+        _px(ctx, bx2 - bs / 2, surfY - 112 - bp * 12, bs, bs * 0.72, 'rgba(255,244,214,' + (0.95 - bp * 0.55) + ')');
+      }
+      // skimming spoon sweeping foam (simmer) / stirring (boil)
+      var skimX = cx + Math.sin(now / 720) * 118;
+      _pxLine(ctx, skimX + 58, 4, skimX, surfY - 118, 11, '#8a5a33');
+      _px(ctx, skimX - 27, surfY - 128, 54, 17, '#90a4ae');
+      _px(ctx, skimX - 20, surfY - 132, 40, 8, 'rgba(255,244,214,0.9)'); // foam collected
+      _cuHand(ctx, skimX + 62, 32, true);
+      _cuSteam(ctx, cx, surfY - 150, now, seed, 13, 320);
+    }
+    ctx.restore();
+    // scene-change wipe + vignette frame
+    if (sh.elapsed < 0.4) {
+      ctx.fillStyle = 'rgba(8,6,4,' + (0.88 * (1 - sh.elapsed / 0.4)) + ')';
+      ctx.fillRect(0, 0, CUW, CUH);
+    }
+    ctx.strokeStyle = 'rgba(255,217,59,0.55)'; ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, CUW - 4, CUH - 4);
+  }
   function _closeup(r, scene, sh) {
+    var isFinal = scene.kind === 'plating';
     var wrap = _el('div', 'cb-closeup cb-closeup-' + scene.action +
+      (isFinal ? ' cb-closeup-final' : ' cb-closeup-pixel') +
       (sh.playing ? '' : ' cb-closeup-paused'));
     wrap.setAttribute('role', 'img');
-    wrap.setAttribute('aria-label', 'Close-up cooking shot: ' +
-      (CLOSEUP_LABEL[scene.action] || 'Cooking, up close') + ' — ' + r.name);
-    var img = _photo(r.id, 'cb-closeup-img' +
-      (sh.idx % 2 ? ' cb-closeup-pan-b' : ' cb-closeup-pan-a') +
-      (scene.kind === 'step' ? ' cb-closeup-cooking' : ' cb-closeup-ready'));
-    img.style.animationDuration = Math.max(3, scene.dur / sh.speed) + 's';
-    wrap.appendChild(img);
-    var fx = _el('div', 'cb-closeup-fx');
-    var hot = ['boil', 'simmer', 'fry', 'grill', 'steam', 'bake'].indexOf(scene.action) !== -1;
-    var i, s;
-    if (hot || scene.kind === 'plating') {
-      for (i = 0; i < 6; i++) {
-        s = _el('span', 'cb-fx-steam');
-        s.style.left = (12 + i * 15) + '%';
-        s.style.animationDelay = (i * 0.55) + 's';
+    wrap.setAttribute('aria-label', isFinal
+      ? 'The finished dish: ' + r.name
+      : 'Pixel close-up cooking shot: ' +
+        (CLOSEUP_LABEL[scene.action] || 'Cooking, up close') + ' — ' + r.name);
+    if (isFinal) {
+      // The actual photo of the dish — presented only when it is done.
+      var img = _photo(r.id, 'cb-closeup-img cb-closeup-reveal');
+      wrap.appendChild(img);
+      var fx = _el('div', 'cb-closeup-fx');
+      for (var i = 0; i < 7; i++) {
+        var s = _el('span', 'cb-fx-steam');
+        s.style.left = (10 + i * 13) + '%';
+        s.style.animationDelay = (i * 0.5) + 's';
         fx.appendChild(s);
       }
+      fx.appendChild(_el('div', 'cb-fx-gloss'));
+      wrap.appendChild(fx);
+      wrap.appendChild(_el('div', 'cb-closeup-label cb-closeup-label-final',
+        '✨ THE FINISHED DISH · ' + r.name));
+      S.showCloseCanvas = null;
+    } else {
+      var canvas = document.createElement('canvas');
+      canvas.className = 'cb-closeup-canvas';
+      canvas.width = CUW; canvas.height = CUH;
+      wrap.appendChild(canvas);
+      S.showCloseCanvas = canvas;
+      var chipText = (scene.chips && scene.chips[0]) ? ' · ' + scene.chips[0] : '';
+      wrap.appendChild(_el('div', 'cb-closeup-label',
+        '👾 PIXEL CLOSE-UP · ' + (CLOSEUP_LABEL[scene.action] || 'Cooking, up close') + chipText));
+      try { _drawPixelCloseup(canvas, r, scene, sh); } catch (e) {}
     }
-    if (scene.action === 'boil' || scene.action === 'simmer') {
-      for (i = 0; i < 10; i++) {
-        s = _el('span', 'cb-fx-bubble');
-        s.style.left = (6 + ((i * 37) % 88)) + '%';
-        s.style.animationDelay = (i * 0.33) + 's';
-        fx.appendChild(s);
-      }
-    }
-    if (scene.action === 'fry' || scene.action === 'grill') {
-      for (i = 0; i < 12; i++) {
-        s = _el('span', 'cb-fx-sizzle');
-        s.style.left = (8 + ((i * 29) % 84)) + '%';
-        s.style.animationDelay = (i * 0.21) + 's';
-        fx.appendChild(s);
-      }
-      fx.appendChild(_el('div', 'cb-fx-flames'));
-    }
-    if (scene.action === 'bake') fx.appendChild(_el('div', 'cb-fx-ovenglow'));
-    if (scene.action === 'chop') fx.appendChild(_el('div', 'cb-fx-knife'));
-    if (scene.action === 'stir' || scene.action === 'mix' ||
-        scene.action === 'simmer' || scene.action === 'boil') {
-      fx.appendChild(_el('div', 'cb-fx-spoon'));
-    }
-    fx.appendChild(_el('div', 'cb-fx-gloss'));
-    wrap.appendChild(fx);
-    var chipText = (scene.chips && scene.chips[0]) ? ' · ' + scene.chips[0] : '';
-    wrap.appendChild(_el('div', 'cb-closeup-label',
-      '🔍 CLOSE-UP · ' + (CLOSEUP_LABEL[scene.action] || 'Cooking, up close') + chipText));
     return wrap;
   }
   function _renderShow() {
@@ -226537,7 +226927,7 @@ var WorldKitchenGame = (function () {
     showChapter: showChapter, showRecipe: showRecipe,
     showFavorites: showFavorites, showSearch: showSearch,
     startQuiz: startQuiz, startStudy: startStudy, startShow: startShow,
-    _pixelShowTest: { stationX: _stationX, scenes: _showScenes },
+    _pixelShowTest: { stationX: _stationX, scenes: _showScenes, cuKind: _cuKind },
     _state: function () {
       return { screen: S.screen, chapterId: S.chapterId, recipeId: S.recipeId,
         quizIdx: S.quiz ? S.quiz.idx : null,
